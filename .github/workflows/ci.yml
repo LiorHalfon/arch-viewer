@@ -27,8 +27,8 @@ jobs:
           uv run ruff check
       - name: Type check
         run: uv run mypy
-      - name: Tests
-        run: uv run pytest
+      - name: Tests, with coverage (fails under 95%)
+        run: uv run pytest --cov
         env:
           ARCHVIEW_REQUIRE_TS: "1"
       - name: The tool passes its own rules
