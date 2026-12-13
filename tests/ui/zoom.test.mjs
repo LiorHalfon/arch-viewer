@@ -104,8 +104,8 @@ const at = (x, y, buttons = 1, target = background) => ({ target, button: 0, but
 
 let swallowed = 0;
 globalThis.window ??= {};
-window.addEventListener = (type) => { if (type === "click") swallowed += 1; };
-window.removeEventListener = () => {};
+globalThis.window.addEventListener = (type) => { if (type === "click") swallowed += 1; };
+globalThis.window.removeEventListener = () => {};
 
 test("dragging the background pans the diagram", () => {
   const stage = fakeStage();

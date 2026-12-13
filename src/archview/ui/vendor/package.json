@@ -1,0 +1,4 @@
+{
+  "description": "Third-party browser bundles (UMD), not ES modules: Node loads them as CommonJS, so the viewer's tests can require Graphviz. See VERSIONS and ADR 0028.",
+  "type": "commonjs"
+}

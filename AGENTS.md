@@ -57,6 +57,7 @@ Read in this order:
 ## Conventions
 
 - Python 3.12+, `uv` for envs/locking, `pytest`, `ruff` (format + lint), type hints in modern style (`str | None`).
+- The viewer's JavaScript: plain ES modules, ESLint's recommended rules with no `eslint-disable` comments (ADR 0028).
 - Layout: `src/archview/{extract,model,rules,render,server,ui,cli.py}`; `tests/` with fixture projects under `tests/fixtures/` and golden JSON outputs.
 - Small functions, tests first for the core, deterministic output (sort by name wherever there is a tie).
 - The repo commits its own `archview.toml`; `archview check` must pass on this code base (CI).
@@ -92,6 +93,7 @@ uv run archview graph --package core               # ditto for the view; drop --
 npm ci --prefix tests/fixtures/ts-sample           # once, for the TypeScript tests
 uv run pytest && uv run ruff check
 node --test "tests/ui/*.test.mjs"                 # the viewer's JS modules alone (pytest runs them too)
+npm ci && npm run lint:js                          # ESLint on the viewer's JS, zero warnings (ADR 0028)
 UPDATE_GOLDEN=1 uv run pytest                      # accept new golden files, then read the diff
 uv run scripts/record_demo.py                      # re-record docs/images/demo.gif from the pizzeria
 uv run scripts/build_pages.py _site                # the public demo as a static site (ADR 0022)
