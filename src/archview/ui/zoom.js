@@ -1,5 +1,6 @@
 // Zooming with the wheel or a pinch, around the pointer, and panning by dragging
-// the diagram's background. The zoom itself (sizing the svg) stays in app.js.
+// the diagram's background: the arithmetic, and the pan's pointer handling. stage.js
+// applies it to the page (sizing the svg, scrolling the stage).
 
 import { isDrag, swallowClick } from "./drag.js";
 
@@ -13,6 +14,33 @@ export function wheelFactor({ deltaY, deltaMode, ctrlKey }) {
   const px = deltaY * (deltaMode === 1 ? LINE : deltaMode === 2 ? PAGE : 1);
   const factor = Math.exp(-px * (ctrlKey ? 0.01 : 0.002));
   return Math.min(1.5, Math.max(1 / 1.5, factor));
+}
+
+// The zoom that fits a drawing of `size` on a stage of `stage`, 24 px in from each
+// edge, no less than a fifth and no more than one and a half. Pixels at zoom 1.
+export function fitZoom(size, stage) {
+  if (!size.w || !size.h) return 1;
+  const fit = Math.min((stage.w - 48) / size.w, (stage.h - 48) / size.h);
+  return Math.max(0.2, Math.min(1.5, fit));
+}
+
+// Zoom stops at a tenth and at four times.
+export const clampZoom = (zoom) => Math.max(0.1, Math.min(4, zoom));
+
+// Where a view opens and Fit puts the drawing's top-left corner: centred across a
+// stage `stageWidth` wide, near the top.
+export const homeAt = (stageWidth, drawingWidth) => ({ x: Math.max(24, (stageWidth - drawingWidth) / 2), y: 24 });
+
+// The boxes' rectangles in pixels from the drawing's top-left corner: `sizes` are the
+// layout's boxes by id, `centre(id)` where each one's centre is, `box` the drawing's
+// viewBox, all in layout units.
+export function boxesOnScreen(sizes, centre, box, zoom) {
+  const { x, y } = box;
+  return Object.entries(sizes).map(([id, size]) => {
+    const c = centre(id);
+    const left = (c.x - size.w / 2 - x) * zoom, top = (c.y - size.h / 2 - y) * zoom;
+    return { left, top, right: left + size.w * zoom, bottom: top + size.h * zoom };
+  });
 }
 
 // Where the drawing's top-left corner goes, in the stage's own pixels, when it is

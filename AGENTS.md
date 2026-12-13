@@ -21,7 +21,8 @@ a declared dependency structure.
 - `workspace.py` checks and draws several packages as one architecture, each with its
   public surface (ADRs 0012, 0013).
 - `server/` and `ui/` are the viewer. The UI draws its own SVG from Graphviz's layout,
-  with colour schemes, dragging and quick find (ADRs 0007, 0017). `server/snapshot.py`
+  with colour schemes, dragging and quick find (ADRs 0007, 0017); `ui/app.js` wires one
+  module per part of the page (ADR 0027). `server/snapshot.py`
   bakes it into the static site of the public demo (ADR 0022).
 - `render/` writes DOT, Mermaid and the check report.
 - `cli.py` has `graph`, `check`, `init`, `metrics`, `serve`, `why`, `deps`, `rdeps` and

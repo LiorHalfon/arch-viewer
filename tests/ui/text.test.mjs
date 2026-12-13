@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { cycleText, esc, grammarName, inProject, num, parentName, plural, shortName, warningSummary } from "../../src/archview/ui/text.js";
+
+test("escaping covers the five HTML characters", () => {
+  assert.equal(esc(`<a href="x">'&'</a>`), "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
+  assert.equal(esc(3), "3");
+});
+
+test("plurals and numbers", () => {
+  assert.equal(plural(1, "box", "boxes"), "1 box");
+  assert.equal(plural(0, "box", "boxes"), "0 boxes");
+  assert.equal(plural(2, "cycle"), "2 cycles");
+  assert.equal(num(0.5), "0.50");
+  assert.equal(num(null), "–");
+  assert.equal(num(undefined), "–");
+});
+
+test("names inside the project are short; a third-party package keeps its name", () => {
+  assert.ok(inProject("shop", "shop", "."));
+  assert.ok(inProject("shop.oven", "shop", "."));
+  assert.ok(!inProject("shopping.cart", "shop", "."));
+  assert.equal(shortName("shop.kitchen.oven", "shop", "."), "oven");
+  assert.equal(shortName("networkx", "shop", "."), "networkx");
+  assert.equal(shortName("src/app/main.ts", "src", "/"), "main.ts");
+});
+
+test("a parent is the id without its last part, and none outside the project", () => {
+  assert.equal(parentName("shop.kitchen.oven", "shop", "."), "shop.kitchen");
+  assert.equal(parentName("shop", "shop", "."), null);
+  assert.equal(parentName("networkx.algorithms", "shop", "."), null);
+});
+
+test("a cycle of two reads as a loop, a bigger one as a tangle", () => {
+  const short = (id) => id.split(".").pop();
+  assert.equal(cycleText(["s.a", "s.b"], short), "a → b → a");
+  assert.equal(cycleText(["s.a", "s.b", "s.c"], short), "tangle of 3: a, b, c");
+});
+
+test("warnings are counted by kind, in name order", () => {
+  const warnings = [{ kind: "unresolved_import" }, { kind: "dynamic_import" }, { kind: "dynamic_import" }, { kind: "odd_thing" }];
+  assert.equal(warningSummary(warnings), "2 dynamic imports · 1 odd thing · 1 unresolved import");
+  assert.equal(warningSummary([]), "");
+});
+
+test("the grammar follows the file's extension, Python by default", () => {
+  assert.equal(grammarName("src/app.tsx"), "typescript");
+  assert.equal(grammarName("lib/x.MJS"), "javascript");
+  assert.equal(grammarName("pkg/mod.py"), "python");
+  assert.equal(grammarName(null), "python");
+});
