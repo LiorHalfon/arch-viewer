@@ -438,7 +438,6 @@ function wire(svg, view) {
   svg.querySelectorAll("g.node").forEach((g) => {
     const id = g.dataset.id;
     const node = nodeById(id);
-    g.setAttribute("aria-label", tooltip(node));
     g.onclick = (e) => {
       if (e.shiftKey || e.altKey || node.kind === "external") return openNode(node);
       return node.has_children ? enterOrOpen(id) : openSource(id);
@@ -459,23 +458,8 @@ function wire(svg, view) {
   svg.querySelectorAll("g.edge").forEach((g) => {
     const { source, target } = g.dataset;
     const edge = view.edges.find((e) => e.source === source && e.target === target);
-    const flags = [edge.violation && "breaks a rule", edge.in_cycle && "in a cycle", edge.abstract && "to an abstraction", edge.type_checking && "type checking only"].filter(Boolean);
-    g.querySelector("title").textContent = `${short(source)} → ${short(target)}: ${plural(edge.count, "import")}${flags.length ? ` (${flags.join(", ")})` : ""}`;
     g.onclick = () => openEdge(edge);
   });
-}
-
-function tooltip(node) {
-  const lines = [node.id];
-  if (node.kind === "package") lines.push(plural(node.module_count, "module"));
-  if (node.kind === "external") lines.push("third-party package");
-  else lines.push(`I ${num(node.instability)} · A ${num(node.abstractness)} · D ${num(node.distance)} · ${ZONE_NAMES[node.zone]}`);
-  lines.push(`imports ${node.fan_out} · imported ${node.fan_in} · layer ${node.layer}`);
-  if (node.abstract) lines.push("abstract");
-  if (node.in_cycle) lines.push("part of a cycle at this level");
-  if (node.tangled) lines.push("has a cycle inside");
-  lines.push(node.kind === "external" ? "click for details" : node.has_children ? "click to open · shift-click for details" : "click for source · shift-click for details");
-  return lines.join("\n");
 }
 
 // ---------- focus (V10) ----------

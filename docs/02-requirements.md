@@ -80,6 +80,7 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 | V20 | The mouse wheel and a trackpad pinch zoom around the pointer; dragging the diagram's background pans it, as far as leaving one whole box on the stage, in any corner. | V2 | LH |
 | V21 | The viewer runs from a static snapshot: every answer the UI can ask one project for, baked into JSON beside a copy of the UI, with an optional note in the side panel. The public demo is the pizzeria, built this way on every push to `main` and published to GitHub Pages. | V2 | LH; ADR 0022 |
 | V22 | At a phone's width (760px and under) the toolbar is one row with a ⋯ menu for the rest, the file drawer and the legend start closed, and the demo's note waits behind About. | V2 | LH |
+| V23 | Every box and line describes itself in one sentence, readable on its own: the short name first, then what it is with its full id, its lines in the current view, and whether it is in a cycle, breaks a rule or sits in a zone. The sentence is the element's accessible name, so whatever is handed a selected element (a screen reader, or an agent in a browser) reads it as a person would. Lines also carry `data-count` and `data-status`. | V2 | LH; ADR 0023 |
 
 ## 6. Functional requirements — checker
 
