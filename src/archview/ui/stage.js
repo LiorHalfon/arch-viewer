@@ -1,11 +1,16 @@
 // The stage the drawing sits on: its zoom, where the drawing sits in it, and the room
 // it pans in (zoom.js holds the arithmetic). Every root keeps its own zoom and place,
-// so Back returns to where you were. Also the zoom buttons, the wheel and the pan.
+// so Back returns to where you were. Also the zoom buttons, the wheel, the pan, Space
+// as the hand, and the "?" card that lists the shortcuts (ADR 0026).
 
+import { modifier, shortcuts } from "./keys.js";
 import { placeKey } from "./navigation.js";
 import { $, centre, state } from "./state.js";
+import { esc } from "./text.js";
 import { hideCard } from "./widgets.js";
-import { boxesOnScreen, clampZoom, enablePan, fitZoom as fitting, homeAt as home, keepOneBox, panRoom, wheelFactor, zoomAround } from "./zoom.js";
+import { boxesOnScreen, clampZoom, enablePan, fitZoom as fitting, homeAt as home, keepOneBox, panRoom, wheelFactor, wheelZooms, zoomAround } from "./zoom.js";
+
+const MAC = /mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform || navigator.platform || "");
 
 const stageSize = () => ({ w: $("stage").clientWidth, h: $("stage").clientHeight });
 
@@ -68,9 +73,11 @@ function keepABoxInView() {
   stage.scrollTop = state.room.top - kept.y;
 }
 
-// The wheel and a pinch zoom around the pointer rather than the middle of the stage.
+// Cmd or Ctrl with the wheel, and a pinch, zoom around the pointer rather than the
+// middle of the stage; the page itself does not zoom. The wheel alone scrolls the
+// stage, which pans.
 function zoomAtPointer(e) {
-  if (!$("graph").querySelector("svg")) return;
+  if (!wheelZooms(e) || !$("graph").querySelector("svg")) return;
   e.preventDefault();
   hideCard();
   const stage = $("stage").getBoundingClientRect();
@@ -84,7 +91,31 @@ export function rememberPlace() {
   state.places.set(placeKey(state.package, state.root), { zoom: state.zoom, at: drawingAt() });
 }
 
+// Space held: every press on the stage pans, boxes included, under a hand cursor.
+export const handHeld = () => $("stage").classList.contains("hand");
+
+export function hand(on) {
+  $("stage").classList.toggle("hand", on);
+}
+
+// The "?" card beside the stage: the keys and the mouse, as this system prints them.
+export function toggleHelp(open = $("keys-help").hidden) {
+  const card = $("keys-help");
+  if (open) {
+    const rows = shortcuts({ mac: MAC, snapshot: !!state.snapshot }).map(({ keys, what }) =>
+      `<dt>${keys.map((k) => `<kbd>${esc(k)}</kbd>`).join(" ")}</dt><dd>${esc(what)}</dd>`).join("");
+    card.innerHTML = `<div class="lh">Keyboard and mouse</div><dl>${rows}</dl>`;
+  }
+  card.hidden = !open;
+  $("keys-button").setAttribute("aria-expanded", String(open));
+}
+
 export function bindZoomButtons() {
+  const cmd = modifier(MAC);
+  $("zoom-in").title = `Zoom in (${cmd} + or +; ${cmd} scroll or pinch zooms at the pointer)`;
+  $("zoom-out").title = `Zoom out (${cmd} − or −)`;
+  $("zoom-fit").title = `Fit to window (${cmd} 0 or 0)`;
+  $("keys-button").onclick = () => toggleHelp();
   $("zoom-in").onclick = () => setZoom(state.zoom * 1.25);
   $("zoom-out").onclick = () => setZoom(state.zoom / 1.25);
   $("zoom-fit").onclick = () => {
@@ -96,7 +127,10 @@ export function bindZoomButtons() {
 export function bindStage() {
   const stage = $("stage");
   stage.addEventListener("wheel", zoomAtPointer, { passive: false });
-  enablePan(stage);
+  enablePan(stage, { hand: handHeld });
+  // Space comes up where the page cannot see it when the window loses focus.
+  addEventListener("keyup", (e) => { if (e.key === " ") hand(false); });
+  addEventListener("blur", () => hand(false));
   stage.addEventListener("scroll", keepABoxInView, { passive: true });
   // The panel, the drawer or the window changed the stage's size: the room follows.
   let size = null;

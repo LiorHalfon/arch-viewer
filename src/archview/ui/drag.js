@@ -58,8 +58,9 @@ export function swallowClick(...targets) {
 
 // Pointer handling on the boxes. `onMove` and `onDrop` get the pointer's offset since
 // it went down, in SVG units. The click that follows a drag is swallowed, so dropping
-// a package does not open it.
-export function enableDrag(svg, { toSvgPoint, onMove, onDrop, onCancel = () => {} }) {
+// a package does not open it. While `panning()` says so (Space is held), a press on a
+// box is the stage's pan, not a drag.
+export function enableDrag(svg, { toSvgPoint, onMove, onDrop, onCancel = () => {}, panning = () => false }) {
   let drag = null;
   const offset = (e) => {
     const p = toSvgPoint(e);
@@ -79,7 +80,7 @@ export function enableDrag(svg, { toSvgPoint, onMove, onDrop, onCancel = () => {
   };
   svg.addEventListener("pointerdown", (e) => {
     const g = e.target.closest("g.node");
-    if (!g || e.button !== 0) return;
+    if (!g || e.button !== 0 || panning()) return;
     drag = { id: g.dataset.id, g, start: { x: e.clientX, y: e.clientY }, origin: toSvgPoint(e), moving: false, pointer: e.pointerId };
   });
   svg.addEventListener("pointermove", (e) => {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { boxesOnScreen, clampZoom, enablePan, fitZoom, homeAt, KEEP, keepOneBox, panRoom, wheelFactor, zoomAround } from "../../src/archview/ui/zoom.js";
+import { boxesOnScreen, clampZoom, enablePan, fitZoom, grabs, homeAt, KEEP, keepOneBox, panRoom, wheelFactor, wheelZooms, zoomAround } from "../../src/archview/ui/zoom.js";
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-3, `${actual} is not ${expected}`);
 
@@ -17,6 +17,18 @@ test("a pinch arrives as small wheel steps with ctrl and follows the fingers", (
 
 test("wheels that count lines zoom as much as one that counts pixels", () => {
   close(wheelFactor({ deltaY: 3, deltaMode: 1, ctrlKey: false }), wheelFactor({ deltaY: 48, deltaMode: 0, ctrlKey: false }));
+});
+
+test("a wheel notch with Ctrl zooms as much as one with Cmd, not as a pinch does", () => {
+  // Windows and Linux zoom with Ctrl and the wheel: a 100 px notch, not a pinch's small step
+  close(wheelFactor({ deltaY: -100, deltaMode: 0, ctrlKey: true }), Math.exp(0.2));
+  close(wheelFactor({ deltaY: 3, deltaMode: 1, ctrlKey: true }), wheelFactor({ deltaY: 48, deltaMode: 0, ctrlKey: false }));
+});
+
+test("the wheel zooms only with Cmd or Ctrl held, or as a pinch; alone it pans", () => {
+  assert.equal(wheelZooms({ ctrlKey: false, metaKey: false }), false);
+  assert.equal(wheelZooms({ ctrlKey: true, metaKey: false }), true);
+  assert.equal(wheelZooms({ ctrlKey: false, metaKey: true }), true);
 });
 
 test("one wheel event never zooms by more than half", () => {
@@ -100,7 +112,7 @@ function fakeStage() {
 }
 const background = { closest: () => null };
 const onBox = { closest: (selector) => (selector.includes("g.node") ? {} : null) };
-const at = (x, y, buttons = 1, target = background) => ({ target, button: 0, buttons, pointerId: 1, clientX: x, clientY: y });
+const at = (x, y, buttons = 1, target = background, button = 0) => ({ target, button, buttons, pointerId: 1, clientX: x, clientY: y, preventDefault: () => {} });
 
 let swallowed = 0;
 globalThis.window ??= {};
@@ -148,6 +160,47 @@ test("a pan ends when the button is up, however the release arrives", () => {
   stage.fire("pointermove", at(200, 200, 0));
   assert.deepEqual([stage.scrollLeft, stage.scrollTop], [70, 100]);
   assert.equal(stage.classList.contains("panning"), false);
+});
+
+test("the middle button pans anywhere, the left on the background, or anywhere with Space", () => {
+  assert.equal(grabs({ button: 1, target: onBox }), true);
+  assert.equal(grabs({ button: 0, target: background }), true);
+  assert.equal(grabs({ button: 0, target: onBox }), false);
+  assert.equal(grabs({ button: 0, target: onBox }, true), true);
+  assert.equal(grabs({ button: 2, target: background }, true), false, "the right button keeps its menu");
+});
+
+test("dragging with the middle button pans, over a box too, and stops when it comes up", () => {
+  const stage = fakeStage();
+  enablePan(stage);
+  let prevented = 0;
+  stage.fire("mousedown", { button: 1, preventDefault: () => { prevented += 1; } });
+  assert.equal(prevented, 1, "no autoscroll");
+  stage.fire("pointerdown", at(50, 50, 4, onBox, 1));
+  stage.fire("pointermove", at(70, 80, 4, onBox));
+  assert.deepEqual([stage.scrollLeft, stage.scrollTop], [80, 70]);
+  stage.fire("pointermove", at(90, 90, 0, onBox));
+  stage.fire("pointermove", at(200, 200, 0, onBox));
+  assert.deepEqual([stage.scrollLeft, stage.scrollTop], [80, 70]);
+  assert.equal(stage.classList.contains("panning"), false);
+});
+
+test("with Space held a press on a box pans, and a click there opens nothing", () => {
+  let space = true;
+  const stage = fakeStage();
+  enablePan(stage, { hand: () => space });
+  stage.fire("pointerdown", at(50, 50, 1, onBox));
+  stage.fire("pointermove", at(60, 50, 1, onBox));
+  assert.deepEqual([stage.scrollLeft, stage.scrollTop], [90, 100]);
+  stage.fire("pointerup", at(60, 50, 0, onBox));
+  swallowed = 0;
+  stage.fire("pointerdown", at(50, 50, 1, onBox));
+  stage.fire("pointerup", at(50, 50, 0, onBox));
+  assert.equal(swallowed, 1, "the click under the hand is swallowed");
+  space = false;
+  stage.fire("pointerdown", at(50, 50, 1, onBox));
+  stage.fire("pointermove", at(90, 50, 1, onBox));
+  assert.deepEqual([stage.scrollLeft, stage.scrollTop], [90, 100], "without Space the box is the box's");
 });
 
 test("fitting leaves 24 px all round, between a fifth and one and a half", () => {
