@@ -41,9 +41,10 @@ def answers(state: ViewerState) -> dict[str, Any]:
     source of every file. What the server would refuse with a 404 is left out: the
     check without a usable rules file, the tree of a package that holds only tests
     once tests are hidden."""
-    if state.workspace is not None:
+    project = state.project
+    if state.workspace is not None or project is None:
         raise ValueError("a workspace snapshot is not supported")
-    nodes = state.project.model.nodes
+    nodes = project.model.nodes
     roots = sorted({n.parent for n in nodes if n.parent})
     baked: dict[str, Any] = {"project": state.summary()}
 

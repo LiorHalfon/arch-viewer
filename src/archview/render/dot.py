@@ -35,7 +35,7 @@ def _label(node: ViewNode, tangled: bool) -> str:
 
 
 def _classes(node: ViewNode, tangled: bool) -> str:
-    names = [node.kind]
+    names: list[str] = [node.kind]
     if node.in_cycle:
         names.append("cycle")
     if tangled:

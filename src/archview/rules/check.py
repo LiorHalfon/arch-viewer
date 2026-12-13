@@ -411,9 +411,11 @@ def _part_forbidden(
 ) -> tuple[list[Problem], list[Import]]:
     """The problems from `forbidden` rules that name a part (`from` or `to` qualified),
     and the imports none of them caught. Each import goes to the first rule it breaks."""
+    if names is None:
+        return [], imports
     problems = []
     rest = imports
-    for f in rules if names else ():
+    for f in rules:
         hit = [i for i in rest if _breaks(f, source, target, i, names)]
         if hit:
             shown_source = f.source if names.qualified(f.source) else source

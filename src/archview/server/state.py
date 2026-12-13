@@ -141,7 +141,7 @@ class ViewerState:
         tsconfig: str | None = None,
     ):
         self._args = (repo, package, config_path)
-        self._options = {"language": language, "tsconfig": tsconfig}
+        self._language, self._tsconfig = language, tsconfig
         self._lock = threading.RLock()
         self.generation = 0
         self.watching = False
@@ -170,18 +170,22 @@ class ViewerState:
 
     def _reload_project(self) -> None:
         repo, package, config_path = self._args
-        project = open_project(repo, package, config_path, **self._options)
+        project = open_project(
+            repo, package, config_path, language=self._language, tsconfig=self._tsconfig
+        )
+        analysis = _analyse(project)
         self.workspace: Workspace | None = None
         self.project: Project | None = project
-        self._packages: dict[str | None, _Analysis] = {None: _analyse(project)}
+        self._packages: dict[str | None, _Analysis] = {None: analysis}
         self._workspace_report: WorkspaceReport | None = None
         self._workspace_rules_error: str | None = None
 
     def _reload_workspace(self, root: Path, config_path: Path | None) -> None:
         ws = open_workspace(root, config_path)
+        packages: dict[str | None, _Analysis] = {p.name: _analyse(p.project) for p in ws.packages}
         self.workspace = ws
         self.project = None
-        self._packages = {p.name: _analyse(p.project) for p in ws.packages}
+        self._packages = packages
         try:
             self._workspace_report = check_workspace(ws)
             self._workspace_rules_error = None
@@ -193,7 +197,7 @@ class ViewerState:
         if package in self._packages:
             return self._packages[package]
         if self.workspace is None:
-            table = self.project.config.table
+            table = self._packages[None].project.config.table
             raise NotFound(f"{package!r} is not a package; this repo has no [{table}.workspace]")
         names = ", ".join(p.name for p in self.workspace.packages)
         raise NotFound(
@@ -247,10 +251,13 @@ class ViewerState:
     # ---------- payloads ----------
 
     def summary(self) -> dict[str, Any]:
-        return self._workspace_summary() if self.workspace is not None else self._project_summary()
+        if self.workspace is not None:
+            return self._workspace_summary(self.workspace)
+        return self._project_summary()
 
     def _project_summary(self) -> dict[str, Any]:
-        project, analysis = self.project, self._packages[None]
+        analysis = self._packages[None]
+        project = analysis.project
         report = analysis.report
         return {
             "project": project.package,
@@ -269,8 +276,7 @@ class ViewerState:
             "workspace": False,
         }
 
-    def _workspace_summary(self) -> dict[str, Any]:
-        ws = self.workspace
+    def _workspace_summary(self, ws: Workspace) -> dict[str, Any]:
         analyses = [self._packages[p.name] for p in ws.packages]
         between = self._workspace_report.between if self._workspace_report else None
         failing = between.failing if between else 0
@@ -307,7 +313,7 @@ class ViewerState:
         self, package: str | None, root: str | None, externals: bool, hide_tests: bool
     ) -> tuple[View, dict]:
         if package is None and self.workspace is not None:
-            return self._top_view()
+            return self._top_view(self.workspace)
         analysis = self._analysis(package)
         root = root or analysis.project.package
         if root not in analysis.parents:
@@ -321,11 +327,11 @@ class ViewerState:
                 self._views[key] = (view, self._payload(view, analysis))
             return self._views[key]
 
-    def _top_view(self) -> tuple[View, dict[str, Any]]:
+    def _top_view(self, ws: Workspace) -> tuple[View, dict[str, Any]]:
         with self._lock:
             if self._top is None:
-                view = workspace_view(self.workspace)
-                self._top = (view, self._top_payload(view))
+                view = workspace_view(ws)
+                self._top = (view, self._top_payload(view, ws.name))
             return self._top
 
     def view(
@@ -365,7 +371,7 @@ class ViewerState:
         data["threshold"] = analysis.project.config.metrics.threshold
         return data
 
-    def _top_payload(self, view: View) -> dict[str, Any]:
+    def _top_payload(self, view: View, name: str) -> dict[str, Any]:
         """The workspace's top-level view: each node a package, always drillable."""
         failing = self._failing_for(None)
         violations = violating_edges(view, failing)
@@ -380,7 +386,7 @@ class ViewerState:
                 imp["violation"] = (imp["importer"], imp["imported"], imp["line"]) in failing
         data["parent"] = None
         data["dot"] = to_dot(view, tangled, violations)
-        data["project"] = self.workspace.name
+        data["project"] = name
         data["separator"] = "."
         data["language"] = None
         data["threshold"] = DEFAULT_THRESHOLD
@@ -456,6 +462,6 @@ class ViewerState:
         """The workspace package whose model holds `module`. The rules panel at the
         workspace top level lists imports from every package without naming one."""
         for name, analysis in self._packages.items():
-            if any(n.id == module for n in analysis.project.model.nodes):
+            if name is not None and any(n.id == module for n in analysis.project.model.nodes):
                 return name
         raise NotFound(f"{module} has no source file")

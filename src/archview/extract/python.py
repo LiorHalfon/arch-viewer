@@ -15,7 +15,7 @@ import grimp
 
 from archview.extract.facts import FileFacts, scan
 from archview.extract.siblings import _importable, _unimported
-from archview.model.graph import ExtractionWarning, Import, Model, Node
+from archview.model.graph import ExtractionWarning, Import, Kind, Model, Node
 
 STDLIB = frozenset(sys.stdlib_module_names) | {"__future__"}
 
@@ -37,7 +37,7 @@ def _is_internal(module: str, roots: frozenset[str]) -> bool:
     return module.split(".")[0] in roots
 
 
-def _kind(module: str, roots: frozenset[str], graph: grimp.ImportGraph) -> str:
+def _kind(module: str, roots: frozenset[str], graph: grimp.ImportGraph) -> Kind:
     if not _is_internal(module, roots):
         return "external"
     return "package" if graph.find_children(module) else "module"

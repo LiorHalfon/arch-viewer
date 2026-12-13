@@ -386,6 +386,11 @@ def _allowed(value: Any, where: str) -> dict[str, tuple[str, ...] | str] | None:
         return None
     if not isinstance(value, dict):
         raise ConfigError(f"[{where}] must be a table: component = [components it may import]")
+    return _targets(value, where)
+
+
+def _targets(value: dict[str, Any], where: str) -> dict[str, tuple[str, ...] | str]:
+    """Each component's targets: a list of names, or `ALL`."""
     allowed: dict[str, tuple[str, ...] | str] = {}
     for component, targets in value.items():
         if targets == ALL:
@@ -405,7 +410,7 @@ def _externals(
         raise ConfigError(
             f"[{where}] must be a table: component = [packages outside the project it may import]"
         )
-    table = _allowed(value, where)
+    table = _targets(value, where)
     if check_stdlib:
         for component, targets in table.items():
             if targets != ALL:
@@ -446,7 +451,7 @@ def _forbidden(value: Any, where: str, check_stdlib: bool) -> tuple[Forbidden, .
 
 
 def _exceptions(value: Any, where: str) -> tuple[Exemption, ...]:
-    items = _tables(value, where, {"importer", "imported", "reason"}, optional={"kind"})
+    items = _tables(value, where, {"importer", "imported", "reason"}, optional=frozenset({"kind"}))
     return tuple(
         Exemption(i["importer"], i["imported"], i["reason"], _kind(i, where)) for i in items
     )
