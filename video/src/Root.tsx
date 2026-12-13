@@ -1,6 +1,7 @@
 import { Composition } from "remotion";
-import { Demo, DURATION } from "./Demo";
+import { Demo } from "./Demo";
 import { FPS } from "./theme";
+import { DURATION } from "./timeline";
 
 // One video, three frames: the README, YouTube and Show HN take the wide one, the
 // LinkedIn and Reddit feeds the 4:5 one, stories the 9:16 one.
