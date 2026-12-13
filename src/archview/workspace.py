@@ -76,6 +76,13 @@ class Workspace:
     packages: tuple[Package, ...]
     config: Config
 
+    @property
+    def rules(self) -> WorkspaceRules:
+        """The `[archview.workspace]` table: `open_workspace` refuses a config without one."""
+        if self.config.workspace is None:
+            raise ConfigError(f"no [{self.config.table}.workspace] table for workspace {self.name}")
+        return self.config.workspace
+
 
 def open_workspace(
     root: Path, config_path: Path | None = None, config: Config | None = None
@@ -129,9 +136,10 @@ def _root_table(path: Path, table: str) -> dict:
     would ever carry it."""
     data = _read_toml(path)
     for key in table.split("."):
-        data = data.get(key) if isinstance(data, dict) else None
-        if not isinstance(data, dict):
+        value = data.get(key)
+        if not isinstance(value, dict):
             return {}
+        data = value
     return data
 
 
@@ -223,7 +231,7 @@ def cross_edges(ws: Workspace) -> CrossEdges:
     A workspace exception exempts a cross-package import the same way a package's own
     `[archview.exceptions]` exempt an internal one - `_exemption` is the same helper.
     """
-    exceptions = ws.config.workspace.exceptions
+    exceptions = ws.rules.exceptions
     targets = resolve_targets(_python_roots(ws))
     by_package: dict[Pair, list[Import]] = defaultdict(list)
     by_component: dict[Pair, list[Import]] = defaultdict(list)
@@ -380,13 +388,13 @@ def between_baseline(ws: Workspace) -> Baseline:
     """What `--update-baseline` writes for the rules between packages: their check
     without the workspace baseline. No package's own check runs, so a package baseline
     that `--update-baseline` has yet to write is no obstacle."""
-    rules = ws.config.workspace
+    rules = ws.rules
     cleared = replace(ws, config=replace(ws.config, workspace=replace(rules, baseline=None)))
     return baseline_of(_check_between(cleared))
 
 
 def _check_between(ws: Workspace) -> Report:
-    rules = ws.config.workspace
+    rules = ws.rules
     present = tuple(p.name for p in ws.packages)
     cross = cross_edges(ws)
     _place_names(ws, rules)

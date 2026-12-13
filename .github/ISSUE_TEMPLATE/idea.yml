@@ -1,0 +1,20 @@
+name: Idea or feature request
+description: Something archview should show, check or do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation, not the solution. For example, "I want my agent to know which layers it may touch".
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Do you use archview with a coding agent?
+      options: [Claude Code, Cursor, Copilot, Another agent, No agent]

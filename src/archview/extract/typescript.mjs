@@ -38,12 +38,18 @@ const real = (file) => {
   }
 };
 
+// The repo's own typescript, or one hoisted to a parent folder's node_modules, as tsc
+// would find it. Node's own lookup also tries NODE_PATH and global folders, which would
+// read the repo with whatever compiler the machine happens to have.
 function loadTypeScript() {
-  try {
-    return createRequire(path.join(repo, "package.json"))("typescript");
-  } catch {
-    return fail(`typescript not found in ${path.join(repo, "node_modules")}; run npm install`);
+  for (let dir = repo; ; dir = path.dirname(dir)) {
+    const candidate = path.join(dir, "node_modules", "typescript");
+    if (fs.existsSync(path.join(candidate, "package.json"))) {
+      return createRequire(path.join(repo, "package.json"))(candidate);
+    }
+    if (path.dirname(dir) === dir) break;
   }
+  return fail(`typescript not found in ${path.join(repo, "node_modules")}; run npm install`);
 }
 
 const ts = loadTypeScript();

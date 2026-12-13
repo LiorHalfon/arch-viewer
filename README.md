@@ -1,5 +1,11 @@
 # archview
 
+[![CI](https://github.com/LiorHalfon/arch-viewer/actions/workflows/ci.yml/badge.svg)](https://github.com/LiorHalfon/arch-viewer/actions/workflows/ci.yml)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
+[![Typed with mypy](https://img.shields.io/badge/typed-mypy-blue)](pyproject.toml)
+[![Coverage 95%+](https://img.shields.io/badge/coverage-95%25%2B-brightgreen)](.github/workflows/ci.yml)
+[![MIT licence](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
+
 AI agents can't quietly break your architecture.
 
 You write down which parts of your code may import which. `archview check` reads the
@@ -131,6 +137,13 @@ TypeScript, where it runs the repo's installed `typescript` package to resolve i
 Comments on the architecture, in the viewer: click a component or a dependency, write
 down a decision or a problem, and have it reach the agent directly, for example through
 an MCP server.
+
+## Feedback and contributing
+
+Tried it on your code? Tell me what it got right and wrong in an
+[issue](https://github.com/LiorHalfon/arch-viewer/issues/new/choose): a bug, a missing
+language, a view that did not make sense. [CONTRIBUTING.md](CONTRIBUTING.md) has the
+setup and the checks a pull request has to pass.
 
 ## Docs
 
