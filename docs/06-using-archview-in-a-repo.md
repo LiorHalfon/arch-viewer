@@ -3,18 +3,27 @@
 ## Install once
 
 ```bash
-uv tool install git+https://github.com/LiorHalfon/arch-viewer@latest
+uv tool install arch-viewer
 cd ~/git/some-repo && archview .                 # opens the viewer (same as `archview serve .`)
 ```
 
-The tag `latest` always points at the newest release. To stay on one minor line, use
-its floating tag instead (`@v0.7` is the newest 0.7.x). A moved tag is only picked up on
-reinstall or with `uvx --refresh`:
+archview is on PyPI as `arch-viewer` (ADR 0029); the command is `archview`, or
+`arch-viewer`, which is the same. To run it without installing, `uvx arch-viewer check`.
+To stay on one minor line, ask for it: `uv tool install 'arch-viewer~=0.7.0'` is the
+newest 0.7.x. To move to a newer release:
 
 ```bash
-uv tool install --reinstall git+https://github.com/LiorHalfon/arch-viewer@latest
-uvx --refresh --from git+https://github.com/LiorHalfon/arch-viewer@latest archview check
+uv tool upgrade arch-viewer
+uvx arch-viewer@latest check
 ```
+
+The latest from main, before it is released, installs from GitHub:
+`uv tool install git+https://github.com/LiorHalfon/arch-viewer`. Each release also moves
+the git tags `latest` and `v0.7` (the newest 0.7.x), for `...arch-viewer@latest`.
+
+If you installed archview from GitHub before it was on PyPI, that tool is called
+`archview` and owns the `archview` command; remove it first with
+`uv tool uninstall archview`.
 
 From a checkout of this repo, `uv tool install --editable .` puts `archview` on the PATH
 with your edits live.

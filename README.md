@@ -1,6 +1,7 @@
 # archview
 
 [![CI](https://github.com/LiorHalfon/arch-viewer/actions/workflows/ci.yml/badge.svg)](https://github.com/LiorHalfon/arch-viewer/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/arch-viewer)](https://pypi.org/project/arch-viewer/)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
 [![Typed with mypy](https://img.shields.io/badge/typed-mypy-blue)](pyproject.toml)
 [![Coverage 95%+](https://img.shields.io/badge/coverage-95%25%2B-brightgreen)](.github/workflows/ci.yml)
@@ -12,7 +13,7 @@ You write down which parts of your code may import which. `archview check` reads
 real imports and fails, with the file and the line, as soon as a change crosses that
 line. It holds an agent on its fortieth edit to the same rules as you on your first.
 
-![The viewer on examples/pizzeria: from the top-level packages into the kitchen, then into its assembly line, where a cycle and a broken rule show up, down to the line of code that breaks the rule](docs/images/demo.gif)
+![The viewer on examples/pizzeria: from the top-level packages into the kitchen, then into its assembly line, where a cycle and a broken rule show up, down to the line of code that breaks the rule](https://raw.githubusercontent.com/LiorHalfon/arch-viewer/main/docs/images/demo.gif)
 
 [Try it in your browser](https://liorhalfon.github.io/arch-viewer/): the same demo, live,
 with nothing to install.
@@ -38,12 +39,16 @@ that point toward the stable parts, and stable parts that are abstract.
 ## Quick start
 
 ```bash
-uv tool install git+https://github.com/LiorHalfon/arch-viewer@latest
+uv tool install arch-viewer
 cd your-repo && archview .
 ```
 
 `archview .` opens the viewer in your browser. To run it once without installing:
-`uvx --from git+https://github.com/LiorHalfon/arch-viewer@latest archview .`
+`uvx arch-viewer .`
+
+The package is `arch-viewer` on PyPI; the command is `archview` (or `arch-viewer`). For
+the latest from main, before it is released:
+`uv tool install git+https://github.com/LiorHalfon/arch-viewer`
 
 Python needs nothing else. TypeScript needs Node and the repo's own `npm install`,
 because archview resolves imports with the repo's `typescript`, exactly as `tsc` does.
