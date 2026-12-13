@@ -1,0 +1,39 @@
+"""Take what the demo video shows from the real tool, so the video never drifts from it.
+
+    npm run assets        # from video/
+
+Analyses examples/pizzeria with archview itself, gets the three views the video walks
+through and the real `archview check` output, and has scripts/draw.mjs draw each view
+with the viewer's own drawing code into src/generated/archview.ts. CI runs this and
+fails if the committed file is out of date.
+"""
+
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from archview.server.state import ViewerState
+
+VIDEO = Path(__file__).resolve().parent.parent
+DEMO = VIDEO.parent / "examples" / "pizzeria"
+ROOTS = ["pizzeria", "pizzeria.kitchen", "pizzeria.kitchen.stations"]
+CHECK = "import sys; from archview.cli import main; sys.exit(main())"
+
+
+def main() -> None:
+    state = ViewerState(DEMO)
+    views = {root: state.view(None if root == "pizzeria" else root) for root in ROOTS}
+    check = subprocess.run(
+        [sys.executable, "-c", CHECK, "check", "."], capture_output=True, text=True, cwd=DEMO
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        data = Path(tmp) / "data.json"
+        data.write_text(json.dumps({"views": views, "check": check.stdout}))
+        subprocess.run(["node", "scripts/draw.mjs", str(data)], check=True, cwd=VIDEO)
+    print("wrote src/generated/archview.ts")
+
+
+if __name__ == "__main__":
+    main()

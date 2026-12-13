@@ -125,7 +125,7 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 - **N4 Python target.** Analyse Python 3.11+ code; the tool itself runs on 3.12+. Install with `uv tool install` / `uvx` or as a dev dependency.
 - **N5 Permissive dependencies only** (MIT/BSD/Apache/EPL-2.0 for ELK); no GPL/AGPL/non-commercial libraries in the runtime path.
 - **N6 Tested the way Bob builds tools**: unit tests for the core, a small fixture project with relative imports, re-exports, `TYPE_CHECKING` imports, a dynamic import and a cycle; golden JSON tests; high coverage; small functions (his notes: cyclomatic complexity ≤ 5 where practical).
-- **N7 Dogfooding.** Run it on real repos, read-only, like Bob's empire-2025, and on `examples/pizzeria`, the demo the README's GIF is recorded from.
+- **N7 Dogfooding.** Run it on real repos, read-only, like Bob's empire-2025, and on `examples/pizzeria`, the demo the README's video is made from.
 - **N8 Clean separation** inside the tool itself: extraction (Python-specific) → model (language-agnostic) → analysis (layers, cycles, metrics, rules) → presentation (CLI, JSON, DOT, web). The tool must pass its own checker.
 
 ## 9. Out of scope (for now)

@@ -42,7 +42,7 @@ cd your-repo && archview .
 Python needs nothing else. TypeScript needs Node and the repo's own `npm install`,
 because archview resolves imports with the repo's `typescript`, exactly as `tsc` does.
 
-The demo from the GIF is in this repo:
+The demo from the video is in this repo:
 
 ```bash
 git clone https://github.com/LiorHalfon/arch-viewer && cd arch-viewer
