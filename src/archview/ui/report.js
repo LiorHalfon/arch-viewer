@@ -2,7 +2,7 @@
 // and the focus buttons, the cycles broken into loops, the rule problems from
 // archview check, the metrics table, the metrics explained, and a demo's note.
 
-import { api } from "./api.js";
+import { api, planQuery } from "./api.js";
 import { loopsIn } from "./cycles.js";
 import { flash, focusOn, pin, unfocus } from "./diagram.js";
 import { neighbours, reach } from "./focus.js";
@@ -15,7 +15,10 @@ import { renderMetricsPanel, ZONE_NAMES } from "./widgets.js";
 
 function linkList(edges, pick) {
   if (!edges.length) return '<p class="hint">none</p>';
-  return `<ul class="links">${edges.map((e) => `<li data-s="${esc(e.source)}" data-t="${esc(e.target)}">${esc(short(pick(e)))} <span class="n">(${e.count})</span>${e.violation ? ' <span class="badge warn">rule</span>' : ""}</li>`).join("")}</ul>`;
+  const marks = (e) => (e.violation ? ' <span class="badge warn">rule</span>' : "")
+    + (e.planned ? ' <span class="badge plan">will be added</span>' : "")
+    + (e.removing ? ' <span class="badge plan">will be removed</span>' : "");
+  return `<ul class="links">${edges.map((e) => `<li data-s="${esc(e.source)}" data-t="${esc(e.target)}">${esc(short(pick(e)))} <span class="n">(${e.count})</span>${marks(e)}</li>`).join("")}</ul>`;
 }
 
 export function openNode(node) {
@@ -30,11 +33,14 @@ export function openNode(node) {
       <dt>Distance D</dt><dd>${num(node.distance)}</dd>
       <dt>Zone</dt><dd>${zone}</dd>
       <dt></dt><dd><button class="link" data-explain>What do these mean?</button></dd>`;
+  // A planned box has no file yet: its panel says so, with the plan's note.
+  const planned = node.planned
+    ? `<p class="plan-note"><span class="badge plan">will be added</span> Planned, not built yet.${node.note ? ` ${esc(node.note)}` : ""}</p>` : "";
   const body = openPanel(
     `<h2>${esc(node.name)} ${node.abstract ? '<span class="badge abs">abstract</span>' : ""}${node.in_cycle ? ' <span class="badge">cycle</span>' : ""}</h2><div class="sub">${esc(node.id)}</div>`,
-    `<div class="actions">
+    `${planned}<div class="actions">
        ${node.has_children ? '<button data-act="open">Open</button>' : ""}
-       ${node.kind === "module" ? '<button data-act="source">Source</button>' : ""}
+       ${node.kind === "module" && !node.planned ? '<button data-act="source">Source</button>' : ""}
        <button data-act="neighbours">Focus neighbours</button>
        <button data-act="reaches" title="Everything this depends on, directly or not">What it reaches</button>
        <button data-act="reached" title="Everything that depends on this, directly or not">What reaches it</button>
@@ -120,7 +126,8 @@ export function openCycles(tangle = null) {
 export async function openRules() {
   let report;
   try {
-    report = await api(`/api/check${state.package ? `?package=${encodeURIComponent(state.package)}` : ""}`);
+    const pkg = state.package ? `?package=${encodeURIComponent(state.package)}` : "";
+    report = await api(`/api/check${pkg}${planQuery(pkg ? "&" : "?")}`);
   } catch (error) {
     toast(error.message);
     return;

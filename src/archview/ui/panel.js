@@ -26,6 +26,7 @@ export function openPanel(titleHtml, bodyHtml, code = false) {
   if (!code && state.source) { state.source = null; sourceChanged(); }
   state.metricsPanel = null;  // any panel replaces the metrics panel; openMetricsPanel sets it again
   state.aboutOpen = false;    // and the snapshot's note; openAbout sets it again
+  state.planOpen = false;     // and the plan; openPlan sets it again
   $("main").classList.add("with-panel");
   $("panel").hidden = false;
   $("panel-title").innerHTML = titleHtml;
@@ -39,6 +40,7 @@ export function openPanel(titleHtml, bodyHtml, code = false) {
 export function closePanel() {
   state.metricsPanel = null;
   state.aboutOpen = false;
+  state.planOpen = false;
   $("main").classList.remove("with-panel");
   $("panel").hidden = true;
   if (state.source) { state.source = null; sourceChanged(); }

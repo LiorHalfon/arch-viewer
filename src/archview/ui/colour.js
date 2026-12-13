@@ -34,6 +34,7 @@ export const LIGHT = {
   "--pain": "#fde2cf", "--useless": "#e9dcf7", "--in": "#8b3fd1",
   "--role-entry": "#2771cc", "--role-between": "#1baf7a", "--role-foundation": "#eda100", "--isolated": "#d9dee5",
   "--seq-1": "#b7d3f6", "--seq-2": "#86b6ef", "--seq-3": "#4b93ea", "--seq-4": "#256abf", "--seq-5": "#104281",
+  "--planned": "#7048e8", "--planned-fill": "#f3f0ff", "--removing": "#a8b1bc",
 };
 
 const external = (node) => node.kind === "external";

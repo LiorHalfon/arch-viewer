@@ -7,6 +7,7 @@ import { enableDrag, layoutKey, loadMoved, saveMoved } from "./drag.js";
 import { drawSvg, edgeGeometry } from "./draw.js";
 import { lit } from "./focus.js";
 import { bounds, clusterFrames, edgeKey, layoutView, routesAfterMove, straightRoute } from "./layout.js";
+import { planSize } from "./plan.js";
 import { drawingAt, frame, setZoom } from "./stage.js";
 import { $, centre, nodeById, state } from "./state.js";
 import { hideCard, showCard } from "./widgets.js";
@@ -43,9 +44,13 @@ export function draw(view) {
 
 // ---------- layout and dragging ----------
 
-const storage = (() => {
+const browserStorage = (() => {
   try { return window.localStorage; } catch { return null; }
 })();
+
+// While a plan is on screen, moved boxes are kept for this page only: nothing about a
+// plan goes into localStorage (ADR 0025), and the code's own layout stays as it was.
+const storage = () => (state.project?.plan || planSize(state.linkPlan) ? null : browserStorage);
 
 const viewKey = () => layoutKey({
   repo: state.project.repo, project: state.view.project, package: state.package,
@@ -55,7 +60,7 @@ const viewKey = () => layoutKey({
 // Lay the view out with Graphviz, then put back the boxes moved in it before.
 export function layOut(view) {
   state.layout = view.nodes.length ? layoutView(state.viz, view.dot) : null;
-  state.moved = state.layout ? loadMoved(storage, viewKey(), new Set(Object.keys(state.layout.nodes))) : new Map();
+  state.moved = state.layout ? loadMoved(storage(), viewKey(), new Set(Object.keys(state.layout.nodes))) : new Map();
   state.routes = state.layout ? state.layout.routes : {};
   if (state.moved.size) state.routes = routesFor(new Set(state.moved.keys()), state.layout.routes);
 }
@@ -114,7 +119,7 @@ function previewMove(id, by) {
 function dropBox(id, by) {
   const from = centre(id);
   state.moved.set(id, { x: from.x + by.x, y: from.y + by.y });
-  saveMoved(storage, viewKey(), state.moved);
+  saveMoved(storage(), viewKey(), state.moved);
   state.routes = routesFor(new Set([id]), state.routes);
   redraw();
   resetButton();
@@ -122,7 +127,7 @@ function dropBox(id, by) {
 
 export function resetLayout() {
   state.moved = new Map();
-  saveMoved(storage, viewKey(), state.moved);
+  saveMoved(storage(), viewKey(), state.moved);
   state.routes = state.layout ? state.layout.routes : {};
   redraw();
   resetButton();
@@ -148,7 +153,8 @@ function wire(svg, view) {
     const id = g.dataset.id;
     const node = nodeById(id);
     g.onclick = (e) => {
-      if (e.shiftKey || e.altKey || node.kind === "external") return on.details(node);
+      // A planned module has no source yet, so a click shows what the plan says of it.
+      if (e.shiftKey || e.altKey || node.kind === "external" || (node.planned && !node.has_children)) return on.details(node);
       return node.has_children ? on.open(id) : on.source(id);
     };
     g.oncontextmenu = (e) => { e.preventDefault(); on.details(node); };

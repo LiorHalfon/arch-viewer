@@ -30,6 +30,8 @@ export const state = {
   source: null,         // module whose source is in the panel
   snapshot: null,       // {about, answers} when the page is a static snapshot (ADR 0022)
   aboutOpen: false,     // the snapshot's note is in the panel
+  linkPlan: null,       // the plan made in the viewer, read from the URL hash (plan.js)
+  planOpen: false,      // the plan is in the panel
   options: { tests: false, externals: false, colour: "role", legend: true, tree: true, panel: PANEL_DEFAULT },
   held: {},             // saved options a narrow start overrode, kept until changed here (V22)
   palette: null,        // the theme's colour tokens, read from app.css, for label ink

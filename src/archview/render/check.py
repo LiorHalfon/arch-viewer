@@ -26,8 +26,10 @@ ZONE_NAMES = {"pain": "the zone of pain", "useless": "the zone of uselessness"}
 PAIRS = ("not_allowed", "forbidden", "outside", "private")
 
 
-def report_to_dict(report: Report) -> dict[str, Any]:
-    return {
+def report_to_dict(report: Report, planned: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The report as JSON; `planned` is what a plan adds that the code does not have
+    yet (`archview check --plan`), listed for information and never failing."""
+    found = {
         "project": report.project,
         "ok": not report.failed,
         "components": list(report.components),
@@ -37,6 +39,9 @@ def report_to_dict(report: Report) -> dict[str, Any]:
         "unused_allowances": [{"from": s, "to": t} for s, t in report.unused],
         "scopes": [{"rules": shown, **report_to_dict(scope)} for shown, scope in report.scopes],
     }
+    if planned is not None:
+        found["planned_not_built"] = planned
+    return found
 
 
 def _problem_dict(problem: Problem) -> dict[str, Any]:
@@ -103,13 +108,28 @@ def _painter(color: bool):
     return paint
 
 
-def report_to_text(report: Report, color: bool = False) -> str:
+def report_to_text(
+    report: Report, color: bool = False, planned: dict[str, Any] | None = None
+) -> str:
     paint = _painter(color)
     lines = _own_lines(report, paint)
     for shown, scope in report.scopes:
         lines += _scope_section(shown, scope, color)
+    if planned is not None:
+        lines += _planned_lines(planned, paint)
     lines.append(_total(report, paint))
     return "\n".join(lines) + "\n"
+
+
+def _planned_lines(planned: dict[str, Any], paint) -> list[str]:
+    """What the plan adds or removes that the code has not done yet. For information:
+    the problems above already count the plan."""
+    items = [f"  component {c}" for c in planned["components"]]
+    items += [f"  import {i['from']} -> {i['to']}" for i in planned["imports"]]
+    items += [f"  remove {r['from']} -> {r['to']}" for r in planned["removes"]]
+    if not items:
+        return [paint(DIM, f"plan {planned['plan']}: all built")]
+    return [paint(DIM, f"planned, not built ({planned['plan']}):"), *(paint(DIM, i) for i in items)]
 
 
 def _own_lines(report: Report, paint) -> list[str]:

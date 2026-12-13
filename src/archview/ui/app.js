@@ -5,6 +5,7 @@
 //
 //   view.js        show one place; reanalyze
 //   toolbar.js     header stats, Rules button, View and Export menus, legend, notes
+//   planpanel.js   the Plan panel: what will be added, kept in the URL hash
 //   files.js       file drawer and quick find
 //   report.js      side panel: a box's details, cycles, rules, metrics, demo note
 //   panel.js       side panel itself; a line's imports, a file's source, warnings
@@ -26,6 +27,7 @@ import { NARROW, narrowStart } from "./narrow.js";
 import { bindHash, bindHome, enterOrOpen, here, onPlace } from "./navigation.js";
 import { applyOptions, loadOptions, paletteFromCss } from "./options.js";
 import { bindPanel, closePanel, onSourceChange, openEdge, openSource } from "./panel.js";
+import { bindPlan } from "./planpanel.js";
 import { openAbout, openNode } from "./report.js";
 import { bindStage, bindZoomButtons } from "./stage.js";
 import { $, state } from "./state.js";
@@ -69,6 +71,7 @@ function bind() {
   bindHash();
   bindKeys();
   bindFinder();
+  bindPlan();
 }
 
 async function start() {
@@ -95,6 +98,7 @@ async function start() {
   rulesButton();
   if (state.snapshot) {
     $("reanalyze").hidden = true;
+    $("plan-menu").hidden = true;
     $("about").hidden = !state.snapshot.about;
     $("about").classList.add("hint");
   }
@@ -102,6 +106,7 @@ async function start() {
   // The note opens before the first view, so that view is fitted beside it.
   if (state.snapshot?.about && !narrow) openAbout();
   const place = here();
+  state.linkPlan = place.plan;
   show(place.root, place.package);
 }
 
