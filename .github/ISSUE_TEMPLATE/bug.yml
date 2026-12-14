@@ -1,0 +1,30 @@
+name: Something is wrong
+description: archview crashed, missed an import, drew something odd or gave a wrong check result
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: The command you ran
+      placeholder: archview check --format json
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options: [Python, TypeScript, Both (workspace)]
+  - type: input
+    id: version
+    attributes:
+      label: archview version
+      description: The version in `uv tool list`, or the tag you installed
+  - type: textarea
+    id: output
+    attributes:
+      label: Output, or `archview why A B` for a wrong dependency
+      render: text
