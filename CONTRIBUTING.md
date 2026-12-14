@@ -18,6 +18,7 @@ TypeScript.
 git clone https://github.com/LiorHalfon/arch-viewer && cd arch-viewer
 uv sync
 npm ci --prefix tests/fixtures/ts-sample   # once, for the TypeScript tests
+npm ci                                     # once, for ESLint
 ```
 
 ## The checks a pull request has to pass
@@ -26,6 +27,7 @@ CI runs the same commands:
 
 ```bash
 uv run ruff format --check && uv run ruff check   # formatting and lint
+npm run lint:js                                   # ESLint on the viewer's JavaScript, zero warnings
 uv run mypy                                       # types
 uv run pytest --cov                               # tests, coverage at least 95%
 uv run archview check                             # archview's own architecture rules
