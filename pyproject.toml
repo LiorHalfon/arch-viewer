@@ -22,6 +22,7 @@ dev = [
     "ruff>=0.14",
     "jsonschema>=4.23",
     "httpx2>=2.13.0",
+    "mypy>=2.4",
 ]
 
 [build-system]
@@ -40,6 +41,17 @@ extend-exclude = ["tests/fixtures", "docs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src/archview"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+# networkx ships no type information.
+[[tool.mypy.overrides]]
+module = ["networkx", "networkx.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

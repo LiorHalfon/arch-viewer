@@ -269,9 +269,8 @@ def _update_workspace_baseline(ws: Workspace) -> int:
     `[archview.workspace].baseline` names one. All are worked out before any is
     written, so a broken rules file in one package leaves every baseline as it was."""
     fresh = [pair for p in ws.packages if p.has_rules for pair in fresh_baselines(p.project)]
-    rules = ws.config.workspace
-    if rules.baseline:
-        fresh.append((ws.root / rules.baseline, between_baseline(ws)))
+    if ws.rules.baseline:
+        fresh.append((ws.root / ws.rules.baseline, between_baseline(ws)))
     written = [_write_baseline(path, baseline) for path, baseline in fresh]
     sys.stdout.write(
         "\n".join(written) + "\n" if written else "no baseline configured; nothing written\n"
@@ -292,20 +291,24 @@ def _stop_hook(args: argparse.Namespace) -> int:
     if _hook_input().get("stop_hook_active"):
         return 0
     try:
-        ws = _workspace_root(args)
-        if ws is not None:
-            report = check_workspace(ws)
-            text = workspace_to_text(report)
-        else:
-            report = project_report(_rules_project(args))
-            text = report_to_text(report)
+        failed, text = _hook_verdict(args)
     except (UsageError, ProjectError, ConfigError) as error:
         sys.stderr.write(f"archview: {error} (not blocking the stop)\n")
         return 0
-    if not report.failed:
+    if not failed:
         return 0
     sys.stderr.write(text)
     return HOOK_BLOCKS
+
+
+def _hook_verdict(args: argparse.Namespace) -> tuple[bool, str]:
+    """Whether `check` failed for the hook's repo, and its text report."""
+    ws = _workspace_root(args)
+    if ws is not None:
+        ws_report = check_workspace(ws)
+        return ws_report.failed, workspace_to_text(ws_report)
+    report = project_report(_rules_project(args))
+    return report.failed, report_to_text(report)
 
 
 def _hook_input() -> dict:
