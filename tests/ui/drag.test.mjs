@@ -96,3 +96,16 @@ test("storage that refuses a write does not throw", () => {
   assert.doesNotThrow(() => saveMoved(full, "v", new Map([["a", { x: 1, y: 2 }]])));
   assert.doesNotThrow(() => saveMoved(null, "v", new Map()));
 });
+
+test("with Space held a press on a box leaves it where it is, for the stage to pan", () => {
+  const svg = fakeSvg();
+  let moves = 0, space = true;
+  enableDrag(svg, { toSvgPoint: (e) => ({ x: e.clientX, y: e.clientY }), onMove: () => { moves += 1; }, onDrop: () => {}, panning: () => space });
+  svg.fire("pointerdown", pointer(0));
+  svg.fire("pointermove", pointer(20));
+  assert.equal(moves, 0);
+  space = false;
+  svg.fire("pointerdown", pointer(0));
+  svg.fire("pointermove", pointer(20));
+  assert.equal(moves, 1, "without Space the box drags");
+});

@@ -585,7 +585,10 @@ In the viewer:
 - **Drag a box** to move it. Graphviz routes the lines again when you let go. The
   layout is kept for that view in your browser, and **Reset layout** puts Graphviz's
   back. Nothing is written into the repo.
-- **The wheel or a pinch** zooms around the pointer; drag the background to pan.
+- **Scroll to pan**, with the wheel or two fingers. **Cmd or Ctrl and the wheel**, or a
+  pinch, zooms around the pointer, and Cmd/Ctrl +, − and 0 zoom and fit (Ctrl off a
+  Mac). To pan by dragging, drag the background, hold Space and drag anywhere, or drag
+  with the middle button. **?** lists every shortcut.
 - **The side panel** (source, details, rules, cycles) resizes from its left edge, and
   the browser keeps the width; double-click the edge for the default.
 - **The cycle count** at the top (or a cycle in the list below the diagram) opens a

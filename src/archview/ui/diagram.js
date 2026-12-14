@@ -8,7 +8,7 @@ import { drawSvg, edgeGeometry } from "./draw.js";
 import { lit } from "./focus.js";
 import { bounds, clusterFrames, edgeKey, layoutView, routesAfterMove, straightRoute } from "./layout.js";
 import { planSize } from "./plan.js";
-import { drawingAt, frame, setZoom } from "./stage.js";
+import { drawingAt, frame, handHeld, setZoom } from "./stage.js";
 import { $, centre, nodeById, state } from "./state.js";
 import { hideCard, showCard } from "./widgets.js";
 
@@ -39,7 +39,7 @@ export function draw(view) {
   state.box = box;
   const svg = graph.querySelector("svg");
   wire(svg, view);
-  enableDrag(svg, { toSvgPoint: (e) => svgPoint(svg, e), onMove: previewMove, onDrop: dropBox, onCancel: redraw });
+  enableDrag(svg, { toSvgPoint: (e) => svgPoint(svg, e), onMove: previewMove, onDrop: dropBox, onCancel: redraw, panning: handHeld });
 }
 
 // ---------- layout and dragging ----------
