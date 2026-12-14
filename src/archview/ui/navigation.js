@@ -1,25 +1,35 @@
 // Navigation and the URL hash. The hash names the root on screen: `#/<root>`, or
-// `#/<root>?package=<pkg>` once inside a workspace member. Going somewhere sets the
-// hash, and the hash change shows the place; app.js says how to show one (onPlace),
-// so this module needs nothing above it. The breadcrumbs live here too.
+// `#/<root>?package=<pkg>` once inside a workspace member, and `plan=<json>` while the
+// viewer holds a plan of its own (plan.js), so every link carries it. Going somewhere
+// sets the hash, and the hash change shows the place; app.js says how to show one
+// (onPlace), so this module needs nothing above it. The breadcrumbs live here too.
 
+import { planFromParam, planParam } from "./plan.js";
 import { $, sep, state } from "./state.js";
 import { esc } from "./text.js";
 
 // The key a place's zoom and scroll position are kept under.
 export const placeKey = (pkg, root) => `${pkg || ""}|${root}`;
 
-export const hrefFor = (root, pkg) => `#/${encodeURIComponent(root)}${pkg ? `?package=${encodeURIComponent(pkg)}` : ""}`;
-
-// The place a hash names; an empty hash is the project's top.
-export function placeFromHash(hash, project) {
-  const [rootPart, query] = hash.replace(/^#\/?/, "").split("?");
-  const root = decodeURIComponent(rootPart || "");
-  if (!root) return { root: project, package: null };
-  return { root, package: new URLSearchParams(query || "").get("package") };
+export function hrefFor(root, pkg, plan = state.linkPlan) {
+  const query = [pkg && `package=${encodeURIComponent(pkg)}`, planParam(plan) && `plan=${encodeURIComponent(planParam(plan))}`];
+  const tail = query.filter(Boolean).join("&");
+  return `#/${encodeURIComponent(root)}${tail ? `?${tail}` : ""}`;
 }
 
-export const here = () => placeFromHash(location.hash, state.project.project);
+// The place a hash names, and the plan it carries; an empty hash is the project's top.
+export function placeFromHash(hash, project) {
+  const [rootPart, ...rest] = hash.replace(/^#\/?/, "").split("?");
+  const query = new URLSearchParams(rest.join("?"));
+  const root = decodeURIComponent(rootPart || "");
+  return { root: root || project, package: root ? query.get("package") : null, plan: planFromParam(query.get("plan")) };
+}
+
+// Where the hash points. A static snapshot answers no plan (ADR 0022), so it drops one.
+export function here() {
+  const place = placeFromHash(location.hash, state.project.project);
+  return state.snapshot ? { ...place, plan: null } : place;
+}
 
 let showPlace = () => {};
 
@@ -77,5 +87,9 @@ export function bindHome() {
 }
 
 export function bindHash() {
-  addEventListener("hashchange", () => { const place = here(); showPlace(place.root, place.package); });
+  addEventListener("hashchange", () => {
+    const place = here();
+    state.linkPlan = place.plan;
+    showPlace(place.root, place.package);
+  });
 }

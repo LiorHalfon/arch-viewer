@@ -105,7 +105,24 @@ export function legendHtml(view, scheme, { picked = null, explain = false } = {}
     .map(([key, label]) => `<button type="button" data-scheme="${key}" aria-pressed="${key === scheme}">${label}</button>`).join("");
   const body = scheme === "none" ? PLAIN_BOXES : classRows(view, scheme, picked);
   const about = explain && EXPLAIN[scheme] ? `<button type="button" class="about">${EXPLAIN[scheme]}</button>` : "";
-  return `<div class="lh">Colour by</div><div class="seg" role="group" aria-label="Colour by">${buttons}</div>${body}${about}${LINES}`;
+  return `<div class="lh">Colour by</div><div class="seg" role="group" aria-label="Colour by">${buttons}</div>${body}${about}${planKeys(view)}${LINES}`;
+}
+
+// While a view shows a plan (ADR 0025), what its purple and faded marks mean.
+function planKeys(view) {
+  const box = view.nodes.some((n) => n.planned);
+  const planned = view.edges.filter((e) => e.planned || e.imports.some((i) => i.planned));
+  const purple = planned.some((e) => !e.violation && !e.in_cycle);
+  const broken = planned.some((e) => e.violation);
+  const removed = view.edges.some((e) => e.removing || e.imports.some((i) => i.removing));
+  if (!box && !planned.length && !removed) return "";
+  const rows = [
+    box && '<div><span class="sw sw-planned"></span>will be added</div>',
+    purple && '<div><span class="ln ln-planned"></span>import will be added</div>',
+    broken && '<div><span class="ln ln-violation"></span>will be added, breaks a rule</div>',
+    removed && '<div><span class="ln ln-removing"></span>import will be removed</div>',
+  ].filter(Boolean).join("");
+  return `<div class="lh">Plan</div><div class="keys plan">${rows}</div>`;
 }
 
 // ---------- quick find ----------

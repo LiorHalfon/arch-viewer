@@ -13,7 +13,7 @@ a declared dependency structure.
 - `extract/` reads the imports: grimp plus an `ast` pass for Python, the TypeScript
   compiler API for TypeScript (ADR 0010).
 - `model/` builds views, cycles, layers, metrics and the agent queries (ADRs 0003, 0008,
-  0009).
+  0009), and applies a plan of components and imports not built yet (ADR 0025).
 - `rules/` is the checker (ADR 0006), with layers, zones and a baseline. Rules can name a
   package outside the project (0011) and reach test code, exceptions can cover type-only
   imports (0015), rules files can sit inside sub-packages (0016, 0021), and a rule can
@@ -84,6 +84,7 @@ uv run archview graph --mermaid | --externals | --hide-tests
 uv run archview metrics                           # Ca, Ce, I, A, D, zone per component
 uv run archview check [--format json] [--update-baseline]   # exit 0 pass, 1 problems, 2 could not run
 uv run archview check examples/pizzeria           # exit 1: the demo's planted cycle and broken rule
+uv run archview serve examples/pizzeria --plan examples/pizzeria/plan.example.toml  # a plan (ADR 0025)
 uv run archview why cli networkx                   # also: deps X, rdeps X, cycles [--root X]
 uv run archview init <repo> --config /tmp/rules.toml   # rules kept outside that repo
 uv run archview graph tests/fixtures/ts-sample     # TypeScript (needs node + npm ci there)

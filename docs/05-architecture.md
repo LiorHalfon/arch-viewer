@@ -18,6 +18,7 @@ archview/
     cycles.py        # SCCs, cycle listing
     layers.py        # topological layering of the condensation DAG (stable, name-sorted)
     metrics.py       # Ca, Ce, I, A, D, zones (dependency-checker formulas)
+    plan.py          # a plan (ADR 0025): read, validate, apply to the model as code plus plan
     filter.py, names.py, patterns.py, query.py, serialize.py
   rules/
     config.py        # archview.toml / [tool.archview] loading + validation with helpful errors
@@ -35,6 +36,7 @@ archview/
     app.js           # starts the viewer and wires the modules below (ADR 0027)
     view.js, toolbar.js, files.js, report.js, panel.js, diagram.js, stage.js,
     navigation.js, options.js, api.js, state.js     # the page, one responsibility each
+    planpanel.js     # the Plan panel; its plan lives in the URL hash (plan.js)
     draw.js, layout.js, colour.js, zoom.js, focus.js, keys.js, text.js, ...  # no DOM, Node tests
 ```
 

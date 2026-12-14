@@ -1,12 +1,18 @@
 """What the viewer is looking at: one analysed project, or a workspace of several,
 with their views cached per (package, root).
+
+A plan (ADR 0025) lives only in this object: the file given to `--plan`, read into
+memory, and the plans the viewer sends in its URL. Two servers on one repo share
+nothing, so neither sees the other's plan.
 """
 
 from __future__ import annotations
 
+import json
 import threading
 import time
-from dataclasses import asdict, dataclass, field
+from collections import OrderedDict
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +20,16 @@ from archview.model.filter import without_tests
 from archview.model.graph import Model
 from archview.model.metrics import DEFAULT_THRESHOLD
 from archview.model.names import last
+from archview.model.plan import (
+    Applied,
+    Plan,
+    PlanError,
+    apply_plan,
+    load_plan,
+    plan_from_data,
+    removed_edges,
+    with_removals,
+)
 from archview.model.serialize import view_to_dict
 from archview.model.view import View, build_view, tangled_packages
 from archview.project import (
@@ -37,6 +53,7 @@ from archview.rules.overlay import ImportKey, failing_imports, outside_targets, 
 from archview.workspace import Workspace, check_workspace, open_workspace, workspace_view
 
 POLL_SECONDS = 1.0
+LINK_PLANS = 8  # plans from the viewer's URL kept analysed, the most recent first
 
 SOURCE_SUFFIXES = {
     "python": (".py",),
@@ -68,6 +85,7 @@ class _Analysis:
     keep: frozenset[str]
     parents: set[str]
     tangled: frozenset[str]
+    applied: Applied | None = None  # the plan, when the model is code plus plan
     models: dict[bool, Model] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -79,7 +97,9 @@ class _Analysis:
         return self.models[hide_tests]
 
 
-def _analyse(project: Project) -> _Analysis:
+def _analyse(project: Project, applied: Applied | None = None) -> _Analysis:
+    if applied is not None:
+        project = replace(project, model=applied.model)
     report, rules_error = None, None
     if project.config_path is not None:
         try:
@@ -94,6 +114,7 @@ def _analyse(project: Project) -> _Analysis:
         keep=outside_targets(report) if report else frozenset(),
         parents={n.parent for n in project.model.nodes if n.parent},
         tangled=tangled_packages(project.model),
+        applied=applied,
     )
 
 
@@ -139,9 +160,13 @@ class ViewerState:
         config_path: Path | None = None,
         language: str | None = None,
         tsconfig: str | None = None,
+        plan_path: Path | None = None,
     ):
         self._args = (repo, package, config_path)
         self._language, self._tsconfig = language, tsconfig
+        self._plan_path = plan_path
+        self._plan: Plan | None = None
+        self._link_plans: OrderedDict[str, _Analysis] = OrderedDict()
         self._lock = threading.RLock()
         self.generation = 0
         self.watching = False
@@ -158,22 +183,29 @@ class ViewerState:
         """
         repo, package, config_path = self._args
         root = Path(repo).expanduser().resolve()
+        plan = load_plan(self._plan_path) if self._plan_path else None
         with self._lock:
             if _is_workspace_root(root, package, config_path):
+                if plan is not None:
+                    raise PlanError(
+                        "--plan works on one package; at a workspace root, add --package"
+                    )
                 self._reload_workspace(root, config_path)
             else:
-                self._reload_project()
+                self._reload_project(plan)
+            self._plan = plan
+            self._link_plans.clear()
             self._views: dict[tuple, tuple[View, dict[str, Any]]] = {}
             self._top: tuple[View, dict[str, Any]] | None = None
             self.generation += 1
             self.error = None
 
-    def _reload_project(self) -> None:
+    def _reload_project(self, plan: Plan | None) -> None:
         repo, package, config_path = self._args
         project = open_project(
             repo, package, config_path, language=self._language, tsconfig=self._tsconfig
         )
-        analysis = _analyse(project)
+        analysis = _analyse(project, apply_plan(project.model, plan) if plan else None)
         self.workspace: Workspace | None = None
         self.project: Project | None = project
         self._packages: dict[str | None, _Analysis] = {None: analysis}
@@ -193,7 +225,9 @@ class ViewerState:
             self._workspace_report = None
             self._workspace_rules_error = str(error)
 
-    def _analysis(self, package: str | None) -> _Analysis:
+    def _analysis(self, package: str | None, plan: str | None = None) -> _Analysis:
+        if plan:
+            return self._link_plan(package, plan)
         if package in self._packages:
             return self._packages[package]
         if self.workspace is None:
@@ -204,14 +238,34 @@ class ViewerState:
             f"no package {package!r} in workspace {self.workspace.name} (found: {names})"
         )
 
-    def _failing_for(self, package: str | None) -> frozenset[ImportKey]:
+    def _link_plan(self, package: str | None, text: str) -> _Analysis:
+        """The code plus the `--plan` file plus the plan in the viewer's URL (JSON of
+        the plan file's shape), analysed once and kept for the next few requests."""
+        if self.project is None or package is not None:
+            raise PlanError("a plan works on one package, not a workspace")
+        with self._lock:
+            if text in self._link_plans:
+                self._link_plans.move_to_end(text)
+                return self._link_plans[text]
+            try:
+                data = json.loads(text)
+            except ValueError:
+                raise PlanError("the plan in the link is not JSON") from None
+            plan = (self._plan or Plan()) + plan_from_data(data, "from the link")
+            analysis = _analyse(self.project, apply_plan(self.project.model, plan))
+            self._link_plans[text] = analysis
+            while len(self._link_plans) > LINK_PLANS:
+                self._link_plans.popitem(last=False)
+            return analysis
+
+    def _failing_for(self, package: str | None, plan: str | None = None) -> frozenset[ImportKey]:
         if package is None and self.workspace is not None:
             return (
                 failing_imports(self._workspace_report.between)
                 if self._workspace_report
                 else frozenset()
             )
-        return self._analysis(package).failing
+        return self._analysis(package, plan).failing
 
     # ---------- watching (V9) ----------
 
@@ -227,6 +281,9 @@ class ViewerState:
             if rules and rules.baseline:
                 extra.append(self.workspace.root / rules.baseline)
             parts += [(str(p), p.stat().st_mtime_ns) for p in extra if p and p.is_file()]
+        plan = Path(self._plan_path) if self._plan_path else None
+        if plan is not None and plan.is_file():
+            parts.append((str(plan), plan.stat().st_mtime_ns))
         return tuple(parts)
 
     def watch(self, interval: float = POLL_SECONDS) -> None:
@@ -257,9 +314,9 @@ class ViewerState:
 
     def _project_summary(self) -> dict[str, Any]:
         analysis = self._packages[None]
-        project = analysis.project
+        project = self.project or analysis.project  # the code alone, for the counts
         report = analysis.report
-        return {
+        found: dict[str, Any] = {
             "project": project.package,
             "repo": project.repo.name,
             "language": project.model.language,
@@ -275,6 +332,9 @@ class ViewerState:
             "warnings": [asdict(w) for w in project.model.warnings],
             "workspace": False,
         }
+        if analysis.applied is not None:
+            found["plan"] = analysis.applied.not_built()
+        return found
 
     def _workspace_summary(self, ws: Workspace) -> dict[str, Any]:
         analyses = [self._packages[p.name] for p in ws.packages]
@@ -299,26 +359,32 @@ class ViewerState:
             "packages": [p.name for p in ws.packages],
         }
 
-    def check(self, package: str | None = None) -> dict[str, Any]:
-        if package is None and self.workspace is not None:
+    def check(self, package: str | None = None, plan: str | None = None) -> dict[str, Any]:
+        if package is None and self.workspace is not None and not plan:
             if self._workspace_report is None:
                 raise NotFound(self._workspace_rules_error or "no rules file; run `archview init`")
             return workspace_to_dict(self._workspace_report)
-        analysis = self._analysis(package)
+        analysis = self._analysis(package, plan)
         if analysis.report is None:
             raise NotFound(analysis.rules_error or "no rules file; run `archview init`")
-        return report_to_dict(analysis.report)
+        applied = analysis.applied
+        return report_to_dict(analysis.report, applied.not_built() if applied else None)
 
     def _view(
-        self, package: str | None, root: str | None, externals: bool, hide_tests: bool
+        self,
+        package: str | None,
+        root: str | None,
+        externals: bool,
+        hide_tests: bool,
+        plan: str | None = None,
     ) -> tuple[View, dict]:
-        if package is None and self.workspace is not None:
+        if package is None and self.workspace is not None and not plan:
             return self._top_view(self.workspace)
-        analysis = self._analysis(package)
+        analysis = self._analysis(package, plan)
         root = root or analysis.project.package
         if root not in analysis.parents:
             raise NotFound(f"{root} is not a package of {analysis.project.package}")
-        key = (package, root, externals, hide_tests)
+        key = (package, root, externals, hide_tests, plan or None)
         with self._lock:
             if key not in self._views:
                 threshold = analysis.project.config.metrics.threshold
@@ -340,12 +406,16 @@ class ViewerState:
         externals: bool = False,
         hide_tests: bool = False,
         package: str | None = None,
+        plan: str | None = None,
     ) -> dict:
-        return self._view(package, root, externals, hide_tests)[1]
+        return self._view(package, root, externals, hide_tests, plan)[1]
 
     def _payload(self, view: View, analysis: _Analysis) -> dict[str, Any]:
         violations = violating_edges(view, analysis.failing)
-        data = view_to_dict(view)
+        applied = analysis.applied
+        sep = analysis.project.model.separator
+        drawn = with_removals(view, applied.removed, sep) if applied else view
+        data = view_to_dict(drawn)
         by_id = {n.id: n for n in analysis.project.model.nodes}
         for node in data["nodes"]:
             node["has_children"] = node["id"] in analysis.parents
@@ -358,13 +428,14 @@ class ViewerState:
                     imp["imported"],
                     imp["line"],
                 ) in analysis.failing
+        marks = _plan_marks(view, data, applied) if applied else {}
         # A package's own root has no parent in its own model; in a workspace, "up"
         # from there leaves the package for the workspace top (ADR 0012).
         parent = by_id[view.root].parent
         if parent is None and self.workspace is not None:
             parent = self.workspace.name
         data["parent"] = parent
-        data["dot"] = to_dot(view, analysis.tangled, violations)
+        data["dot"] = to_dot(drawn, analysis.tangled, violations, **marks)
         data["project"] = analysis.project.package
         data["separator"] = analysis.project.model.separator
         data["language"] = analysis.project.model.language
@@ -399,21 +470,27 @@ class ViewerState:
         externals: bool,
         hide_tests: bool,
         package: str | None = None,
+        plan: str | None = None,
     ) -> str:
-        view, data = self._view(package, root, externals, hide_tests)
+        view, data = self._view(package, root, externals, hide_tests, plan)
         if fmt == "dot":
             return data["dot"]
         if fmt == "mermaid":
-            return to_mermaid(view, violating_edges(view, self._failing_for(package)))
+            return to_mermaid(view, violating_edges(view, self._failing_for(package, plan)))
         raise NotFound(f"unknown export format {fmt!r}")
 
     def tree(
-        self, root: str | None = None, hide_tests: bool = False, package: str | None = None
+        self,
+        root: str | None = None,
+        hide_tests: bool = False,
+        package: str | None = None,
+        plan: str | None = None,
     ) -> dict[str, Any]:
         """The packages and modules under a root, nested, packages first (V15)."""
-        if package is None and self.workspace is not None:
+        if package is None and self.workspace is not None and not plan:
             raise NotFound("pick a package: the workspace top level has no file tree")
-        analysis = self._analysis(package)
+        analysis = self._analysis(package, plan)
+        added = analysis.applied.added if analysis.applied else frozenset()
         root = root or analysis.project.package
         model = analysis.model(hide_tests)
         by_id = {n.id: n for n in model.nodes}
@@ -426,7 +503,7 @@ class ViewerState:
 
         def item(node) -> dict[str, Any]:
             kids = sorted(children.get(node.id, ()), key=lambda n: (n.kind != "package", n.id))
-            return {
+            found = {
                 "id": node.id,
                 "name": last(node.id, model.separator),
                 "kind": node.kind,
@@ -434,6 +511,9 @@ class ViewerState:
                 "tangled": node.id in analysis.tangled,
                 "children": [item(k) for k in kids],
             }
+            if node.id in added:
+                found["planned"] = True
+            return found
 
         return {**item(by_id[root]), "parent": by_id[root].parent}
 
@@ -441,6 +521,9 @@ class ViewerState:
         if package is None and self.workspace is not None:
             package = self._owner(module)
         analysis = self._analysis(package)
+        applied = analysis.applied
+        if applied is not None and module in applied.added:
+            raise NotFound(f"{module} is planned; it has no source file yet")
         node = next((n for n in analysis.project.model.nodes if n.id == module), None)
         if node is None or node.file is None:
             raise NotFound(f"{module} has no source file")
@@ -453,7 +536,7 @@ class ViewerState:
             "imports": [
                 {**asdict(i), "violation": (i.importer, i.imported, i.line) in analysis.failing}
                 for i in analysis.project.model.imports
-                if i.importer == module
+                if i.importer == module and not (applied and applied.is_planned(i))
             ],
             "warnings": [asdict(w) for w in analysis.project.model.warnings if w.module == module],
         }
@@ -465,3 +548,41 @@ class ViewerState:
             if name is not None and any(n.id == module for n in analysis.project.model.nodes):
                 return name
         raise NotFound(f"{module} has no source file")
+
+
+def _plan_marks(view: View, data: dict[str, Any], applied: Applied) -> dict[str, Any]:
+    """Mark what the plan adds as `planned` and what it takes out as `removing`, in
+    `data` (the payload of `view` plus the lines the plan removes), and return the
+    same marks for `to_dot`. Keys are only added when true, so a view
+    without a plan reads exactly as before."""
+    sep = applied.model.separator
+    kept = {(e.source, e.target) for e in view.edges}
+    gone = removed_edges(view, applied.removed, sep)
+    planned_nodes: set[str] = set()
+    planned_edges: set[tuple[str, str]] = set()
+    removing: set[tuple[str, str]] = set()
+    for node in data["nodes"]:
+        if node["id"] in applied.added:
+            node["planned"] = True
+            planned_nodes.add(node["id"])
+        if node["id"] in applied.notes:
+            node["note"] = applied.notes[node["id"]]
+    for edge in data["edges"]:
+        pair = (edge["source"], edge["target"])
+        if pair not in kept:
+            edge["removing"] = True
+            removing.add(pair)
+            for imp in edge["imports"]:
+                imp["removing"] = True
+            continue
+        for imp in edge["imports"]:
+            key = (imp["importer"], imp["imported"], imp["line"], imp["file"])
+            if key in applied.planned_keys:
+                imp["planned"] = True
+        if all(imp.get("planned") for imp in edge["imports"]):
+            edge["planned"] = True
+            planned_edges.add(pair)
+        edge["imports"] += [
+            {**asdict(i), "violation": False, "removing": True} for i in gone.get(pair, [])
+        ]
+    return {"planned": planned_nodes, "planned_edges": planned_edges, "removing": removing}

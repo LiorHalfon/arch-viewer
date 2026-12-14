@@ -31,6 +31,9 @@
   --seq-3: #4b93ea;
   --seq-4: #256abf;
   --seq-5: #104281;
+  --planned: #7048e8;
+  --planned-fill: #f3f0ff;
+  --removing: #a8b1bc;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --line: 18px;
 }
@@ -67,6 +70,9 @@
     --seq-3: #4b93ea;
     --seq-4: #6da7ec;
     --seq-5: #b7d3f6;
+    --planned: #b197fc;
+    --planned-fill: #2a2342;
+    --removing: #5c6672;
   }
 }
 
@@ -199,6 +205,20 @@ main.with-tree.with-panel { grid-template-columns: minmax(200px, 260px) 1fr clam
 .graph .edge.violation .line { stroke: var(--violation); stroke-dasharray: 6 4; }
 .graph .edge.violation .arrow { fill: var(--violation); stroke: var(--violation); }
 .graph .edge.violation .count { fill: var(--violation); font-weight: 600; }
+/* a plan (ADR 0025): what it adds is purple and dashed, unless a line breaks a rule or
+   closes a cycle; what it removes is faded grey and struck through */
+.graph .node.planned .shape { fill: var(--planned-fill); stroke: var(--planned); stroke-width: 2; stroke-dasharray: 5 4; }
+.graph .node.planned .shape.tab { stroke-dasharray: none; }
+.graph .node.planned text.name, .graph .node.planned text.sub { fill: var(--planned); }
+.graph .node.planned text.name { font-weight: 600; }
+.graph .node.planned:hover .shape, .graph .node.planned.selected .shape { stroke-width: 3; }
+.graph .edge.planned:not(.violation):not(.cycle) .line { stroke: var(--planned); stroke-dasharray: 6 4; }
+.graph .edge.planned:not(.violation):not(.cycle) .arrow { fill: var(--planned); stroke: var(--planned); }
+.graph .edge.planned:not(.violation):not(.cycle) .count { fill: var(--planned); font-weight: 600; }
+.graph .edge.removing .line { stroke: var(--removing); stroke-dasharray: 3 4; }
+.graph .edge.removing .arrow { fill: var(--removing); stroke: var(--removing); }
+.graph .edge.removing .count { fill: var(--removing); text-decoration: line-through; }
+.graph .edge .strike { fill: none; stroke: var(--removing); stroke-width: 1.5; }
 .graph svg.focusing .node.related.focus-root .shape { stroke: var(--accent); stroke-width: 2.5; }
 /* flash: two pulses of a ring around a box (quick find, the metrics chart) */
 @keyframes ring-pulse { 0%, 100% { stroke-opacity: 0; } 30%, 70% { stroke-opacity: 1; } }
@@ -261,6 +281,7 @@ main.with-tree.with-panel { grid-template-columns: minmax(200px, 260px) 1fr clam
 .sw-mod { background: var(--mod-fill); border-color: var(--mod-stroke); border-radius: 3px; }
 .sw-abs { background: var(--abs-fill); border-color: var(--abs-stroke); }
 .sw-ext { background: transparent; border: 1px dashed var(--mod-stroke); border-radius: 3px; }
+.sw-planned { background: var(--planned-fill); border: 1.5px dashed var(--planned); border-radius: 3px; }
 .ln { width: 22px; height: 0; border-top: 1.5px solid var(--edge); display: inline-block; position: relative; }
 .ln::after { content: ""; position: absolute; right: -2px; top: -4.5px; border: 4px solid transparent; border-left: 6px solid var(--edge); }
 .ln-abs::after { border-left-color: var(--surface); filter: drop-shadow(0 0 .6px var(--edge)) drop-shadow(0 0 .6px var(--edge)); }
@@ -271,6 +292,10 @@ main.with-tree.with-panel { grid-template-columns: minmax(200px, 260px) 1fr clam
 .ln-cycle::after { border-left-color: var(--danger); }
 .ln-violation { border-top: 2px dashed var(--violation); }
 .ln-violation::after { border-left-color: var(--violation); }
+.ln-planned { border-top: 2px dashed var(--planned); }
+.ln-planned::after { border-left-color: var(--planned); }
+.ln-removing { border-top: 1.5px dashed var(--removing); }
+.ln-removing::after { border-left-color: var(--removing); }
 
 /* menus */
 .menu { position: relative; }
@@ -470,6 +495,21 @@ table.metrics tbody tr:hover { background: var(--focus); }
 .badge.warn { background: transparent; border: 1px solid var(--violation); color: var(--violation); }
 .badge.flag { background: var(--focus); color: var(--muted); }
 .badge.abs { background: var(--abs-fill); color: var(--abs-stroke); }
+.badge.plan { background: var(--planned-fill); color: var(--planned); }
+.plan-note { font-size: 13px; margin: 0 0 10px; }
+.plan-error { color: var(--violation); font-size: 12.5px; margin: 0 0 10px; overflow-wrap: anywhere; }
+#plan { border-color: var(--planned); color: var(--planned); }
+.plan-list { list-style: none; margin: 0 0 10px; padding: 0; font-size: 13px; }
+.plan-list li { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; }
+.plan-list li .what { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.plan-list li small { color: var(--muted); }
+.plan-list li button { font-size: 11px; padding: 0 6px; }
+.plan-form { display: grid; gap: 6px; margin: 0 0 14px; font-size: 13px; }
+.plan-form label { display: grid; gap: 2px; color: var(--muted); font-size: 12px; }
+.plan-form input, .plan-form select { font: inherit; font-size: 13px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 5px; padding: 3px 6px; }
+.plan-form button { justify-self: start; font-size: 12px; }
+.tree .row.planned .name { color: var(--planned); font-style: italic; }
+.tree .row.planned .sw { background: var(--planned-fill); border: 1px dashed var(--planned); }
 .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 9px; background: var(--danger-soft); color: var(--danger); vertical-align: 1px; }
 
 /* source view */

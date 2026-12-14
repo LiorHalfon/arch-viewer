@@ -1,7 +1,8 @@
 // One sentence per box and per line, for a reader who sees the element without the
 // diagram around it: a screen reader, or an agent that was handed the element because
 // someone selected it in the browser. The short name reads first, as on screen, and
-// the full id follows, so the sentence is both readable and exact.
+// the full id follows, so the sentence is both readable and exact. What a plan adds
+// says "planned: ... will be added"; what it takes out, "... will be removed".
 
 const ZONES = { pain: "in the zone of pain", useless: "in the zone of uselessness" };
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
@@ -28,28 +29,40 @@ function links(node, edges) {
 
 // "oven (module pizzeria.kitchen.stations.oven): imports 1 component here; 2 components
 //  here import it. In a cycle at this level. In the zone of pain."
+//
+// "planned: slicer (module pizzeria.kitchen.stations.slicer) will be added: imports
+//  1 component here; 1 component here imports it. Note: slices the pizza."
 export function describeNode(node, edges = []) {
   const notes = [
     node.abstract && "Abstract.",
     node.in_cycle && "In a cycle at this level.",
     node.tangled && "Has a cycle inside.",
     ZONES[node.zone] && `${ZONES[node.zone][0].toUpperCase()}${ZONES[node.zone].slice(1)}.`,
+    node.planned && node.note && `Note: ${node.note.replace(/\.$/, "")}.`,
   ].filter(Boolean);
-  return [`${node.name} (${what(node)}): ${links(node, edges)}.`, ...notes].join(" ");
+  const head = node.planned ? `planned: ${node.name} (${what(node)}) will be added` : `${node.name} (${what(node)})`;
+  return [`${head}: ${links(node, edges)}.`, ...notes].join(" ");
 }
 
 // "toppings imports oven: 1 import, in a cycle
 //  (pizzeria.kitchen.stations.toppings → pizzeria.kitchen.stations.oven)"
+// "boxing imports dough: 1 import (… → …) will be removed"
 export function describeEdge(edge, nameOf = (id) => id) {
-  const flags = [
+  const flags = edge.removing ? [] : [
     edge.violation && "breaks a rule",
     edge.in_cycle && "in a cycle",
     edge.abstract && "to an abstraction",
     edge.type_checking && "for type checking only",
   ].filter(Boolean);
   const head = `${nameOf(edge.source)} imports ${nameOf(edge.target)}: ${plural(edge.count, "import")}`;
-  return `${[head, ...flags].join(", ")} (${edge.source} → ${edge.target})`;
+  const sentence = `${[head, ...flags].join(", ")} (${edge.source} → ${edge.target})`;
+  if (edge.planned) return `planned: ${sentence} will be added`;
+  return edge.removing ? `${sentence} will be removed` : sentence;
 }
+
+// "add" for what a plan adds, "remove" for what it takes out, or null: the value of an
+// element's data-plan attribute.
+export const planMark = (item) => (item.planned ? "add" : item.removing ? "remove" : null);
 
 // The same facts as attributes, for a script or an agent that reads the markup.
 export function edgeStatus(edge) {

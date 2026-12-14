@@ -108,6 +108,10 @@ instead of guessing: `archview why A B`, `archview deps X`, `archview rdeps X`,
   breaks a rule (pizzeria.kitchen.stations.boxing → pizzeria.kitchen.stations.dough)`. Select
   one in an agent's browser, say what is wrong with it, and the agent knows exactly what you
   mean.
+- A plan before the code: `archview . --plan /tmp/plan-<feature>.toml` draws the
+  components and imports an agent means to add in purple, and the imports it will remove
+  faded, on the real graph, with the rules applied. Review it, then let the agent build it
+  ([planning with an agent](docs/06-using-archview-in-a-repo.md#planning-with-an-agent)).
 
 ## Commands
 
@@ -115,7 +119,7 @@ instead of guessing: `archview why A B`, `archview deps X`, `archview rdeps X`,
 |---|---|
 | `archview .` | Open the viewer (short for `archview serve .`) |
 | `archview init` | Write `archview.toml` from today's imports |
-| `archview check` | Exit 0 when the code follows the rules, 1 when it doesn't, 2 when it can't run. `--format json` for scripts |
+| `archview check` | Exit 0 when the code follows the rules, 1 when it doesn't, 2 when it can't run. `--format json` for scripts, `--plan PATH` to check a plan before it is built |
 | `archview graph` | The current level as text, `--json`, `--dot` or `--mermaid` |
 | `archview metrics` | Ca, Ce, instability, abstractness, distance and zone per component |
 | `archview why A B` | The imports behind A -> B, or the shortest chain |

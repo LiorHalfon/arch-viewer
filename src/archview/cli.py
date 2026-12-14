@@ -23,6 +23,7 @@ from pathlib import Path
 from archview.model.cycles import describe_cycle
 from archview.model.filter import without_tests
 from archview.model.graph import Model
+from archview.model.plan import PlanError, apply_plan, load_plan
 from archview.model.query import (
     UnknownName,
     dependencies,
@@ -235,8 +236,13 @@ def _workspace_member(args: argparse.Namespace) -> Project | None:
 
 def _check(args: argparse.Namespace) -> int:
     if args.stop_hook:
+        if args.plan:
+            raise UsageError("--plan does not work with --stop-hook: the hook checks the code")
         return _stop_hook(args)
     ws = _workspace_root(args)
+    if args.plan and (ws is not None or args.update_baseline):
+        where = "a workspace root" if ws is not None else "--update-baseline"
+        raise UsageError(f"--plan does not work with {where}; check one package's plan")
     if ws is not None:
         return _check_workspace(args, ws)
     project = _rules_project(args)
@@ -244,11 +250,16 @@ def _check(args: argparse.Namespace) -> int:
         written = [_write_baseline(path, b) for path, b in fresh_baselines(project)]
         sys.stdout.write("\n".join(written) + "\n")
         return 0
+    planned = None
+    if args.plan:
+        applied = apply_plan(project.model, load_plan(args.plan))
+        project = replace(project, model=applied.model)
+        planned = applied.not_built()
     report = project_report(project)
     if args.format == "json":
-        sys.stdout.write(json.dumps(report_to_dict(report), indent=2) + "\n")
+        sys.stdout.write(json.dumps(report_to_dict(report, planned), indent=2) + "\n")
     else:
-        sys.stdout.write(report_to_text(report, color=_wants_color()))
+        sys.stdout.write(report_to_text(report, color=_wants_color(), planned=planned))
     return 1 if report.failed else 0
 
 
@@ -521,9 +532,11 @@ def _serve(args: argparse.Namespace) -> int:
     # (ADR 0012), so only `--package` at one needs resolving here, exactly as `_graph` does.
     member = _workspace_member(args)
     if member is not None:
-        state = ViewerState(member.repo, config_path=member.config_path)
+        state = ViewerState(member.repo, config_path=member.config_path, plan_path=args.plan)
     else:
-        state = ViewerState(args.path, args.package, args.config, args.language, args.tsconfig)
+        state = ViewerState(
+            args.path, args.package, args.config, args.language, args.tsconfig, args.plan
+        )
     if args.watch:
         state.watch()
     port = _free_port(args.host, args.port)
@@ -547,6 +560,12 @@ def _common(parser: argparse.ArgumentParser) -> None:
         "--language", choices=["python", "typescript"], help="default: typescript if tsconfig.json"
     )
     parser.add_argument("--tsconfig", help="tsconfig to read, relative to the repo")
+
+
+def _plan_option(parser: argparse.ArgumentParser, help_: str) -> None:
+    parser.add_argument(
+        "--plan", type=Path, metavar="PATH", help=f"{help_} (a TOML file outside the repo)"
+    )
 
 
 def _query_options(parser: argparse.ArgumentParser) -> None:
@@ -598,6 +617,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="run as a Claude Code Stop hook: failures go to stderr with exit 2",
     )
+    _plan_option(check_, "check the code plus this plan: would it break a rule?")
     check_.set_defaults(run=_check)
 
     why_ = commands.add_parser("why", help="why does A depend on B: the imports, or a chain")
@@ -649,6 +669,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--port", type=int, default=8765, help="port (a free one if taken)")
     serve.add_argument("--no-open", action="store_true", help="do not open a browser")
     serve.add_argument("--watch", action="store_true", help="reanalyze when files change")
+    _plan_option(serve, "show this plan's components and imports as will be added")
     serve.set_defaults(run=lambda args: _serve(args))
     return parser
 
@@ -668,7 +689,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.run(args)
-    except (UsageError, ProjectError, ConfigError) as error:
+    except (UsageError, ProjectError, ConfigError, PlanError) as error:
         sys.stderr.write(f"archview: {error}\n")
         return USAGE_ERROR
 

@@ -140,3 +140,54 @@ test("ids with quotes and slashes are escaped", () => {
   assert.ok(svg.includes('data-id="src/@types/a&quot;b.ts"'));
   assert.ok(!svg.includes('a"b'));
 });
+
+// A plan (ADR 0025): the sample with app planned, app -> core planned, app -> core.api going.
+const planned = async () => {
+  const { view, layout } = await sample();
+  view.nodes[0].planned = true;
+  view.edges[1].planned = true;
+  view.edges[0].removing = true;
+  return { view, layout };
+};
+
+test("what a plan adds carries data-plan=add and the planned class", async () => {
+  const { view, layout } = await planned();
+  const svg = drawSvg(view, layout);
+  assert.ok(svg.includes('class="node package planned" data-id="app" data-kind="package" data-plan="add"'));
+  const g = group(svg, 'data-source="app" data-target="core"');
+  assert.ok(g.includes('data-plan="add"') && g.includes("will be added"));
+  assert.ok(svg.slice(0, svg.indexOf('data-source="app" data-target="core"')).includes('class="edge planned"'));
+});
+
+test("a line the plan removes carries data-plan=remove and is struck through", async () => {
+  const { view, layout } = await planned();
+  const svg = drawSvg(view, layout);
+  const g = group(svg, 'data-source="app" data-target="core.api"');
+  assert.ok(g.includes('data-plan="remove"') && g.includes("will be removed"));
+  assert.ok(g.includes('class="strike"'));
+  assert.equal(count(svg, 'data-plan="remove"'), 1);
+});
+
+test("an export paints the plan purple and the removal grey, without the stylesheet", async () => {
+  const { view, layout } = await planned();
+  const svg = drawSvg(view, layout, { mode: "export", weighted: true });
+  const box = group(svg, 'data-id="app"');
+  assert.ok(box.includes('stroke="#7048e8"') && box.includes('stroke-dasharray="5 4"'));
+  const line = group(svg, 'data-source="app" data-target="core"');
+  assert.ok(line.includes('stroke="#7048e8" stroke-dasharray="6 4"'));
+  const gone = group(svg, 'data-source="app" data-target="core.api"');
+  assert.ok(gone.includes('stroke="#a8b1bc"') && gone.includes('text-decoration="line-through"'));
+});
+
+test("a planned line that breaks a rule keeps the rule's colour", async () => {
+  const { view, layout } = await planned();
+  view.edges[1].violation = true;
+  const svg = drawSvg(view, layout, { mode: "export" });
+  const line = group(svg, 'data-source="app" data-target="core"');
+  assert.ok(line.includes('stroke="#d9480f"') && !line.includes('stroke="#7048e8"'));
+});
+
+test("a view without a plan has no data-plan anywhere", async () => {
+  const { view, layout } = await sample();
+  assert.ok(!drawSvg(view, layout).includes("data-plan"));
+});

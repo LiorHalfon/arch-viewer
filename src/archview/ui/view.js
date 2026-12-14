@@ -7,6 +7,7 @@ import { draw, flashInView, focusOn, layOut, resetButton } from "./diagram.js";
 import { drawTree } from "./files.js";
 import { crumbs, go, placeKey } from "./navigation.js";
 import { closePanel } from "./panel.js";
+import { openPlan, planButton } from "./planpanel.js";
 import { openMetricsPanel } from "./report.js";
 import { fitZoom, frame, homeAt, rememberPlace, setZoom } from "./stage.js";
 import { $, parentOf, state, toast } from "./state.js";
@@ -32,16 +33,20 @@ export async function show(root, pkg = state.package, { keepPanel = false, refit
   crumbs(root);
   stats(view);
   rulesButton();
+  planButton();
   // The metrics panel stays open across navigation and redraws for the new view; the
-  // snapshot's note stays too, so its links can show what it talks about.
+  // snapshot's note stays too, so its links can show what it talks about, and so does
+  // the plan, which a change to it shows again.
   const metricsOpen = !!state.metricsPanel;
-  if (!keepPanel && !metricsOpen && !state.aboutOpen) closePanel();
+  const planOpen = state.planOpen;
+  if (!keepPanel && !metricsOpen && !state.aboutOpen && !planOpen) closePanel();
   layOut(view);
   draw(view);
   resetButton();
   notes();
   legend();
   if (metricsOpen) openMetricsPanel();
+  if (planOpen) openPlan();
   drawTree();
   const place = state.places.get(key);
   setZoom(place ? place.zoom : fitZoom());

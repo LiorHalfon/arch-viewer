@@ -7,7 +7,7 @@ import { flatten } from "./find.js";
 import { go } from "./navigation.js";
 import { applyOptions, saveOptions } from "./options.js";
 import { openSource } from "./panel.js";
-import { $, fileSuffix, state } from "./state.js";
+import { $, fileSuffix, state, toast } from "./state.js";
 import { esc } from "./text.js";
 import { createFinder } from "./widgets.js";
 
@@ -33,13 +33,13 @@ function treeRows(nodes, depth) {
   return nodes.map((node) => {
     const pkg = node.kind === "package";
     const open = pkg && state.expanded.has(node.id);
-    const classes = ["row", node.kind, node.abstract && "abstract", node.tangled && "tangled", node.id === state.source && "current"].filter(Boolean).join(" ");
+    const classes = ["row", node.kind, node.abstract && "abstract", node.tangled && "tangled", node.planned && "planned", node.id === state.source && "current"].filter(Boolean).join(" ");
     const twisty = pkg
       ? `<span class="twisty" data-toggle="${esc(node.id)}" role="button" aria-label="${open ? "Collapse" : "Expand"} ${esc(node.name)}">${open ? "▾" : "▸"}</span>`
       : '<span class="twisty"></span>';
-    const hint = pkg ? `open ${node.id}` : `source of ${node.id}`;
+    const hint = node.planned ? `${node.id}: planned, not built yet` : pkg ? `open ${node.id}` : `source of ${node.id}`;
     return `<li role="treeitem"${pkg ? ` aria-expanded="${open}"` : ""}>
-      <div class="${classes}" style="--depth:${depth}" data-id="${esc(node.id)}" data-kind="${node.kind}" title="${esc(hint)}">${twisty}<span class="sw sw-${pkg ? "pkg" : "mod"}"></span><span class="name">${esc(node.name)}${pkg ? "/" : fileSuffix()}</span></div>
+      <div class="${classes}" style="--depth:${depth}" data-id="${esc(node.id)}" data-kind="${node.kind}"${node.planned ? ' data-plan="add"' : ""} title="${esc(hint)}">${twisty}<span class="sw sw-${pkg ? "pkg" : "mod"}"></span><span class="name">${esc(node.name)}${pkg ? "/" : fileSuffix()}</span></div>
       ${open ? `<ul role="group">${treeRows(node.children, depth + 1)}</ul>` : ""}
     </li>`;
   }).join("");
@@ -66,7 +66,8 @@ function renderTree(tree) {
     const row = e.target.closest(".row");
     if (!row) return;
     if (row.dataset.up) return go(row.dataset.up);
-    return row.dataset.kind === "package" ? go(row.dataset.id) : openSource(row.dataset.id);
+    if (row.dataset.kind === "package") return go(row.dataset.id);
+    return row.dataset.plan ? toast(`${row.dataset.id} is planned; it has no source yet`) : openSource(row.dataset.id);
   };
 }
 
