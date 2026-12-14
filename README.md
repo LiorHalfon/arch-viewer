@@ -95,6 +95,8 @@ instead of guessing: `archview why A B`, `archview deps X`, `archview rdeps X`,
 - Broken rules as dashed lines. Click one to see the imports behind it.
 - Boxes coloured by role, instability or zone ([what those mean](docs/metrics.md)).
   Drag boxes around, find any module with `/`, export SVG, PNG, Mermaid or DOT.
+- Scroll to pan and Cmd or Ctrl with the wheel (or a pinch) to zoom, as in Figma and
+  Miro; Space and drag pans too. `?` lists the shortcuts.
 - `archview serve --watch` redraws as the code changes.
 - Every box and line describes itself in a sentence, such as `boxing imports dough: 1 import,
   breaks a rule (pizzeria.kitchen.stations.boxing → pizzeria.kitchen.stations.dough)`. Select

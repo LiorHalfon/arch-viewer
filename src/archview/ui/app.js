@@ -27,14 +27,18 @@ import { bindHash, bindHome, enterOrOpen, here, onPlace } from "./navigation.js"
 import { applyOptions, loadOptions, paletteFromCss } from "./options.js";
 import { bindPanel, closePanel, onSourceChange, openEdge, openSource } from "./panel.js";
 import { openAbout, openNode } from "./report.js";
-import { bindStage, bindZoomButtons } from "./stage.js";
+import { bindStage, bindZoomButtons, hand, toggleHelp } from "./stage.js";
 import { $, state } from "./state.js";
 import { esc } from "./text.js";
 import { bindButtons, bindMenuClosing, bindMenus, legend, notes, rulesButton } from "./toolbar.js";
 import { poll, reanalyze, show } from "./view.js";
 
 const ACTIONS = {
-  close: () => { closePanel(); if (state.sticky) clearFocus(); },
+  close: () => {
+    if (!$("keys-help").hidden) return toggleHelp(false);
+    closePanel();
+    if (state.sticky) clearFocus();
+  },
   up: () => $("up").click(),
   "zoom-in": () => $("zoom-in").click(),
   "zoom-out": () => $("zoom-out").click(),
@@ -42,12 +46,20 @@ const ACTIONS = {
   reanalyze,
   files: toggleTree,
   find: openFinder,
+  help: () => toggleHelp(),
+  hand: () => hand(true),
 };
+
+// Where a key lands (keys.js): a text field keeps every key, a control keeps Space.
+const TEXT = "input:not([type=checkbox], [type=radio], [type=button]), textarea, select, [contenteditable]";
+const CONTROL = "button, summary, a[href], input, [tabindex]";
+const focusOf = (el) => (el.matches?.(TEXT) ? "text" : el.matches?.(CONTROL) ? "control" : "page");
 
 function bindKeys() {
   addEventListener("keydown", (e) => {
-    const action = keyAction(e, e.target.matches("input, textarea"));
+    const action = keyAction(e, focusOf(e.target));
     if (!action) return;
+    // Cmd or Ctrl with + − 0 would zoom the page; Space would scroll it.
     e.preventDefault();
     ACTIONS[action]();
   });
