@@ -28,7 +28,8 @@ pixels tall, and a recording can only show the page at the size it was recorded.
 - The longest scene is the real viewer, not a drawing of it. `npm run assets` also builds
   the pizzeria's static demo (ADR 0022), and `scripts/capture.mjs` drives it in a
   headless browser through what the scene shows: into two packages, back up, Find, a
-  file's source, a box's hover card, the metrics table and the rule problems. It keeps a
+  file's source, a box's hover card, the graph coloured by zone, the metrics table and
+  the rule problems. It keeps a
   screenshot of each step at three times the pixels, and where each box, file and button
   sat. The scene plays them back inside a browser window, with a mouse that moves and
   clicks on those places and a camera that leans in on the code, the card and the table,

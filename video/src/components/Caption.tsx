@@ -5,8 +5,8 @@ export type Line = { at: number; headline: string; sub?: string; subAt?: number 
 
 const fade = (frame: number, a: number, b: number) => interpolate(frame, [a, b], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
 
-// The caption above the window: each line replaces the one before it at `at`, and its
-// second line follows a beat later.
+// The caption above the window: at `at` a line fades out, then the next fades in, so the
+// two never overlap; its second line follows a beat later.
 export const Caption = ({ lines }: { lines: Line[] }) => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
@@ -15,9 +15,11 @@ export const Caption = ({ lines }: { lines: Line[] }) => {
     <>
       {lines.map((line, i) => {
         const next = lines[i + 1]?.at ?? Infinity;
-        if (frame < line.at || frame >= next + 8) return null;
-        const show = fade(frame, line.at, line.at + 10) * (next === Infinity ? 1 : 1 - fade(frame, next, next + 8));
-        const sub = fade(frame, line.subAt ?? line.at + 14, (line.subAt ?? line.at + 14) + 10);
+        const start = i ? line.at + 6 : line.at;
+        if (frame < start || frame >= next + 6) return null;
+        const show = fade(frame, start, start + 8) * (next === Infinity ? 1 : 1 - fade(frame, next, next + 6));
+        const subAt = line.subAt ?? line.at + 16;
+        const sub = fade(frame, subAt, subAt + 10);
         return (
           <div key={line.headline} style={{
             position: "absolute", left: l.caption.x, top: l.caption.y, width: l.caption.w, height: l.caption.h, fontFamily: sans,

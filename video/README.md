@@ -5,8 +5,9 @@ The video in the README and in posts about archview, made in code with
 viewer changes, instead of being recorded by hand.
 
 It walks through `examples/pizzeria` in the real viewer: into the kitchen and its
-stations, back up and Find, a file's source, a box's metrics and the metrics table, and
-the rule problems. Then the real `archview check` output, and a selected line handing
+stations, back up and Find, a glance at a file's source, then most of its time on the
+metrics (a box's card, the graph coloured by zone, the metrics table), and the rule
+problems. Then the real `archview check` output, and a selected line handing
 Claude its sentence. Everything it shows comes from archview itself:
 
 - `npm run assets` analyses the pizzeria and draws each view with the viewer's own

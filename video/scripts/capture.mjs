@@ -48,10 +48,12 @@ const PLACES = `(() => {
   for (const g of document.querySelectorAll("#graph g.edge")) out["line:" + g.dataset.source + ">" + g.dataset.target] = at(g);
   for (const row of document.querySelectorAll("#tree-body .row[data-id]")) if (seen(row)) out["file:" + row.dataset.id] = at(row);
   for (const a of document.querySelectorAll("#crumbs a")) out["crumb:" + a.textContent] = at(a);
+  for (const r of document.querySelectorAll('#view-menu input[name="colour"]')) if (seen(r)) out["colour:" + r.value] = at(r.closest("label"));
+  for (const tr of document.querySelectorAll("#panel tbody tr[data-id]")) out["row:" + tr.dataset.id] = at(tr);
   document.querySelectorAll("#finder li[data-i]").forEach((li, i) => { if (seen(li)) out["found:" + i] = at(li); });
   const named = { tree: "#tree", stage: "#stage", panel: "#panel", card: ".hovercard", files: "#tree-toggle", view: "#view-menu summary",
     metrics: "#metrics-table", rules: "#rules", up: "#up", find: "#find", finder: "#finder input", source: "#panel .source", table: "#panel table.metrics",
-    explain: "#panel-title [data-explain]", chart: "#panel .metrics-chart" };
+    explain: "#panel-title [data-explain]" };
   for (const [key, sel] of Object.entries(named)) { const el = document.querySelector(sel); if (seen(el)) out[key] = at(el); }
   return out;
 })()`;
@@ -142,6 +144,10 @@ await away();
 await page.click("#view-menu summary");
 await shoot("menu");
 
+await page.click('#view-menu input[name="colour"][value="zone"]');
+await shoot("zone");
+
+if (!(await page.isVisible("#metrics-table"))) throw new Error("the View menu closed after picking a colouring; the video expects it open");
 await page.click("#metrics-table");
 await page.waitForSelector("#panel table.metrics");
 await shoot("metrics");
