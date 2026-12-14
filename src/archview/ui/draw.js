@@ -3,6 +3,7 @@
 // `g.node[data-id]` per box and one `g.edge[data-source][data-target]` per edge.
 
 import { classOf, fillToken, inkFor, legendRows, LIGHT } from "./colour.js";
+import { describeEdge, describeNode, edgeStatus } from "./describe.js";
 import { edgeKey } from "./layout.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -49,15 +50,18 @@ function edgePaint(edge, exporting) {
   };
 }
 
-function drawEdge(edge, route, weighted, exporting) {
+function drawEdge(edge, route, weighted, exporting, nameOf) {
   const cls = classes("edge", edge.in_cycle && "cycle", edge.violation && "violation", !edge.violation && edge.type_checking && "typing", edge.abstract && "abstract");
   const width = weighted ? edgeWidth(edge.count, { cycle: edge.in_cycle, violation: edge.violation }) : 1;
   const g = edgeGeometry(route, width);
   const look = edgePaint(edge, exporting);
   const stroke = weighted || exporting ? ` stroke-width="${width.toFixed(2)}"` : "";
   const label = g.label ? `<text class="count" x="${n(g.label[0])}" y="${n(g.label[1])}" dy=".35em" text-anchor="middle"${look.count}>${edge.count}</text>` : "";
-  return `<g class="${cls}" data-source="${esc(edge.source)}" data-target="${esc(edge.target)}">`
-    + `<title>${esc(edge.source)}->${esc(edge.target)}</title>`
+  const said = esc(describeEdge(edge, nameOf));
+  const status = edgeStatus(edge);
+  return `<g class="${cls}" data-source="${esc(edge.source)}" data-target="${esc(edge.target)}" data-count="${edge.count}"`
+    + `${status ? ` data-status="${status}"` : ""} role="img" aria-label="${said}">`
+    + `<title>${said}</title>`
     + (exporting ? "" : `<path class="hit" d="${g.d}"/>`)
     + `<path class="line" d="${g.d}"${stroke}${look.line}/>`
     + (g.arrow ? `<polygon class="arrow" points="${g.arrow}"${look.arrow}/>` : "")
@@ -114,7 +118,7 @@ function exportPaint(node, scheme, key) {
   };
 }
 
-function drawNode(node, box, at, look, exporting) {
+function drawNode(node, box, at, look, exporting, edges) {
   const { w, h } = box;
   const x0 = at.x - w / 2, y0 = at.y - h / 2;
   const zone = (node.zone === "pain" || node.zone === "useless") && `zone-${node.zone}`;
@@ -124,7 +128,7 @@ function drawNode(node, box, at, look, exporting) {
   const text = (c, y, value) => `<text class="${c}" x="${n(at.x)}" y="${n(y)}" text-anchor="middle"${italic(c)}${look[c]}>${esc(value)}</text>`;
   const words = sub ? text("name", at.y - 3.5, name) + text("sub", at.y + 13.3, sub) : text("name", at.y + 4.9, name);
   const ring = exporting ? "" : `<rect class="ring" x="${n(x0 - 4)}" y="${n(y0 - 4)}" width="${n(w + 8)}" height="${n(h + 8)}" rx="8"/>`;
-  return `<g class="${cls}" data-id="${esc(node.id)}">${ring}${shape(node, x0, y0, w, h, look.shape)}${words}</g>`;
+  return `<g class="${cls}" data-id="${esc(node.id)}" data-kind="${node.kind}" role="img" aria-label="${esc(describeNode(node, edges))}">${ring}${shape(node, x0, y0, w, h, look.shape)}${words}</g>`;
 }
 
 function drawCluster(c, exporting) {
@@ -155,9 +159,11 @@ export function drawSvg(view, layout, opts = {}) {
   const box = opts.box || { x: 0, y: 0, w: layout.w, h: layout.h };
   const exporting = opts.mode === "export";
   const parts = clusters.map((c) => drawCluster(c, exporting));
+  const names = new Map(view.nodes.map((node) => [node.id, node.name]));
+  const nameOf = (id) => names.get(id) ?? id;
   for (const e of view.edges) {
     const route = routes[edgeKey(e.source, e.target)];
-    if (route) parts.push(drawEdge(e, route, opts.weighted, exporting));
+    if (route) parts.push(drawEdge(e, route, opts.weighted, exporting, nameOf));
   }
   const scheme = opts.scheme || "none";
   const keys = classOf(view, scheme);
@@ -167,7 +173,7 @@ export function drawSvg(view, layout, opts = {}) {
     if (!size) continue;
     const key = keys.get(node.id);
     const look = exporting ? exportPaint(node, scheme, key) : screenPaint(node, scheme, key, palette);
-    parts.push(drawNode(node, size, positions[node.id] || size, look, exporting));
+    parts.push(drawNode(node, size, positions[node.id] || size, look, exporting, view.edges));
   }
   if (!exporting) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(box.x)} ${n(box.y)} ${n(box.w)} ${n(box.h)}">${parts.join("")}</svg>`;
   const legend = exportLegend(view, scheme, box);

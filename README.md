@@ -96,6 +96,10 @@ instead of guessing: `archview why A B`, `archview deps X`, `archview rdeps X`,
 - Boxes coloured by role, instability or zone ([what those mean](docs/metrics.md)).
   Drag boxes around, find any module with `/`, export SVG, PNG, Mermaid or DOT.
 - `archview serve --watch` redraws as the code changes.
+- Every box and line describes itself in a sentence, such as `boxing imports dough: 1 import,
+  breaks a rule (pizzeria.kitchen.stations.boxing → pizzeria.kitchen.stations.dough)`. Select
+  one in an agent's browser, say what is wrong with it, and the agent knows exactly what you
+  mean.
 
 ## Commands
 

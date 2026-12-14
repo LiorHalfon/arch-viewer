@@ -121,6 +121,17 @@ test("boxes carry no title, since the hover card replaces it", async () => {
   assert.ok(!group(drawSvg(view, layout), 'data-id="app"').includes("<title>"));
 });
 
+test("each box and line carries a readable label for whoever selects it", async () => {
+  const { view, layout } = await sample();
+  const svg = drawSvg(view, layout);
+  const app = group(svg, 'data-id="app"');
+  assert.ok(app.includes('data-kind="package" role="img" aria-label="app (package app, 2 modules): imports 2 components here (5 imports); nothing here imports it."'));
+  const line = group(svg, 'data-source="app" data-target="core.api"');
+  assert.ok(line.includes('data-count="4" data-status="abstract" role="img"'));
+  assert.ok(line.includes("<title>app imports api: 4 imports, to an abstraction (app → core.api)</title>"));
+  assert.ok(!group(svg, 'data-source="app" data-target="core"').includes("data-status"));
+});
+
 test("ids with quotes and slashes are escaped", () => {
   const id = 'src/@types/a"b.ts';
   const view = { root: "src", nodes: [{ ...sampleView().nodes[2], id, name: 'a"b.ts', parent: null }], edges: [], cycles: [] };
