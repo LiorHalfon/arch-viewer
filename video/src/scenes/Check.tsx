@@ -27,10 +27,10 @@ export const Check = () => {
     <AbsoluteFill style={{ fontFamily: sans }}>
       <div style={{ position: "absolute", left: l.pad, top: l.pad, right: l.pad, opacity: ramp(frame, 0, 12) }}>
         <div style={{ fontSize: l.headline, fontWeight: 700, color: colour.ink, letterSpacing: "-0.02em", lineHeight: 1.1 }}>
-          Your agent fixes it before it's done
+          Agents won't break your rules
         </div>
         <div style={{ fontSize: l.sub, color: colour.muted, marginTop: 20, lineHeight: 1.35 }}>
-          archview check fails with the file and the line
+          A deterministic check they run before they finish
         </div>
       </div>
       <div style={{

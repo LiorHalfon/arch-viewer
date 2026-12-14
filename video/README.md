@@ -6,12 +6,13 @@ viewer changes, instead of being recorded by hand.
 
 It walks through `examples/pizzeria` in the real viewer: into the kitchen and its
 stations, back up and Find, a glance at a file's source, then most of its time on the
-metrics (a box's card, the graph coloured by zone, the metrics table), and the rule
-problems. Then the real `archview check` output, and a selected line handing
-Claude its sentence. Everything it shows comes from archview itself:
+metrics (a box's card, the graph coloured by zone, the metrics table). Then the rules
+file the check reads, with the rule that breaks lit, the real `archview check` output,
+and a selected line handing Claude its sentence. Everything it shows comes from archview itself:
 
 - `npm run assets` analyses the pizzeria and draws each view with the viewer's own
-  `draw.js` into `src/generated/archview.ts`. CI fails if that file is out of date.
+  `draw.js` into `src/generated/archview.ts`, with the check's output and the stations'
+  `archview.toml`. CI fails if that file is out of date.
 - It also builds the pizzeria's static demo and has `scripts/capture.mjs` drive the
   viewer in a headless browser, step by step, saving a screenshot of each step and where
   every box, file and button sat into `public/ui/` and `src/generated/ui.ts`. The scene

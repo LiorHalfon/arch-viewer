@@ -1,18 +1,21 @@
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { Caption, type Line } from "../components/Caption";
+import { RulesFile } from "../components/RulesFile";
 import { around, at, type Mouse, type Move, place, Screen, shot, type Shot, WHOLE } from "../components/Screen";
 import type { Place } from "../generated/ui";
 import { Window } from "../components/Window";
-import { appLayout } from "../theme";
+import { ramp } from "../motion";
+import { appLayout, colour } from "../theme";
 
 // The real viewer on the pizzeria, as scripts/capture.mjs drove it: into the kitchen and
 // its stations, back up, Find, a file's source, a box's metrics, the graph coloured by
-// zone, the metrics table, and the rule problems. Frames count from the start
-// of this scene; the music's bars fall about every 70 frames, and the clicks land on them
-// or on its beats.
+// zone and the metrics table. Then the rules file the check reads comes in over it.
+// Frames count from the start of this scene; the music's bars fall about every 70
+// frames, and the clicks land on them or on its beats.
 const STATIONS = "pizzeria.kitchen.stations";
 const boxes = (name: string) => Object.keys(shot(name).places).filter((k) => k.startsWith("box:"));
 const WORD = "boxing";
+const RULES = 562; // when the rules file comes in
 
 const LINES: Line[] = [
   { at: 4, headline: "Visualize your architecture", sub: "High level components, or dive deeper into sub-components", subAt: 36 },
@@ -20,7 +23,7 @@ const LINES: Line[] = [
   { at: 278, headline: "From the map to the code", sub: "Click a file to read its source" },
   { at: 336, headline: "See where the risk is", sub: "Metrics for every component" },
   { at: 456, headline: "Find the code that's hard to change", sub: "Every component in one table, worst first" },
-  { at: 566, headline: "Catch cycles and broken rules", sub: "Set the rules once, see every break" },
+  { at: 556, headline: "Set the rules once", sub: "Which part may import which, in archview.toml" },
 ];
 
 const SHOTS: Shot[] = [
@@ -36,7 +39,6 @@ const SHOTS: Shot[] = [
   { at: 418, name: "menu", fade: 3 },
   { at: 434, name: "zone", fade: 5 },
   { at: 472, name: "metrics" },
-  { at: 586, name: "rules" },
 ];
 
 const file = (name: string, id: string) => {
@@ -60,10 +62,8 @@ const MOUSE: Mouse[] = [
   { at: 470, to: at("zone", "metrics"), click: true, move: 14 },
   // Down the table, worst first, without clicking: a row's click opens that box instead.
   ...rows.map((id, i) => ({ at: 506 + 12 * i, to: row(id), move: i ? 10 : 20 })),
-  { at: 584, to: at("metrics", "rules"), click: true, move: 18 },
 ];
 
-const oven = place("rules", `box:${STATIONS}.oven`);
 const card = around("card", ["card", `box:${STATIONS}.oven`], 30);
 // The side panel from its title down to the bottom of `key`, so a push-in keeps the title.
 const panel = (name: string, key: string): Place => {
@@ -81,8 +81,7 @@ const WIDE: Move[] = [
   { at: 398, to: WHOLE, ease: 14 },
   { at: 436, to: around("zone", [...boxes("zone"), "colour:zone"], 30), ease: 18 },
   { at: 468, to: panel("metrics", "table"), ease: 18 },
-  { at: 562, to: WHOLE, ease: 16 },
-  { at: 590, to: { x: oven.x - 30, y: 40, w: WHOLE.w - oven.x + 30, h: 470 }, ease: 22 },
+  { at: 556, to: WHOLE, ease: 16 },
 ];
 
 // Tall frames have room for part of the window, so the camera follows the mouse.
@@ -99,7 +98,6 @@ const TALL: Move[] = [
   { at: 436, to: around("zone", boxes("zone"), 30), ease: 14 },
   { at: 454, to: around("zone", ["colour:zone", "metrics"], 40), ease: 14 },
   { at: 470, to: panel("metrics", "table"), ease: 16 },
-  { at: 562, to: { x: WHOLE.w - 560, y: 0, w: 560, h: 560 }, ease: 20 },
 ];
 
 export const App = () => {
@@ -113,7 +111,9 @@ export const App = () => {
       <Caption lines={LINES} />
       <Window area={l.window} bar={l.bar} address={`127.0.0.1:8765/${shot(now.name).hash}`}>
         <Screen shots={SHOTS} moves={l.wide ? WIDE : TALL} mouse={MOUSE} start={{ x: WHOLE.w - 200, y: WHOLE.h - 40 }} size={l.screen} />
+        <div style={{ position: "absolute", inset: 0, background: colour.page, opacity: 0.55 * ramp(frame, RULES, RULES + 12) }} />
       </Window>
+      <RulesFile show={ramp(frame, RULES, RULES + 12)} mark={ramp(frame, RULES + 22, RULES + 30)} keyName="boxing" />
     </AbsoluteFill>
   );
 };

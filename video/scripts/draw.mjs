@@ -43,7 +43,7 @@ const lines = (svg) => [...svg.matchAll(
 
 const unescape = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
-const { views, check } = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const { views, check, rules } = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const viz = await Viz.instance();
 const drawn = {};
 for (const [root, view] of Object.entries(views)) {
@@ -60,4 +60,5 @@ writeFileSync(`${out}archview.ts`,
   + "export type Line = { source: string; target: string; label: string; x: number; y: number };\n"
   + "export type Drawing = { svg: string; width: number; height: number; boxes: Record<string, Box>; lines: Line[] };\n"
   + `export const views: Record<string, Drawing> = ${JSON.stringify(drawn, null, 1)};\n`
-  + `export const check: string = ${JSON.stringify(check)};\n`);
+  + `export const check: string = ${JSON.stringify(check)};\n`
+  + `export const rules: { path: string; text: string } = ${JSON.stringify(rules)};\n`);

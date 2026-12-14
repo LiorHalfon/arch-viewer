@@ -28,8 +28,7 @@ pixels tall, and a recording can only show the page at the size it was recorded.
 - The longest scene is the real viewer, not a drawing of it. `npm run assets` also builds
   the pizzeria's static demo (ADR 0022), and `scripts/capture.mjs` drives it in a
   headless browser through what the scene shows: into two packages, back up, Find, a
-  file's source, a box's hover card, the graph coloured by zone, the metrics table and
-  the rule problems. It keeps a
+  file's source, a box's hover card, the graph coloured by zone and the metrics table. It keeps a
   screenshot of each step at three times the pixels, and where each box, file and button
   sat. The scene plays them back inside a browser window, with a mouse that moves and
   clicks on those places and a camera that leans in on the code, the card and the table,
@@ -40,7 +39,11 @@ pixels tall, and a recording can only show the page at the size it was recorded.
 - The other scenes animate the drawing through its own classes and data attributes
   (`g.edge.violation`), and a selected line shows the sentence from ADR 0023, so the
   video also demonstrates what an agent receives.
-- Captions say what the reader gets, in a few words, not how the drawing works.
+- The rules file is shown as it is in the repo, `pizzeria/kitchen/stations/archview.toml`
+  without its comments, taken by `npm run assets` like the check's output. The rule the
+  check then reports as broken is lit.
+- Captions say what the reader gets, in a few words, not how the drawing works. The
+  check's says that it is deterministic and that agents run it before they finish.
 - The music is a 34-second track made for the video. The video runs exactly as long, and
   each cut falls on one of its bars.
 - It renders in three frames: 1920x1080, 1080x1350 for feeds and 1080x1920 for

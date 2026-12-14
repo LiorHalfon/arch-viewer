@@ -152,9 +152,6 @@ await page.click("#metrics-table");
 await page.waitForSelector("#panel table.metrics");
 await shoot("metrics");
 
-await page.click("#rules");
-await shoot("rules");
-
 await browser.close();
 server.close();
 if (problems.length) throw new Error(`the viewer reported errors:\n${problems.join("\n")}`);
