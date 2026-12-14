@@ -8,6 +8,7 @@ on:
       - "video/**"
       - "examples/pizzeria/**"
       - "src/archview/ui/**"
+      - "src/archview/server/**"
       - ".github/workflows/video.yml"
   workflow_dispatch:
 
@@ -28,13 +29,16 @@ jobs:
       - name: Install
         run: |
           npm ci
+          npx playwright install --with-deps chromium-headless-shell
           uv sync --locked --project ..
-      - name: Type check
-        run: npm run typecheck
+      # Also captures the real viewer into public/ui and src/generated/ui.ts, which stay
+      # out of git, so it runs before the type check that needs them.
       - name: The video shows the tool as it is
         run: |
           npm run assets
           git diff --exit-code -- src/generated || { echo "run npm run assets in video/ and commit the result"; exit 1; }
+      - name: Type check
+        run: npm run typecheck
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Render

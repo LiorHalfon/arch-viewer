@@ -4,7 +4,9 @@ Date: 2026-12-13
 
 ## Status
 
-Accepted. Replaces the recorded GIF and `scripts/record_demo.py`.
+Accepted. Replaces the recorded GIF and `scripts/record_demo.py`. Revised on 2026-12-14,
+after the first cut was reviewed: part of the video shows the real viewer again, and it
+has music.
 
 ## Context
 
@@ -23,9 +25,23 @@ pixels tall, and a recording can only show the page at the size it was recorded.
   in export mode, takes the real `archview check` output, and writes them to
   `video/src/generated/archview.ts`. The `Video` workflow regenerates that file and fails
   if it differs from the committed one, so the video cannot drift from the tool.
-- The scenes animate the drawing through its own classes and data attributes
-  (`g.node[data-id]`, `g.edge.cycle`, `g.edge.violation`), and a selected line shows
-  the sentence from ADR 0023, so the video also demonstrates what an agent receives.
+- The longest scene is the real viewer, not a drawing of it. `npm run assets` also builds
+  the pizzeria's static demo (ADR 0022), and `scripts/capture.mjs` drives it in a
+  headless browser through what the scene shows: into two packages, back up, Find, a
+  file's source, a box's hover card, the metrics table and the rule problems. It keeps a
+  screenshot of each step at three times the pixels, and where each box, file and button
+  sat. The scene plays them back inside a browser window, with a mouse that moves and
+  clicks on those places and a camera that leans in on the code, the card and the table,
+  so they stay readable. Tall formats crop to what the mouse is on.
+- The capture uses Inter and JetBrains Mono instead of the system fonts the viewer asks
+  for, so macOS and Linux render the same frames. The screenshots stay out of git: they
+  differ by a pixel between systems, and CI makes them fresh before it renders.
+- The other scenes animate the drawing through its own classes and data attributes
+  (`g.edge.violation`), and a selected line shows the sentence from ADR 0023, so the
+  video also demonstrates what an agent receives.
+- Captions say what the reader gets, in a few words, not how the drawing works.
+- The music is a 34-second track made for the video. The video runs exactly as long, and
+  each cut falls on one of its bars.
 - It renders in three frames: 1920x1080, 1080x1350 for feeds and 1080x1920 for
   stories. Captions are at least 42 px and code at least 32 px in each.
 - The README keeps a GIF, 1280 px wide and made from the wide render, because GitHub
@@ -36,8 +52,11 @@ pixels tall, and a recording can only show the page at the size it was recorded.
 ## Consequences
 
 - Changing the video is a code change with a diff, and it re-renders identically.
-- The video shows the drawing, not the whole page: the panel, the tree and the source
-  view are no longer in the README's animation. The live demo (ADR 0022) shows them.
+- Rendering now also needs Playwright's headless Chromium, for the capture, besides
+  Remotion's own Chrome.
+- A change to the viewer's page can break the capture or move what the mouse points at.
+  The capture fails if a step's element is missing, and the scene fails if a place it
+  names is gone, so neither breaks quietly; the frames still need a look.
 - Remotion's licence is free for individuals and companies of up to three people, not
   an open source licence. It is only used to render the video, never in archview's
   runtime path, so N5 (permissive dependencies only) still holds for the tool.

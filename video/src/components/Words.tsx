@@ -2,7 +2,7 @@ import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { colour, layout, sans } from "../theme";
 
 // The headline and one line under it, sliding in at `from`.
-export const Words = ({ headline, sub, from = 0, until }: { headline: string; sub?: string; from?: number; until?: number }) => {
+export const Words = ({ headline, sub, from = 0, until, top = false }: { headline: string; sub?: string; from?: number; until?: number; top?: boolean }) => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const l = layout(width, height);
@@ -12,7 +12,7 @@ export const Words = ({ headline, sub, from = 0, until }: { headline: string; su
   return (
     <div style={{
       position: "absolute", left: l.words.x, top: l.words.y, width: l.words.w, height: l.words.h,
-      display: "flex", flexDirection: "column", justifyContent: l.wide ? "center" : "flex-start", gap: 28,
+      display: "flex", flexDirection: "column", justifyContent: l.wide && !top ? "center" : "flex-start", gap: 28,
       opacity: fadeIn * fadeOut, transform: `translateY(${rise}px)`, fontFamily: sans,
     }}>
       <div style={{ fontSize: l.headline, fontWeight: 700, lineHeight: 1.1, color: colour.ink, letterSpacing: "-0.02em" }}>{headline}</div>

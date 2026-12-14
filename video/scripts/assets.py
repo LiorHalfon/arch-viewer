@@ -6,6 +6,11 @@ Analyses examples/pizzeria with archview itself, gets the three views the video 
 through and the real `archview check` output, and has scripts/draw.mjs draw each view
 with the viewer's own drawing code into src/generated/archview.ts. CI runs this and
 fails if the committed file is out of date.
+
+Then it builds the pizzeria's static demo (ADR 0022) and has scripts/capture.mjs drive the
+real viewer through it in a headless browser, for the scene that shows the viewer itself.
+Those screenshots stay out of git; `npx playwright install chromium-headless-shell` once
+gets the browser.
 """
 
 import json
@@ -14,6 +19,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from archview.server.snapshot import write_site
 from archview.server.state import ViewerState
 
 VIDEO = Path(__file__).resolve().parent.parent
@@ -32,7 +38,11 @@ def main() -> None:
         data = Path(tmp) / "data.json"
         data.write_text(json.dumps({"views": views, "check": check.stdout}))
         subprocess.run(["node", "scripts/draw.mjs", str(data)], check=True, cwd=VIDEO)
-    print("wrote src/generated/archview.ts")
+        print("wrote src/generated/archview.ts")
+        site = Path(tmp) / "site"
+        write_site(state, site)
+        subprocess.run(["node", "scripts/capture.mjs", str(site)], check=True, cwd=VIDEO)
+    print("wrote public/ui/ and src/generated/ui.ts")
 
 
 if __name__ == "__main__":

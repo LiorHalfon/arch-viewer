@@ -4,17 +4,29 @@ The video in the README and in posts about archview, made in code with
 [Remotion](https://www.remotion.dev/), so it can be changed and rendered again when the
 viewer changes, instead of being recorded by hand.
 
-It walks through `examples/pizzeria`: the top-level packages, into the kitchen, the cycle
-and the broken rule in its stations, the real `archview check` output, and a selected
-line handing Claude its sentence. Everything it shows comes from archview itself:
-`npm run assets` analyses the pizzeria and draws each view with the viewer's own
-`draw.js` into `src/generated/archview.ts`. CI fails if that file is out of date.
+It walks through `examples/pizzeria` in the real viewer: into the kitchen and its
+stations, back up and Find, a file's source, a box's metrics and the metrics table, and
+the rule problems. Then the real `archview check` output, and a selected line handing
+Claude its sentence. Everything it shows comes from archview itself:
+
+- `npm run assets` analyses the pizzeria and draws each view with the viewer's own
+  `draw.js` into `src/generated/archview.ts`. CI fails if that file is out of date.
+- It also builds the pizzeria's static demo and has `scripts/capture.mjs` drive the
+  viewer in a headless browser, step by step, saving a screenshot of each step and where
+  every box, file and button sat into `public/ui/` and `src/generated/ui.ts`. The scene
+  in `src/scenes/App.tsx` plays those back with the mouse, the clicks and a camera that
+  leans in on what there is to read. These files stay out of git, since another system
+  draws the text a pixel differently; `npm run assets` makes them again.
+
+The music is `public/music/glossy-funk-pocket.m4a`, made for this video with Suno. The
+video runs as long as it does, and its cuts fall on the song's bars (`src/timeline.ts`).
 
 ```bash
 cd video
 npm ci
+npx playwright install chromium-headless-shell   # once, for the capture
+npm run assets                 # draw and capture; again after the pizzeria or the viewer changes
 npm run studio                 # preview and scrub in the browser
-npm run assets                 # after a change to the pizzeria or the viewer's drawing
 npm run render                 # every format into video/out/
 npm run render -- --stills     # only PNG stills, two per scene per format, to check
 npm run render -- --readme     # also replaces docs/images/demo.gif
@@ -29,8 +41,8 @@ npm run render -- --readme     # also replaces docs/images/demo.gif
 Captions are at least 42 px tall and code at least 32 px in every format, so they stay
 readable when a feed shows the video at a phone's width. Rendering needs ffmpeg for the
 GIF; Remotion fetches its own headless Chrome. The CI workflow `Video` renders all three, and the stills, on every
-pull request that touches the video or the viewer's drawing, and keeps them as a
-downloadable artifact. Remotion's agent skills (`npx remotion skills add`) help when
+pull request that touches the video or the viewer, and keeps them as a downloadable
+artifact. Remotion's agent skills (`npx remotion skills add`) help when
 editing the scenes with a coding agent.
 
 Remotion is free for individuals and companies of up to three people; see its
