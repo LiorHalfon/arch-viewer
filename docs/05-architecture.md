@@ -32,6 +32,10 @@ archview/
   cli.py             # archview serve | check | init | graph | metrics | why | deps | rdeps | cycles
   server/            # local FastAPI app: /api/view?root=..., /api/source?module=..., static UI
   ui/                # plain ES modules, no build step; Graphviz-WASM lays out, the UI draws the SVG
+    app.js           # starts the viewer and wires the modules below (ADR 0027)
+    view.js, toolbar.js, files.js, report.js, panel.js, diagram.js, stage.js,
+    navigation.js, options.js, api.js, state.js     # the page, one responsibility each
+    draw.js, layout.js, colour.js, zoom.js, focus.js, keys.js, text.js, ...  # no DOM, Node tests
 ```
 
 Rules of the house: `extract` is the only language-aware package; `model` and `rules` know nothing about Python or TypeScript; `cli`/`server`/`ui` are presentation. The repo commits its own `archview.toml` and `archview check` runs in its CI — the tool must pass its own checker (requirement N8).

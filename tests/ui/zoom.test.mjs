@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { enablePan, KEEP, keepOneBox, panRoom, wheelFactor, zoomAround } from "../../src/archview/ui/zoom.js";
+import { boxesOnScreen, clampZoom, enablePan, fitZoom, homeAt, KEEP, keepOneBox, panRoom, wheelFactor, zoomAround } from "../../src/archview/ui/zoom.js";
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-3, `${actual} is not ${expected}`);
 
@@ -148,4 +148,28 @@ test("a pan ends when the button is up, however the release arrives", () => {
   stage.fire("pointermove", at(200, 200, 0));
   assert.deepEqual([stage.scrollLeft, stage.scrollTop], [70, 100]);
   assert.equal(stage.classList.contains("panning"), false);
+});
+
+test("fitting leaves 24 px all round, between a fifth and one and a half", () => {
+  close(fitZoom({ w: 400, h: 300 }, { w: 448, h: 648 }), 1);
+  close(fitZoom({ w: 4000, h: 300 }, { w: 448, h: 648 }), 0.2);
+  close(fitZoom({ w: 40, h: 30 }, { w: 448, h: 648 }), 1.5);
+  assert.equal(fitZoom({ w: 0, h: 0 }, { w: 448, h: 648 }), 1);
+});
+
+test("zoom stops at a tenth and at four times", () => {
+  assert.equal(clampZoom(0.01), 0.1);
+  assert.equal(clampZoom(9), 4);
+  assert.equal(clampZoom(2), 2);
+});
+
+test("a view opens centred across, near the top, never closer than 24 px to the left", () => {
+  assert.deepEqual(homeAt(800, 400), { x: 200, y: 24 });
+  assert.deepEqual(homeAt(800, 1000), { x: 24, y: 24 });
+});
+
+test("boxes on screen are measured from the drawing's corner, at the zoom", () => {
+  const sizes = { a: { w: 20, h: 10 } };
+  const centre = () => ({ x: 14, y: 9 });
+  assert.deepEqual(boxesOnScreen(sizes, centre, { x: -4, y: -4 }, 2), [{ left: 16, top: 16, right: 56, bottom: 36 }]);
 });
