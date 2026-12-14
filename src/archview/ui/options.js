@@ -1,0 +1,45 @@
+// The viewer's options, remembered per browser in localStorage under
+// `archview.options`: the two filters, the colour scheme, the legend, the file drawer
+// and the side panel's width. The viewer writes nothing into the repo it analyses.
+
+import { LIGHT, schemeFromOptions } from "./colour.js";
+import { panelWidth } from "./resize.js";
+import { $, state } from "./state.js";
+
+export function loadOptions() {
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem("archview.options") || "{}") || {}; } catch { /* storage unavailable */ }
+  Object.assign(state.options, saved);
+  state.options.colour = schemeFromOptions(saved);
+  delete state.options.zones;  // before ADR 0017 this was a checkbox; schemeFromOptions reads it
+}
+
+export function paletteFromCss() {
+  const css = getComputedStyle(document.documentElement);
+  return Object.fromEntries(Object.keys(LIGHT).map((token) => [token, css.getPropertyValue(token).trim()]));
+}
+
+export function saveOptions() {
+  const options = { ...state.options, ...state.held };
+  try { localStorage.setItem("archview.options", JSON.stringify(options)); } catch { /* storage unavailable */ }
+}
+
+export function applyOptions() {
+  $("opt-tests").checked = state.options.tests;
+  $("opt-externals").checked = state.options.externals;
+  document.querySelectorAll('input[name="colour"]').forEach((r) => { r.checked = r.value === state.options.colour; });
+  $("opt-legend").checked = state.options.legend;
+  $("legend").hidden = !state.options.legend;
+  $("tree").hidden = !state.options.tree;
+  $("main").classList.toggle("with-tree", state.options.tree);
+  $("tree-toggle").setAttribute("aria-expanded", String(state.options.tree));
+  $("tree-toggle").classList.toggle("on", state.options.tree);
+  sizePanel(state.options.panel);
+}
+
+// The side panel's width, kept with the options; app.css holds it to the same bounds
+// when the window shrinks.
+export function sizePanel(width) {
+  state.options.panel = panelWidth(width, $("main").clientWidth);
+  $("main").style.setProperty("--panel-w", `${state.options.panel}px`);
+}

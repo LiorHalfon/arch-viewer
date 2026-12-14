@@ -13,7 +13,7 @@ a declared dependency structure.
 - `extract/` reads the imports: grimp plus an `ast` pass for Python, the TypeScript
   compiler API for TypeScript (ADR 0010).
 - `model/` builds views, cycles, layers, metrics and the agent queries (ADRs 0003, 0008,
-  0009).
+  0009), and applies a plan of components and imports not built yet (ADR 0025).
 - `rules/` is the checker (ADR 0006), with layers, zones and a baseline. Rules can name a
   package outside the project (0011) and reach test code, exceptions can cover type-only
   imports (0015), rules files can sit inside sub-packages (0016, 0021), and a rule can
@@ -21,7 +21,8 @@ a declared dependency structure.
 - `workspace.py` checks and draws several packages as one architecture, each with its
   public surface (ADRs 0012, 0013).
 - `server/` and `ui/` are the viewer. The UI draws its own SVG from Graphviz's layout,
-  with colour schemes, dragging and quick find (ADRs 0007, 0017). `server/snapshot.py`
+  with colour schemes, dragging and quick find (ADRs 0007, 0017); `ui/app.js` wires one
+  module per part of the page (ADR 0027). `server/snapshot.py`
   bakes it into the static site of the public demo (ADR 0022).
 - `render/` writes DOT, Mermaid and the check report.
 - `cli.py` has `graph`, `check`, `init`, `metrics`, `serve`, `why`, `deps`, `rdeps` and
@@ -56,6 +57,7 @@ Read in this order:
 ## Conventions
 
 - Python 3.12+, `uv` for envs/locking, `pytest`, `ruff` (format + lint), type hints in modern style (`str | None`).
+- The viewer's JavaScript: plain ES modules, ESLint's recommended rules with no `eslint-disable` comments (ADR 0028).
 - Layout: `src/archview/{extract,model,rules,render,server,ui,cli.py}`; `tests/` with fixture projects under `tests/fixtures/` and golden JSON outputs.
 - Small functions, tests first for the core, deterministic output (sort by name wherever there is a tie).
 - The repo commits its own `archview.toml`; `archview check` must pass on this code base (CI).
@@ -83,6 +85,7 @@ uv run archview graph --mermaid | --externals | --hide-tests
 uv run archview metrics                           # Ca, Ce, I, A, D, zone per component
 uv run archview check [--format json] [--update-baseline]   # exit 0 pass, 1 problems, 2 could not run
 uv run archview check examples/pizzeria           # exit 1: the demo's planted cycle and broken rule
+uv run archview serve examples/pizzeria --plan examples/pizzeria/plan.example.toml  # a plan (ADR 0025)
 uv run archview why cli networkx                   # also: deps X, rdeps X, cycles [--root X]
 uv run archview init <repo> --config /tmp/rules.toml   # rules kept outside that repo
 uv run archview graph tests/fixtures/ts-sample     # TypeScript (needs node + npm ci there)
@@ -91,6 +94,7 @@ uv run archview graph --package core               # ditto for the view; drop --
 npm ci --prefix tests/fixtures/ts-sample           # once, for the TypeScript tests
 uv run pytest && uv run ruff check
 node --test "tests/ui/*.test.mjs"                 # the viewer's JS modules alone (pytest runs them too)
+npm ci && npm run lint:js                          # ESLint on the viewer's JS, zero warnings (ADR 0028)
 UPDATE_GOLDEN=1 uv run pytest                      # accept new golden files, then read the diff
 (cd video && npm run render -- --readme)           # render the video, replace docs/images/demo.gif
 uv run scripts/build_pages.py _site                # the public demo as a static site (ADR 0022)

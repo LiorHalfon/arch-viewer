@@ -1,0 +1,240 @@
+// The diagram: a view laid out by Graphviz (layout.js) and drawn by draw.js, boxes
+// dragged and their lines routed again, and the focus that lights boxes and lines up.
+// What a click on a box or a line opens, and what follows a change of focus, app.js
+// says through onDiagram, so this module needs nothing above it.
+
+import { enableDrag, layoutKey, loadMoved, saveMoved } from "./drag.js";
+import { drawSvg, edgeGeometry } from "./draw.js";
+import { lit } from "./focus.js";
+import { bounds, clusterFrames, edgeKey, layoutView, routesAfterMove, straightRoute } from "./layout.js";
+import { planSize } from "./plan.js";
+import { drawingAt, frame, handHeld, setZoom } from "./stage.js";
+import { $, centre, nodeById, state } from "./state.js";
+import { hideCard, showCard } from "./widgets.js";
+
+let on = { details() {}, open() {}, source() {}, line() {}, focus() {} };
+
+// `details(node)`, `open(id)` and `source(id)` for a click on a box, `line(edge)` for
+// a click on a line, and `focus()` after a focus is pinned or cleared.
+export function onDiagram(handlers) {
+  on = handlers;
+}
+
+export function draw(view) {
+  const graph = $("graph");
+  graph.innerHTML = "";
+  hideCard();
+  state.box = null;
+  if (!state.layout) {
+    graph.innerHTML = '<p class="hint">Nothing to show at this level.</p>';
+    return;
+  }
+  const at = positions();
+  const clusters = clusterFrames(state.layout, at);
+  const box = drawingBox(at, clusters);
+  graph.innerHTML = drawSvg(view, state.layout, {
+    positions: at, routes: state.routes, clusters, box, weighted: true, scheme: state.options.colour, palette: state.palette,
+  });
+  state.natural = { w: box.w, h: box.h };
+  state.box = box;
+  const svg = graph.querySelector("svg");
+  wire(svg, view);
+  enableDrag(svg, { toSvgPoint: (e) => svgPoint(svg, e), onMove: previewMove, onDrop: dropBox, onCancel: redraw, panning: handHeld });
+}
+
+// ---------- layout and dragging ----------
+
+const browserStorage = (() => {
+  try { return window.localStorage; } catch { return null; }
+})();
+
+// While a plan is on screen, moved boxes are kept for this page only: nothing about a
+// plan goes into localStorage (ADR 0025), and the code's own layout stays as it was.
+const storage = () => (state.project?.plan || planSize(state.linkPlan) ? null : browserStorage);
+
+const viewKey = () => layoutKey({
+  repo: state.project.repo, project: state.view.project, package: state.package,
+  root: state.root, externals: state.options.externals, hideTests: state.options.tests,
+});
+
+// Lay the view out with Graphviz, then put back the boxes moved in it before.
+export function layOut(view) {
+  state.layout = view.nodes.length ? layoutView(state.viz, view.dot) : null;
+  state.moved = state.layout ? loadMoved(storage(), viewKey(), new Set(Object.keys(state.layout.nodes))) : new Map();
+  state.routes = state.layout ? state.layout.routes : {};
+  if (state.moved.size) state.routes = routesFor(new Set(state.moved.keys()), state.layout.routes);
+}
+
+export const positions = () => Object.fromEntries(state.moved);
+
+function routesFor(moved, previous) {
+  const started = performance.now();
+  const edges = state.view.edges.map(({ source, target }) => ({ source, target }));
+  const routes = routesAfterMove(state.viz, state.layout, positions(), edges, previous, moved);
+  console.debug("archview: rerouted in", Math.round(performance.now() - started), "ms");
+  return routes;
+}
+
+// Graphviz's own SVG pads the drawing by 4 points; a box dragged past that grows it.
+export function drawingBox(at, clusters) {
+  const pad = { x: -4, y: -4, w: state.layout.w + 8, h: state.layout.h + 8 };
+  if (!state.moved.size) return pad;
+  const b = bounds(state.layout, at, state.routes, clusters, 4);
+  const x = Math.min(pad.x, b.x), y = Math.min(pad.y, b.y);
+  return { x, y, w: Math.max(pad.x + pad.w, b.x + b.w) - x, h: Math.max(pad.y + pad.h, b.y + b.h) - y };
+}
+
+function svgPoint(svg, e) {
+  const p = svg.createSVGPoint();
+  p.x = e.clientX;
+  p.y = e.clientY;
+  return p.matrixTransform(svg.getScreenCTM().inverse());
+}
+
+// While a box moves, its own lines follow as straight dashes; the rest stay.
+function previewMove(id, by) {
+  hideCard();
+  const svg = $("graph").querySelector("svg");
+  svg.querySelector(`g.node[data-id="${CSS.escape(id)}"]`).setAttribute("transform", `translate(${by.x} ${by.y})`);
+  const from = centre(id);
+  const at = (other) => (other === id ? { x: from.x + by.x, y: from.y + by.y } : centre(other));
+  svg.querySelectorAll("g.edge").forEach((g) => {
+    const { source, target } = g.dataset;
+    if (source !== id && target !== id) return;
+    const line = g.querySelector(".line");
+    const route = straightRoute(at(source), state.layout.nodes[source], at(target), state.layout.nodes[target]);
+    const geo = edgeGeometry(route, Number.parseFloat(line.getAttribute("stroke-width")) || 1);
+    line.setAttribute("d", geo.d);
+    g.querySelector(".hit").setAttribute("d", geo.d);
+    g.querySelector(".arrow")?.setAttribute("points", geo.arrow);
+    const count = g.querySelector(".count");
+    if (count && geo.label) {
+      count.setAttribute("x", geo.label[0]);
+      count.setAttribute("y", geo.label[1]);
+    }
+    g.classList.add("preview");
+  });
+}
+
+function dropBox(id, by) {
+  const from = centre(id);
+  state.moved.set(id, { x: from.x + by.x, y: from.y + by.y });
+  saveMoved(storage(), viewKey(), state.moved);
+  state.routes = routesFor(new Set([id]), state.routes);
+  redraw();
+  resetButton();
+}
+
+export function resetLayout() {
+  state.moved = new Map();
+  saveMoved(storage(), viewKey(), state.moved);
+  state.routes = state.layout ? state.layout.routes : {};
+  redraw();
+  resetButton();
+}
+
+export function resetButton() {
+  $("reset-layout").disabled = !state.moved.size;
+}
+
+// Draw the current view again in place: same zoom, pinned focus, and every box that
+// did not move where it was, though a drop grew the drawing on its top or left.
+export function redraw() {
+  if (!state.view) return;
+  const at = drawingAt(), was = state.box;
+  draw(state.view);
+  setZoom(state.zoom);
+  if (was && state.box) frame({ x: at.x + (state.box.x - was.x) * state.zoom, y: at.y + (state.box.y - was.y) * state.zoom });
+  if (state.sticky) focusOn(state.sticky.ids, state.sticky);
+}
+
+function wire(svg, view) {
+  svg.querySelectorAll("g.node").forEach((g) => {
+    const id = g.dataset.id;
+    const node = nodeById(id);
+    g.onclick = (e) => {
+      // A planned module has no source yet, so a click shows what the plan says of it.
+      if (e.shiftKey || e.altKey || node.kind === "external" || (node.planned && !node.has_children)) return on.details(node);
+      return node.has_children ? on.open(id) : on.source(id);
+    };
+    g.oncontextmenu = (e) => { e.preventDefault(); on.details(node); };
+    g.onmouseenter = () => {
+      if (svg.classList.contains("dragging")) return;
+      if (!state.sticky) focusOn(new Set([id]));
+      showCard($("stage").parentElement, node, state.view, g.getBoundingClientRect(), { drag: true });
+      state.metricsPanel?.mark(id);
+    };
+    g.onmouseleave = () => {
+      if (!state.sticky) unfocus();
+      hideCard();
+      state.metricsPanel?.mark(null);
+    };
+  });
+  svg.querySelectorAll("g.edge").forEach((g) => {
+    const { source, target } = g.dataset;
+    const edge = view.edges.find((e) => e.source === source && e.target === target);
+    g.onclick = () => on.line(edge);
+  });
+}
+
+// A click on the diagram's background clears a pinned focus.
+export function bindBackground() {
+  $("graph").onclick = (e) => {
+    if (e.target.closest("g.node, g.edge")) return;
+    if (state.sticky) clearFocus();
+  };
+}
+
+// ---------- focus (V10) ----------
+
+export function focusOn(ids, pinned = null) {
+  const svg = $("graph").querySelector("svg");
+  if (!svg) return;
+  svg.classList.add("focusing");
+  const edges = [...svg.querySelectorAll("g.edge")];
+  const { lines, boxes } = lit(edges.map((g) => g.dataset), ids, pinned);
+  edges.forEach((g) => {
+    const line = lines.get(edgeKey(g.dataset.source, g.dataset.target));
+    g.classList.toggle("related", line.related);
+    g.classList.toggle("out", line.out);
+    g.classList.toggle("in", line.in);
+  });
+  svg.querySelectorAll("g.node").forEach((g) => {
+    g.classList.toggle("related", boxes.has(g.dataset.id));
+    g.classList.toggle("focus-root", !!pinned && pinned.root === g.dataset.id);
+  });
+}
+
+export function unfocus() {
+  const svg = $("graph").querySelector("svg");
+  if (svg) svg.classList.remove("focusing");
+}
+
+// `pick`: the legend class this focus picks out, so its row shows as pressed.
+// `edges`: the edgeKeys to light, when only some lines between the boxes belong.
+export function pin(ids, label, strict = true, root = null, pick = null, edges = null) {
+  state.sticky = { ids, label, strict, root, pick, edges };
+  focusOn(ids, state.sticky);
+  on.focus();
+}
+
+export function clearFocus() {
+  state.sticky = null;
+  unfocus();
+  on.focus();
+}
+
+// Two pulses of a ring around the box (a steady ring with reduced motion).
+export function flash(id) {
+  const g = document.querySelector(`#graph g.node[data-id="${CSS.escape(id)}"]`);
+  if (!g) return;
+  g.classList.remove("flash");
+  void g.getBoundingClientRect();  // restart the animation
+  g.classList.add("flash");
+  g.addEventListener("animationend", () => g.classList.remove("flash"), { once: true });
+}
+
+export function flashInView(id) {
+  document.querySelector(`#graph g.node[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  flash(id);
+}

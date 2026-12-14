@@ -3,13 +3,14 @@
 // `g.node[data-id]` per box and one `g.edge[data-source][data-target]` per edge.
 
 import { classOf, fillToken, inkFor, legendRows, LIGHT } from "./colour.js";
-import { describeEdge, describeNode, edgeStatus } from "./describe.js";
+import { describeEdge, describeNode, edgeStatus, planMark } from "./describe.js";
 import { edgeKey } from "./layout.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const n = (v) => Number(v.toFixed(2));
 const pt = ([x, y]) => `${n(x)},${n(y)}`;
 const classes = (...names) => names.filter(Boolean).join(" ");
+const planAttr = (item) => (planMark(item) ? ` data-plan="${planMark(item)}"` : "");
 
 // Width in pixels at zoom 1: 1 for one import, about 4.6 for 94, never above 6.
 // Cycle and rule-break lines stay at least 2 wide, as they always were.
@@ -38,10 +39,21 @@ export function edgeGeometry(route, width) {
 // each element, so the file needs no stylesheet.
 const P = LIGHT;
 
+// A planned line is purple unless it is in a cycle or breaks a rule, which keep their
+// colour so the problem shows; a line the plan removes is faded and struck through.
 function edgePaint(edge, exporting) {
   if (!exporting) return { line: "", arrow: "", count: "" };
-  const colour = edge.in_cycle ? P["--danger"] : edge.violation ? P["--violation"] : P["--edge"];
-  const dash = edge.violation ? ' stroke-dasharray="6 4"' : edge.type_checking ? ' stroke-dasharray="2 3"' : "";
+  if (edge.removing) {
+    const grey = P["--removing"];
+    return {
+      line: ` fill="none" stroke="${grey}" stroke-dasharray="3 4"`,
+      arrow: ` fill="${grey}" stroke="${grey}" stroke-width="1"`,
+      count: ` fill="${grey}" font-size="10" text-decoration="line-through" stroke="${P["--bg"]}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`,
+    };
+  }
+  const purple = edge.planned && !edge.in_cycle && !edge.violation;
+  const colour = edge.in_cycle ? P["--danger"] : edge.violation ? P["--violation"] : purple ? P["--planned"] : P["--edge"];
+  const dash = edge.violation || purple ? ' stroke-dasharray="6 4"' : edge.type_checking ? ' stroke-dasharray="2 3"' : "";
   const countFill = edge.in_cycle ? P["--danger"] : edge.violation ? P["--violation"] : P["--muted"];
   return {
     line: ` fill="none" stroke="${colour}"${dash}`,
@@ -50,8 +62,16 @@ function edgePaint(edge, exporting) {
   };
 }
 
+// Two short strokes across a removed line, at its count: a strike, readable in grey.
+function strike(label) {
+  if (!label) return "";
+  const [x, y] = label;
+  return `<path class="strike" d="M${n(x - 9)},${n(y + 5)}L${n(x - 3)},${n(y - 5)}M${n(x + 3)},${n(y + 5)}L${n(x + 9)},${n(y - 5)}"/>`;
+}
+
 function drawEdge(edge, route, weighted, exporting, nameOf) {
-  const cls = classes("edge", edge.in_cycle && "cycle", edge.violation && "violation", !edge.violation && edge.type_checking && "typing", edge.abstract && "abstract");
+  const live = !edge.removing;
+  const cls = classes("edge", live && edge.in_cycle && "cycle", live && edge.violation && "violation", live && !edge.violation && edge.type_checking && "typing", edge.abstract && "abstract", edge.planned && "planned", edge.removing && "removing");
   const width = weighted ? edgeWidth(edge.count, { cycle: edge.in_cycle, violation: edge.violation }) : 1;
   const g = edgeGeometry(route, width);
   const look = edgePaint(edge, exporting);
@@ -59,13 +79,14 @@ function drawEdge(edge, route, weighted, exporting, nameOf) {
   const label = g.label ? `<text class="count" x="${n(g.label[0])}" y="${n(g.label[1])}" dy=".35em" text-anchor="middle"${look.count}>${edge.count}</text>` : "";
   const said = esc(describeEdge(edge, nameOf));
   const status = edgeStatus(edge);
+  const struck = edge.removing ? strike(g.label).replace("/>", exporting ? ` stroke="${P["--removing"]}" stroke-width="1.5"/>` : "/>") : "";
   return `<g class="${cls}" data-source="${esc(edge.source)}" data-target="${esc(edge.target)}" data-count="${edge.count}"`
-    + `${status ? ` data-status="${status}"` : ""} role="img" aria-label="${said}">`
+    + `${status ? ` data-status="${status}"` : ""}${planAttr(edge)} role="img" aria-label="${said}">`
     + `<title>${said}</title>`
     + (exporting ? "" : `<path class="hit" d="${g.d}"/>`)
     + `<path class="line" d="${g.d}"${stroke}${look.line}/>`
     + (g.arrow ? `<polygon class="arrow" points="${g.arrow}"${look.arrow}/>` : "")
-    + `${label}</g>`;
+    + `${label}${struck}</g>`;
 }
 
 // Name and second line as render/dot.py's _label: packages at the top of the view
@@ -87,7 +108,7 @@ function shape(node, x0, y0, w, h, look) {
 // over the stylesheet; under "none" the stylesheet's own fills apply. A red name
 // (cycle) keeps its colour and gets a halo it can be read against on any fill.
 function screenPaint(node, scheme, key, palette) {
-  const token = scheme === "none" ? null : fillToken(node, scheme, key);
+  const token = scheme === "none" || node.planned ? null : fillToken(node, scheme, key);
   if (!token) return { shape: "", name: "", sub: "" };
   const ink = inkFor(palette[token] || LIGHT[token]);
   const halo = inkFor(palette["--danger"] || LIGHT["--danger"]);
@@ -111,6 +132,13 @@ function exportPaint(node, scheme, key) {
   const ink = plain ? P[external ? "--muted" : "--text"] : inkFor(fill);
   const red = node.in_cycle || node.tangled;
   const halo = red && !plain ? ` stroke="${inkFor(P["--danger"])}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"` : "";
+  if (node.planned) {  // purple and dashed, whatever the scheme: it is not built yet
+    return {
+      shape: ` fill="${P["--planned-fill"]}" stroke="${P["--planned"]}" stroke-width="2" stroke-dasharray="5 4"`,
+      name: ` fill="${P["--planned"]}" font-size="14" font-weight="600"`,
+      sub: ` fill="${P["--planned"]}" fill-opacity=".75" font-size="14"`,
+    };
+  }
   return {
     shape: ` fill="${fill}" stroke="${stroke}" stroke-width="${width}"${external ? ' stroke-dasharray="4 3"' : ""}`,
     name: ` fill="${red ? P["--danger"] : ink}" font-size="14"${red ? ' font-weight="600"' : ""}${halo}`,
@@ -122,13 +150,13 @@ function drawNode(node, box, at, look, exporting, edges) {
   const { w, h } = box;
   const x0 = at.x - w / 2, y0 = at.y - h / 2;
   const zone = (node.zone === "pain" || node.zone === "useless") && `zone-${node.zone}`;
-  const cls = classes("node", node.kind, node.in_cycle && "cycle", node.tangled && "tangled", node.abstract && "abstract", zone);
+  const cls = classes("node", node.kind, node.in_cycle && "cycle", node.tangled && "tangled", node.abstract && "abstract", zone, node.planned && "planned");
   const [name, sub] = labelLines(node);
   const italic = (c) => (c === "name" && node.abstract ? ' font-style="italic"' : "");
   const text = (c, y, value) => `<text class="${c}" x="${n(at.x)}" y="${n(y)}" text-anchor="middle"${italic(c)}${look[c]}>${esc(value)}</text>`;
   const words = sub ? text("name", at.y - 3.5, name) + text("sub", at.y + 13.3, sub) : text("name", at.y + 4.9, name);
   const ring = exporting ? "" : `<rect class="ring" x="${n(x0 - 4)}" y="${n(y0 - 4)}" width="${n(w + 8)}" height="${n(h + 8)}" rx="8"/>`;
-  return `<g class="${cls}" data-id="${esc(node.id)}" data-kind="${node.kind}" role="img" aria-label="${esc(describeNode(node, edges))}">${ring}${shape(node, x0, y0, w, h, look.shape)}${words}</g>`;
+  return `<g class="${cls}" data-id="${esc(node.id)}" data-kind="${node.kind}"${planAttr(node)} role="img" aria-label="${esc(describeNode(node, edges))}">${ring}${shape(node, x0, y0, w, h, look.shape)}${words}</g>`;
 }
 
 function drawCluster(c, exporting) {

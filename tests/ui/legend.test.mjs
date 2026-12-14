@@ -49,3 +49,25 @@ test("the metrics panel cites the Wikipedia page in a new tab", () => {
 test("the lines key says thicker means more imports", () => {
   assert.ok(legendHtml(sampleView(), "role", {}).includes("thicker: more imports"));
 });
+
+test("the legend explains a plan's marks only while the view shows one", () => {
+  assert.ok(!legendHtml(sampleView(), "role", {}).includes("will be added"));
+  const view = sampleView();
+  view.nodes[0].planned = true;
+  view.edges[0].removing = true;
+  const html = legendHtml(view, "role", {});
+  assert.ok(html.includes('<div class="lh">Plan</div>'));
+  assert.ok(html.includes("sw-planned") && html.includes("import will be removed"));
+  assert.ok(!html.includes("import will be added"));
+});
+
+test("a planned line that breaks a rule is keyed as orange, not purple", () => {
+  const view = sampleView();
+  view.edges[0].planned = true;
+  view.edges[0].violation = true;
+  const html = legendHtml(view, "role", {});
+  assert.ok(html.includes("will be added, breaks a rule"));
+  assert.ok(!html.includes("import will be added"));
+  view.edges[1].planned = true;
+  assert.ok(legendHtml(view, "role", {}).includes("import will be added"));
+});

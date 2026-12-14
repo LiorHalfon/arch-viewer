@@ -585,7 +585,10 @@ In the viewer:
 - **Drag a box** to move it. Graphviz routes the lines again when you let go. The
   layout is kept for that view in your browser, and **Reset layout** puts Graphviz's
   back. Nothing is written into the repo.
-- **The wheel or a pinch** zooms around the pointer; drag the background to pan.
+- **Scroll to pan**, with the wheel or two fingers. **Cmd or Ctrl and the wheel**, or a
+  pinch, zooms around the pointer, and Cmd/Ctrl +, − and 0 zoom and fit (Ctrl off a
+  Mac). To pan by dragging, drag the background, hold Space and drag anywhere, or drag
+  with the middle button. **?** lists every shortcut.
 - **The side panel** (source, details, rules, cycles) resizes from its left edge, and
   the browser keeps the width; double-click the edge for the default.
 - **The cycle count** at the top (or a cycle in the list below the diagram) opens a
@@ -597,6 +600,51 @@ In the viewer:
 - **`/`** finds any package or module by name and opens the level that draws it.
 - **Export → SVG or PNG** saves the view as you see it: your layout and colours, in
   light colours, with a legend.
+
+## Planning with an agent
+
+Before an agent implements a feature that changes the architecture, it can show the
+change on the real graph and wait for your OK. The plan is a TOML file outside the
+repo, so two sessions on one repo never share one (ADR 0025):
+
+```toml
+# /tmp/plan-billing.toml
+[[component]]
+id = "shop.billing"
+note = "invoices, split out of orders"
+
+[[import]]
+from = "shop.orders"
+to = "shop.billing"
+
+[[remove]]
+from = "shop.orders"
+to = "shop.legacy_invoices"
+```
+
+Ids are full ids, as `archview graph` prints them; either end of an import may be a
+package. Then:
+
+1. The agent writes the plan to `/tmp/plan-<feature>.toml`, never into the repo.
+2. `archview check --plan /tmp/plan-billing.toml` says whether the plan breaks a rule
+   (exit 1) and lists what is planned but not built. A plan that names something the
+   code and the plan both lack is refused with the file and line (exit 2).
+3. `archview . --plan /tmp/plan-billing.toml` (or `archview serve --plan ...`) opens
+   the viewer with the plan drawn: planned boxes purple with a dashed outline, planned
+   lines purple and dashed, a planned line that breaks a rule orange, removed lines
+   faded and struck through. Reanalyze, or `--watch`, reads the plan again.
+4. The agent waits for your OK. You can try changes in the **Plan** panel: add a box in
+   the package on screen or a line between two boxes. Those live only in the page's
+   link (copy it to send it back to the agent), never in the repo or the browser's
+   storage.
+5. Once you agree, the agent implements the plan. As it builds, planned items that now
+   exist in the code are drawn as code. Delete the plan file when it is done.
+
+`examples/pizzeria/plan.example.toml` is an example: a slicer station between the oven
+and the boxing station, and the boxing station's planted import of dough removed.
+`archview serve examples/pizzeria --plan examples/pizzeria/plan.example.toml` shows it.
+The slicer is not in the stations' rules, so its lines show orange: before it is built,
+a human has to decide what the slicer may import.
 
 ## Asking it (agents and humans)
 
@@ -634,6 +682,11 @@ top-level package to it yourself. Ask the human.
 To understand the structure, ask the tool instead of guessing: `archview why A B`
 (the imports behind A -> B), `archview deps X` / `archview rdeps X` (what X imports /
 who imports X) and `archview cycles [--root X]`.
+
+Before a change that adds or moves packages or modules, or adds or removes
+dependencies between them, write the plan to `/tmp/plan-<feature>.toml`, run
+`archview check --plan /tmp/plan-<feature>.toml`, open `archview . --plan
+/tmp/plan-<feature>.toml` for the human, and wait for their OK before implementing.
 ```
 
 ## Claude Code hook (optional)

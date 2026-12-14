@@ -46,3 +46,20 @@ test("a line's status lists its flags for scripts", () => {
   assert.equal(edgeStatus(edge()), "");
   assert.equal(edgeStatus(edge({ violation: true, type_checking: true })), "violation type-checking");
 });
+
+test("a planned box says it will be added, with the plan's note", () => {
+  const slicer = node("shop.slicer", { abstract: false, planned: true, note: "slices the pizza." });
+  const edges = [edge({ source: "shop.slicer", target: "shop.oven", planned: true })];
+  assert.equal(
+    describeNode(slicer, edges),
+    "planned: slicer (module shop.slicer) will be added: imports 1 component here; nothing here imports it. Note: slices the pizza.",
+  );
+});
+
+test("a planned line will be added, keeping its problems; a removed one will be removed", () => {
+  const short = (id) => id.split(".").pop();
+  const added = edge({ source: "shop.boxing", target: "shop.slicer", planned: true, violation: true });
+  assert.equal(describeEdge(added, short), "planned: boxing imports slicer: 1 import, breaks a rule (shop.boxing → shop.slicer) will be added");
+  const gone = edge({ source: "shop.boxing", target: "shop.dough", removing: true, violation: true });
+  assert.equal(describeEdge(gone, short), "boxing imports dough: 1 import (shop.boxing → shop.dough) will be removed");
+});

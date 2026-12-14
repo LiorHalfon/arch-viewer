@@ -6,12 +6,38 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 authors = [{ name = "Lior Halfon" }]
+keywords = [
+    "architecture",
+    "dependencies",
+    "clean-architecture",
+    "linter",
+    "static-analysis",
+    "ai-agents",
+    "claude-code",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Quality Assurance",
+]
 dependencies = [
     "fastapi>=0.141.1",
     "grimp>=3.16",
     "networkx>=3.4",
     "uvicorn>=0.53.0",
 ]
+
+[project.urls]
+Homepage = "https://github.com/LiorHalfon/arch-viewer"
+Demo = "https://liorhalfon.github.io/arch-viewer/"
+Documentation = "https://github.com/LiorHalfon/arch-viewer/tree/main/docs"
+Issues = "https://github.com/LiorHalfon/arch-viewer/issues"
+Changelog = "https://github.com/LiorHalfon/arch-viewer/releases"
 
 [project.scripts]
 archview = "archview.cli:main"
@@ -22,6 +48,8 @@ dev = [
     "ruff>=0.14",
     "jsonschema>=4.23",
     "httpx2>=2.13.0",
+    "mypy>=2.4",
+    "pytest-cov>=6",
 ]
 
 [build-system]
@@ -41,8 +69,28 @@ extend-exclude = ["tests/fixtures", "docs"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 
+[tool.mypy]
+python_version = "3.12"
+files = ["src/archview"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+
+# networkx ships no type information.
+[[tool.mypy.overrides]]
+module = ["networkx", "networkx.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
 # Starlette's own test client, not our code.
 filterwarnings = ["ignore:The anyio.abc.BlockingPortal alias:DeprecationWarning"]
+
+[tool.coverage.run]
+source = ["archview"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+skip_covered = true

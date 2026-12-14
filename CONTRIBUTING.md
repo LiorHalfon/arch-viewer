@@ -1,0 +1,52 @@
+# Contributing to archview
+
+Thanks for trying archview. Issues and pull requests are welcome.
+
+## Reporting a problem or an idea
+
+Open an [issue](https://github.com/LiorHalfon/arch-viewer/issues/new/choose). The most
+useful reports say which language and repo size you ran it on, the command, what you
+expected and what you got. For a wrong dependency or a missing one, the output of
+`archview why A B` helps most.
+
+## Setting up
+
+You need [uv](https://docs.astral.sh/uv/), and Node 20+ for the viewer's tests and for
+TypeScript.
+
+```bash
+git clone https://github.com/LiorHalfon/arch-viewer && cd arch-viewer
+uv sync
+npm ci --prefix tests/fixtures/ts-sample   # once, for the TypeScript tests
+npm ci                                     # once, for ESLint
+```
+
+## The checks a pull request has to pass
+
+CI runs the same commands:
+
+```bash
+uv run ruff format --check && uv run ruff check   # formatting and lint
+npm run lint:js                                   # ESLint on the viewer's JavaScript, zero warnings
+uv run mypy                                       # types
+uv run pytest --cov                               # tests, coverage at least 95%
+uv run archview check                             # archview's own architecture rules
+```
+
+`node --test "tests/ui/*.test.mjs"` runs the viewer's JavaScript tests alone; pytest runs
+them too.
+
+## How the code is organised
+
+[AGENTS.md](AGENTS.md) is the short map: the layout under `src/archview/`, the decisions
+already made and the conventions. Each decision that shaped the code has an ADR in
+[docs/decisions](docs/decisions/). A change that alters one of them, or adds a
+requirement in [docs/02-requirements.md](docs/02-requirements.md), records it there.
+
+A few rules hold everywhere:
+
+- archview never imports or runs the analysed code, and never uses the network.
+- Output is deterministic: sort by name wherever there is a tie.
+- Never edit `archview.toml` to make `archview check` pass. Fix the code, or explain in
+  the pull request why the rule should change.
+- Golden files change only on purpose: `UPDATE_GOLDEN=1 uv run pytest`, then read the diff.

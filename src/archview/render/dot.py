@@ -6,7 +6,8 @@ own; `class` attributes let the web UI restyle the same SVG for its themes.
 Legend (V6-V8): packages are UML components, modules plain boxes, abstract nodes
 green, external packages dashed. Edges to abstractions end in a hollow triangle,
 edges only for type checkers are dotted, cyclic edges red, rule violations orange
-and dashed.
+and dashed. A plan's components and lines (ADR 0025) are purple and dashed; the lines
+it removes are faded and take no part in the layout.
 """
 
 from __future__ import annotations
@@ -23,6 +24,8 @@ HEADER = [
     '  edge [color="#556677" fontname="Helvetica" fontsize=9];',
 ]
 ABSTRACT_FILL = "#dcefd9"
+PLANNED = "#7048e8"
+REMOVING = "#b0b8c0"
 Pair = tuple[str, str]
 
 
@@ -35,7 +38,7 @@ def _label(node: ViewNode, tangled: bool) -> str:
 
 
 def _classes(node: ViewNode, tangled: bool) -> str:
-    names = [node.kind]
+    names: list[str] = [node.kind]
     if node.in_cycle:
         names.append("cycle")
     if tangled:
@@ -55,26 +58,41 @@ def _shape(node: ViewNode) -> str:
     return ' fillcolor="#f7f7f7" penwidth=2'
 
 
-def _node_line(node: ViewNode, tangled: bool) -> str:
+def _node_line(node: ViewNode, tangled: bool, planned: bool = False) -> str:
     red = ' fontcolor="red"' if node.in_cycle or tangled else ""
     green = f' fillcolor="{ABSTRACT_FILL}"' if node.abstract else ""
+    classes = _classes(node, tangled)
+    purple = ""
+    if planned:
+        purple = f' color="{PLANNED}" fontcolor="{PLANNED}" style="rounded,dashed"'
+        classes += " planned"
     return (
-        f'  "{node.id}" [label="{_label(node, tangled)}"{red}{_shape(node)}{green}'
-        f' class="{_classes(node, tangled)}"];'
+        f'  "{node.id}" [label="{_label(node, tangled)}"{red}{_shape(node)}{green}{purple}'
+        f' class="{classes}"];'
     )
 
 
-def _edge_line(edge: ViewEdge, violating: bool) -> str:
+def _edge_line(
+    edge: ViewEdge, violating: bool, planned: bool = False, removing: bool = False
+) -> str:
     attrs, classes = [], []
-    if edge.in_cycle:
-        attrs.append('color="red" penwidth=2')
-        classes.append("cycle")
-    if violating:
-        attrs.append('color="#d9480f" style="dashed" penwidth=2')
-        classes.append("violation")
-    elif edge.type_checking:
-        attrs.append('style="dotted"')
-        classes.append("typing")
+    if removing:  # faded, and left out of the layout: the line is going away
+        attrs.append(f'color="{REMOVING}" style="dashed" constraint=false')
+        classes.append("removing")
+    else:
+        if edge.in_cycle:
+            attrs.append('color="red" penwidth=2')
+            classes.append("cycle")
+        if violating:
+            attrs.append('color="#d9480f" style="dashed" penwidth=2')
+            classes.append("violation")
+        elif edge.type_checking:
+            attrs.append('style="dotted"')
+            classes.append("typing")
+        if planned:  # a broken rule or a cycle keeps its own colour
+            if not (violating or edge.in_cycle):
+                attrs.append(f'color="{PLANNED}" style="dashed"')
+            classes.append("planned")
     if edge.abstract:
         attrs.append("arrowhead=onormal")
         classes.append("abstract")
@@ -83,7 +101,7 @@ def _edge_line(edge: ViewEdge, violating: bool) -> str:
     return f'  "{edge.source}" -> "{edge.target}" [label="{edge.count}"{extra}{cls}];'
 
 
-def _node_lines(view: View, tangled: Collection[str]) -> list[str]:
+def _node_lines(view: View, tangled: Collection[str], planned: Collection[str] = ()) -> list[str]:
     """Node lines, with a package that publishes components drawn as a cluster.
 
     The package node and its published components sit inside one box, so an edge to a
@@ -100,18 +118,26 @@ def _node_lines(view: View, tangled: Collection[str]) -> list[str]:
             continue
         inside = children.get(node.id)
         if not inside:
-            lines.append(_node_line(node, node.id in tangled))
+            lines.append(_node_line(node, node.id in tangled, node.id in planned))
             continue
         lines.append(f'  subgraph "cluster_{node.id}" {{')
         lines.append('    style="rounded"; color="#7890a0"; labelloc=b; label="";')
-        lines.append("  " + _node_line(node, node.id in tangled).lstrip())
-        lines.extend("  " + _node_line(c, False).lstrip() for c in inside)
+        lines.append("  " + _node_line(node, node.id in tangled, node.id in planned).lstrip())
+        lines.extend("  " + _node_line(c, False, c.id in planned).lstrip() for c in inside)
         lines.append("  }")
     return lines
 
 
-def to_dot(view: View, tangled: Collection[str] = (), violations: Collection[Pair] = ()) -> str:
-    """`tangled`: packages with a cycle somewhere inside; `violations`: edges that break rules."""
+def to_dot(
+    view: View,
+    tangled: Collection[str] = (),
+    violations: Collection[Pair] = (),
+    planned: Collection[str] = (),
+    planned_edges: Collection[Pair] = (),
+    removing: Collection[Pair] = (),
+) -> str:
+    """`tangled`: packages with a cycle somewhere inside; `violations`: edges that break
+    rules; `planned`, `planned_edges` and `removing`: what a plan adds and takes out."""
     by_layer: dict[int, list[ViewNode]] = defaultdict(list)
     for node in view.nodes:
         by_layer[node.layer].append(node)
@@ -121,7 +147,15 @@ def to_dot(view: View, tangled: Collection[str] = (), violations: Collection[Pai
         ids = " ".join(f'"{n.id}"' for n in by_layer[layer] if n.parent is None)
         if ids:
             lines.append(f"  {{ rank=same; {ids} }}")
-    lines.extend(_node_lines(view, tangled))
-    lines.extend(_edge_line(e, (e.source, e.target) in violations) for e in view.edges)
+    lines.extend(_node_lines(view, tangled, planned))
+    lines.extend(
+        _edge_line(
+            e,
+            (e.source, e.target) in violations,
+            (e.source, e.target) in planned_edges,
+            (e.source, e.target) in removing,
+        )
+        for e in view.edges
+    )
     lines.append("}")
     return "\n".join(lines) + "\n"
