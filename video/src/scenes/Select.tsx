@@ -4,10 +4,12 @@ import { Pointer } from "../components/Pointer";
 import { Words } from "../components/Words";
 import { views } from "../generated/archview";
 import { ramp } from "../motion";
-import { colour, layout, mono, sans } from "../theme";
+import { colour, layout, mono, type Rect, sans } from "../theme";
 
 const CLICK = 34;
 const STATIONS = "pizzeria.kitchen.stations";
+const TEXT = 34; // the sentence's size: 44 characters to a line in every format
+const LINES = 3;
 
 // A selection in Claude's browser hands over the line's own sentence (card 1, ADR 0023).
 export const Select = () => {
@@ -17,8 +19,17 @@ export const Select = () => {
   const drawing = views[STATIONS];
   const line = drawing.lines.find((e) => e.label.includes("breaks a rule"));
   if (!line) throw new Error("the stations view has no broken rule to select");
-  const at = place(drawing, l.graph).place({ x: line.x, y: line.y });
-  const start = { x: l.graph.x + l.graph.w * 0.95, y: l.graph.y + l.graph.h * 0.95 };
+  // The panel is sized to hold the whole sentence, and the graph keeps clear of it:
+  // beside it in wide, above it in tall.
+  const box = 24 + 44 + 10 + LINES * TEXT * 1.4 + 24 + 6;
+  const panel = l.wide
+    ? { left: l.pad, top: 420, width: 980 }
+    : { left: l.pad, right: l.pad, top: height - l.pad - box };
+  const graph: Rect = l.wide
+    ? { x: 1140, y: 60, w: width - 1140 - 60, h: height - 120 }
+    : { x: l.graph.x, y: l.pad + 270, w: l.graph.w, h: height - l.pad - box - 40 - (l.pad + 270) };
+  const at = place(drawing, graph).place({ x: line.x, y: line.y });
+  const start = { x: graph.x + graph.w * 0.95, y: graph.y + graph.h * 0.95 };
   const go = ramp(frame, 4, CLICK - 4);
   const pointer = { x: interpolate(go, [0, 1], [start.x, at.x]), y: interpolate(go, [0, 1], [start.y, at.y]) };
   const press = ramp(frame, CLICK - 3, CLICK) * (1 - ramp(frame, CLICK + 2, CLICK + 6));
@@ -27,19 +38,16 @@ export const Select = () => {
   const css = `g.edge:not(.violation),g.node{opacity:${1 - 0.55 * picked}}`
     + `g.node[data-id="${line.source}"],g.node[data-id="${line.target}"]{opacity:1}`
     + `g.edge.violation path.line{stroke-width:${2 + 4 * picked}}`;
-  const panel = l.wide
-    ? { left: l.pad, top: 440, width: l.words.w }
-    : { left: l.pad, right: l.pad, top: height - (height > 1600 ? 340 : 330) };
   return (
     <AbsoluteFill style={{ fontFamily: sans }}>
       <Words headline="Point at the problem" sub="Select a line, and Claude gets the whole story" from={0} top />
-      <Graph id="select" drawing={drawing} area={l.graph} css={css} />
+      <Graph id="select" drawing={drawing} area={graph} css={css} />
       <div style={{
         position: "absolute", ...panel, background: colour.card, border: `3px solid ${colour.green}`, borderRadius: 18,
         padding: "24px 28px", opacity: picked, transform: `translateY(${(1 - picked) * 20}px)`, boxShadow: "0 18px 40px rgba(15,20,25,.12)",
       }}>
-        <div style={{ fontSize: 34, fontWeight: 600, color: colour.green, marginBottom: 10 }}>What Claude gets</div>
-        <div style={{ fontFamily: mono, fontSize: l.wide ? 36 : 34, lineHeight: 1.4, color: colour.ink, minHeight: l.wide ? 230 : 170 }}>{sentence}</div>
+        <div style={{ fontSize: 34, lineHeight: "44px", fontWeight: 600, color: colour.green, marginBottom: 10 }}>What Claude gets</div>
+        <div style={{ fontFamily: mono, fontSize: TEXT, lineHeight: 1.4, color: colour.ink, height: LINES * TEXT * 1.4, overflowWrap: "break-word" }}>{sentence}</div>
       </div>
       <Pointer at={pointer} press={press} />
     </AbsoluteFill>

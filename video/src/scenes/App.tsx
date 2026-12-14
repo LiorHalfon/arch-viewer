@@ -89,10 +89,10 @@ const TALL: Move[] = [
   { at: 0, to: around("top", boxes("top"), 30) },
   { at: 78, to: around("kitchen", boxes("kitchen"), 40) },
   { at: 148, to: around("stations", boxes("stations"), 40) },
-  { at: 186, to: { x: 0, y: 0, w: 700, h: WHOLE.h } },
-  { at: 268, to: around("found", boxes("found"), 30), ease: 12 },
-  { at: 280, to: { x: 0, y: 0, w: 700, h: WHOLE.h }, ease: 16 },
-  { at: 298, to: panel("source", "source"), ease: 16 },
+  // One slow pan to the left, where the crumbs, Find and the file tree all sit, held until
+  // the file is clicked: following Find's jump back to the stations is too much to watch.
+  { at: 190, to: { x: 0, y: 0, w: 700, h: WHOLE.h }, ease: 26 },
+  { at: 298, to: panel("source", "source"), ease: 18 },
   { at: 330, to: card, ease: 22 },
   { at: 398, to: around("menu", ["view", "colour:zone", "metrics"], 40), ease: 16 },
   { at: 436, to: around("zone", boxes("zone"), 30), ease: 14 },
