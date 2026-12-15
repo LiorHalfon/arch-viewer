@@ -52,7 +52,8 @@ Read in this order:
 - Rules file: `archview.toml` with an `allowed` map per component (dependency-checker style); `archview init` infers it.
 - Viewer: local web UI, plain ES modules, no build step. Graphviz-WASM (`@viz-js/viz`) lays every view out and the UI draws the SVG from its JSON (ADR 0017); ELK + React Flow only if interactions demand more.
 - Static analysis only: never import or execute the analysed project's sources, though reading TypeScript does run that repo's own `typescript` compiler. No network. Permissive licences only.
-- Working name `archview` for the package and CLI.
+- `archview` is the import package and the command; on PyPI the distribution is
+  `arch-viewer`, which also installs an `arch-viewer` command (ADR 0029).
 
 ## Conventions
 
@@ -102,7 +103,8 @@ uv run scripts/build_pages.py _site                # the public demo as a static
 
 Releasing: bump `version` in `pyproject.toml`, commit, wait for CI, then
 `git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z`. The Release workflow checks that
-the tag matches the version, reruns CI, builds, creates the GitHub release, and moves the
-floating `vX.Y` and `latest` tags to it, so the install line in the README never names a
-version. Minor bump per feature or breaking change (rules file, JSON,
+the tag matches the version, reruns CI, builds, creates the GitHub release, moves the
+floating `vX.Y` and `latest` tags to it, then publishes the same tag to PyPI as
+`arch-viewer` with trusted publishing (ADR 0029; no token). The README's install line,
+`uv tool install arch-viewer`, never names a version. Minor bump per feature or breaking change (rules file, JSON,
 flags, exit codes), patch for fixes; no release for docs, tests or CI.

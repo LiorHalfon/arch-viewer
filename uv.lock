@@ -38,7 +38,7 @@ wheels = [
 ]
 
 [[package]]
-name = "archview"
+name = "arch-viewer"
 version = "0.7.0"
 source = { editable = "." }
 dependencies = [

@@ -123,7 +123,7 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 - **N1 Deterministic.** Same source → byte-identical JSON and identical layout; sorting is by name everywhere ties exist. Required for CI diffs and for agents.
 - **N2 Static only.** Never import or execute the analysed project's own source (safety, speed, no side effects). One carve-out: to read TypeScript, archview loads and runs the **compiler** from the analysed repo's `node_modules` (`typescript`), because tsc's resolution is what makes a tsconfig mean what it says. The repo's sources are parsed, never executed, but analysing an untrusted repo does run that repo's installed `typescript`.
 - **N3 Local & offline.** No network calls; no hosted viewer (unlike tach's `--web`).
-- **N4 Python target.** Analyse Python 3.11+ code; the tool itself runs on 3.12+. Install with `uv tool install` / `uvx` or as a dev dependency.
+- **N4 Python target.** Analyse Python 3.11+ code; the tool itself runs on 3.12+. Install from PyPI as `arch-viewer` with `uv tool install` / `uvx` or as a dev dependency; the command is `archview` (ADR 0029).
 - **N5 Permissive dependencies only** (MIT/BSD/Apache/EPL-2.0 for ELK); no GPL/AGPL/non-commercial libraries in the runtime path.
 - **N6 Tested the way Bob builds tools**: unit tests for the core, a small fixture project with relative imports, re-exports, `TYPE_CHECKING` imports, a dynamic import and a cycle; golden JSON tests; high coverage; small functions (his notes: cyclomatic complexity ≤ 5 where practical).
 - **N7 Dogfooding.** Run it on real repos, read-only, like Bob's empire-2025, and on `examples/pizzeria`, the demo the README's video is made from.
@@ -138,12 +138,12 @@ Call graphs and class diagrams (pyan3/pyreverse territory), runtime tracing, git
 1. **Viewer stack**: Graphviz-in-the-browser (fastest, matches import-linter's `explore`) vs React + ELK + React Flow (more app-like, better for V2 interactions). See `05-architecture.md`.
 2. **Rules format**: a minimal `allowed`-map (DC style, agent-friendly) vs adopting import-linter contract semantics so existing `.importlinter` files work. Recommendation: DC-style first, import-linter import/export later.
 3. **Edge granularity for `__init__` re-exports**: attribute to the package (grimp default) vs resolve to the defining module (needs symbol resolution, e.g. scip-python). Start with grimp's behaviour; revisit if re-exports hide real dependencies.
-4. **Name**: working name `archview` (package/CLI). Bob's tool is `arch-view`; pick something distinct before publishing.
+4. **Name**: decided in ADR 0029. The command and import package stay `archview`; on PyPI, where `archview` is taken, the distribution is `arch-viewer`.
 5. **Component definition for flat packages**: default = sub-packages; decide on the pattern syntax for explicit components (glob vs regex).
 
 ## 11. Acceptance for the MVP (definition of done)
 
-- `uvx archview .` on a real Python backend opens a browser view of the top-level packages in layers, with dependency counts, drill-down to files, source panel, and any cycles listed — in under 10 seconds from cold.
+- `uvx arch-viewer .` on a real Python backend opens a browser view of the top-level packages in layers, with dependency counts, drill-down to files, source panel, and any cycles listed — in under 10 seconds from cold.
 - `archview init` writes a rules file that `archview check` passes; deleting one allowed edge makes `archview check` fail with exit code 1 and a message pointing at a `file:line`.
 - `archview check --format json` output is stable across runs and parseable by a script.
 - `archview graph --root shop --json` and `archview why a.b c.d` work from the command line.
