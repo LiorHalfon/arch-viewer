@@ -12,7 +12,7 @@ You write down which parts of your code may import which. `archview check` reads
 real imports and fails, with the file and the line, as soon as a change crosses that
 line. It holds an agent on its fortieth edit to the same rules as you on your first.
 
-![The viewer on examples/pizzeria: from the top-level packages into the kitchen, then into its assembly line, where a cycle and a broken rule show up, down to the line of code that breaks the rule](docs/images/demo.gif)
+![The demo on examples/pizzeria: the viewer goes from the packages into the kitchen and its stations, finds a module, opens its source, shows a box's metrics, colours the graph by zone and lists every component's metrics; then the rules file, archview check failing on the rule that breaks, and the sentence Claude gets for the selected line](docs/images/demo.gif)
 
 [Try it in your browser](https://liorhalfon.github.io/arch-viewer/): the same demo, live,
 with nothing to install.
@@ -48,7 +48,7 @@ cd your-repo && archview .
 Python needs nothing else. TypeScript needs Node and the repo's own `npm install`,
 because archview resolves imports with the repo's `typescript`, exactly as `tsc` does.
 
-The demo from the GIF is in this repo:
+The demo from the video is in this repo:
 
 ```bash
 git clone https://github.com/LiorHalfon/arch-viewer && cd arch-viewer

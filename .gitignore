@@ -26,8 +26,9 @@ tests/fixtures/ts-sample/node_modules/
 # Specs and plans are working notes; decisions go in docs/decisions/
 docs/superpowers/
 
-# The demo video for posting (uv run scripts/record_demo.py); the GIF is committed
-docs/images/demo.mp4
+# The demo video's renders (cd video && npm run render); the README's GIF is committed
+video/out/
+video/node_modules/
 
 # The demo site (uv run scripts/build_pages.py _site); GitHub Actions publishes it
 _site/

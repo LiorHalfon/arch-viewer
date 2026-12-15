@@ -30,7 +30,7 @@ a declared dependency structure.
 
 The repo commits its own `archview.toml`. `tests/test_self_check.py` enforces it, and
 GitHub Actions (`.github/workflows/ci.yml`) runs tests, lint and `archview check` on
-every push. `examples/pizzeria` is the demo the README's GIF is recorded from;
+every push. `examples/pizzeria` is the demo the README's video is made from;
 `tests/test_examples.py` pins its one cycle and one broken rule.
 
 Read in this order:
@@ -68,7 +68,7 @@ Read in this order:
 - Work in vertical slices (extract → model → CLI → UI), one feature at a time. Dogfood on `examples/pizzeria` and on any real repo you have.
 - Never edit a rules file to make `archview check` pass; fix the code or ask.
 - Update `docs/02-requirements.md` when a requirement changes; record decisions in `docs/decisions/` (ADR style, one file each). Specs and plans are working notes in `docs/superpowers/`, which git ignores.
-- When a change alters what the README's GIF shows (the pizzeria's views, the panel, the source view), re-record it with `uv run scripts/record_demo.py` and look at it before committing. Each re-record adds about 2.5 MB to the history, so leave it alone for changes it does not show.
+- The README's video is made in code in `video/` (ADR 0024). When a change alters what it shows (the pizzeria's views, how the viewer draws them, the check's output), run `npm run assets` in `video/` and commit `src/generated/archview.ts`; CI fails until you do. The same command captures the real viewer for the video's longest scene, so a change to the viewer's page can move what its mouse points at: look at the stills. Replace `docs/images/demo.gif` with `npm run render -- --readme` only when the change is visible in the video, and look at it first: each new GIF adds a few MB to the history.
 
 ## Useful commands
 
@@ -96,7 +96,7 @@ uv run pytest && uv run ruff check
 node --test "tests/ui/*.test.mjs"                 # the viewer's JS modules alone (pytest runs them too)
 npm ci && npm run lint:js                          # ESLint on the viewer's JS, zero warnings (ADR 0028)
 UPDATE_GOLDEN=1 uv run pytest                      # accept new golden files, then read the diff
-uv run scripts/record_demo.py                      # re-record docs/images/demo.gif from the pizzeria
+(cd video && npm run render -- --readme)           # render the video, replace docs/images/demo.gif
 uv run scripts/build_pages.py _site                # the public demo as a static site (ADR 0022)
 ```
 
