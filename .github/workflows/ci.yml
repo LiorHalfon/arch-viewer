@@ -25,6 +25,10 @@ jobs:
         run: |
           uv run ruff format --check
           uv run ruff check
+      - name: Lint JavaScript
+        run: |
+          npm ci
+          npm run lint:js
       - name: Type check
         run: uv run mypy
       - name: Tests, with coverage (fails under 95%)

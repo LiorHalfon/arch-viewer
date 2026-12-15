@@ -20,9 +20,9 @@
       <span class="sep"></span>
       <!-- On a phone's width these move into the ⋯ menu below (narrow.js) -->
       <div class="fold" id="fold">
-        <button id="zoom-out" title="Zoom out (- or the wheel; drag the background to pan)" aria-label="Zoom out">&minus;</button>
-        <button id="zoom-fit" title="Fit to window (0)">Fit</button>
-        <button id="zoom-in" title="Zoom in (+ or the wheel; drag the background to pan)" aria-label="Zoom in">+</button>
+        <button id="zoom-out" title="Zoom out (Ctrl − or −)" aria-label="Zoom out">&minus;</button>
+        <button id="zoom-fit" title="Fit to window (Ctrl 0 or 0)">Fit</button>
+        <button id="zoom-in" title="Zoom in (Ctrl + or +; Ctrl scroll or pinch zooms at the pointer)" aria-label="Zoom in">+</button>
         <button id="reset-layout" title="Put back the Graphviz layout for this view" disabled>Reset layout</button>
         <span class="sep"></span>
         <button id="find" title="Find a package or module (/)">Find</button>
@@ -43,6 +43,7 @@
             </div>
             <hr>
             <button id="metrics-table" class="menu-item">Metrics table&hellip;</button>
+            <button id="plan-menu" class="menu-item" title="Boxes and lines that will be added: a plan, kept in this page's link">Plan&hellip;</button>
           </div>
         </details>
         <details class="menu" id="export-menu">
@@ -56,6 +57,7 @@
         </details>
       </div>
       <button id="rules" title="Rule problems from archview check" hidden>Rules</button>
+      <button id="plan" title="Boxes and lines that will be added: a plan, kept in this page's link" hidden>Plan</button>
       <button id="reanalyze" title="Re-read the source and the rules (r)">Reanalyze</button>
       <button id="about" title="What this demo shows" hidden>About</button>
       <details class="menu" id="more" hidden>
@@ -74,6 +76,8 @@
       <div class="stage-wrap">
         <div class="stage" id="stage"><div id="graph" class="graph"><p class="hint">Loading&hellip;</p></div></div>
         <aside class="legend" id="legend" aria-label="Legend"></aside>
+        <button class="keys-button wide-only" id="keys-button" title="Keyboard and mouse (?)" aria-label="Keyboard and mouse shortcuts" aria-controls="keys-help" aria-expanded="false">?</button>
+        <aside class="keys-help" id="keys-help" aria-label="Keyboard and mouse" hidden></aside>
       </div>
       <footer class="notes" id="notes" hidden></footer>
     </section>

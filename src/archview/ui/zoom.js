@@ -1,18 +1,55 @@
-// Zooming with the wheel or a pinch, around the pointer, and panning by dragging
-// the diagram's background. The zoom itself (sizing the svg) stays in app.js.
+// Zooming and panning the way Figma and Miro do (ADR 0026): Cmd or Ctrl with the wheel,
+// or a pinch, zooms around the pointer; the wheel alone and two-finger scrolling pan;
+// so does dragging the background, dragging with Space held or with the middle button.
+// The arithmetic and the pan's pointer handling live here; stage.js applies them to
+// the page (sizing the svg, scrolling the stage).
 
 import { isDrag, swallowClick } from "./drag.js";
 
 const LINE = 16;    // pixels in a line, for wheels that count lines
 const PAGE = 400;   // and in a page
 
-// How much one wheel event zooms: a mouse notch (100 px) by about a fifth, a pinch
-// (Chrome and Firefox send it as wheel events with ctrl held) in the small steps of
-// the fingers. Never more than half at once.
+// Whether a wheel event zooms: with Cmd or Ctrl held, or as a pinch, which Chrome and
+// Firefox send as a wheel event with ctrl held. Without them the stage scrolls, which
+// pans.
+export const wheelZooms = ({ ctrlKey, metaKey }) => ctrlKey || metaKey;
+
+const PINCH = 50;  // a pinch counts pixels in steps under 50; a wheel notch is ~100
+
+// How much one zooming wheel event zooms: a mouse notch (100 px) by about a fifth, a
+// pinch in the small steps of the fingers. Never more than half at once.
 export function wheelFactor({ deltaY, deltaMode, ctrlKey }) {
   const px = deltaY * (deltaMode === 1 ? LINE : deltaMode === 2 ? PAGE : 1);
-  const factor = Math.exp(-px * (ctrlKey ? 0.01 : 0.002));
+  const pinch = ctrlKey && deltaMode === 0 && Math.abs(px) < PINCH;
+  const factor = Math.exp(-px * (pinch ? 0.01 : 0.002));
   return Math.min(1.5, Math.max(1 / 1.5, factor));
+}
+
+// The zoom that fits a drawing of `size` on a stage of `stage`, 24 px in from each
+// edge, no less than a fifth and no more than one and a half. Pixels at zoom 1.
+export function fitZoom(size, stage) {
+  if (!size.w || !size.h) return 1;
+  const fit = Math.min((stage.w - 48) / size.w, (stage.h - 48) / size.h);
+  return Math.max(0.2, Math.min(1.5, fit));
+}
+
+// Zoom stops at a tenth and at four times.
+export const clampZoom = (zoom) => Math.max(0.1, Math.min(4, zoom));
+
+// Where a view opens and Fit puts the drawing's top-left corner: centred across a
+// stage `stageWidth` wide, near the top.
+export const homeAt = (stageWidth, drawingWidth) => ({ x: Math.max(24, (stageWidth - drawingWidth) / 2), y: 24 });
+
+// The boxes' rectangles in pixels from the drawing's top-left corner: `sizes` are the
+// layout's boxes by id, `centre(id)` where each one's centre is, `box` the drawing's
+// viewBox, all in layout units.
+export function boxesOnScreen(sizes, centre, box, zoom) {
+  const { x, y } = box;
+  return Object.entries(sizes).map(([id, size]) => {
+    const c = centre(id);
+    const left = (c.x - size.w / 2 - x) * zoom, top = (c.y - size.h / 2 - y) * zoom;
+    return { left, top, right: left + size.w * zoom, bottom: top + size.h * zoom };
+  });
 }
 
 // Where the drawing's top-left corner goes, in the stage's own pixels, when it is
@@ -58,23 +95,41 @@ export function keepOneBox(at, boxes, stage) {
 
 const within = (v, a, b) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b));
 
-// A press on the background that moves past the drag threshold scrolls the stage
-// with the pointer; one that does not stays a click. Boxes keep their own dragging.
-export function enablePan(stage) {
+const LEFT = 0, MIDDLE = 1;                      // e.button
+const HELD = { [LEFT]: 1, [MIDDLE]: 4 };         // its bit in e.buttons
+
+// Which presses pan: the middle button anywhere, the left button on the background,
+// and the left button anywhere while `hand` (Space held). A press on a box without
+// Space is the box's own drag.
+export function grabs({ button, target }, hand = false) {
+  if (button === MIDDLE) return true;
+  return button === LEFT && (hand || !target.closest("g.node"));
+}
+
+// A press that pans scrolls the stage with the pointer once it moves past the drag
+// threshold; one that does not stays a click, unless Space was held, when it does
+// nothing. `hand()` says whether Space is held.
+export function enablePan(stage, { hand = () => false } = {}) {
   let pan = null;
   const end = () => {
     stage.classList.remove("panning");
     pan = null;
   };
+  // The middle button's own press would start the browser's autoscroll.
+  stage.addEventListener("mousedown", (e) => {
+    if (e.button === MIDDLE) e.preventDefault();
+  });
   stage.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0 || e.target.closest("g.node")) return;
-    pan = { start: { x: e.clientX, y: e.clientY }, left: stage.scrollLeft, top: stage.scrollTop, moving: false, pointer: e.pointerId };
+    const held = hand();
+    if (!grabs(e, held)) return;
+    if (e.button === MIDDLE) e.preventDefault();
+    pan = { start: { x: e.clientX, y: e.clientY }, left: stage.scrollLeft, top: stage.scrollTop, moving: false, pointer: e.pointerId, mask: HELD[e.button], hand: held };
   });
   stage.addEventListener("pointermove", (e) => {
     if (!pan || e.pointerId !== pan.pointer) return;
-    if (!(e.buttons & 1)) {
+    if (!(e.buttons & pan.mask)) {
       // The button is up: a quick trackpad release, or one the stage never saw.
-      if (pan.moving) swallowClick(window);
+      if (pan.moving || pan.hand) swallowClick(window);
       end();
       return;
     }
@@ -93,8 +148,9 @@ export function enablePan(stage) {
   });
   const release = (e) => {
     if (!pan || e.pointerId !== pan.pointer) return;
-    // A pan must not clear the focus or open the line it started on.
-    if (pan.moving) swallowClick(window);
+    // A pan must not clear the focus or open the line it started on, and a click
+    // with Space held opens nothing either.
+    if (pan.moving || pan.hand) swallowClick(window);
     end();
   };
   stage.addEventListener("pointerup", release);

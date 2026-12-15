@@ -77,9 +77,11 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 | V17 | Drag boxes: a dropped box stays where it was put and Graphviz routes the lines again around it (straight lines past 100 boxes). Moved boxes are remembered per view in the browser, never in the repo, and Reset layout puts the Graphviz layout back. | V2 | LH; ADR 0017 |
 | V18 | A line's width grows with its import count; while a box is focused, what it imports is blue and what imports it violet (cycle and rule-break lines keep their colours); a hover card shows a box's import counts, metrics and zone. | V2 | ADR 0017 |
 | V19 | Quick find: `/` searches every package and module of the project (every member's at a workspace's top level), following Hide tests, and opens the level that draws the match and flashes it. | V2 | ADR 0017 |
-| V20 | The mouse wheel and a trackpad pinch zoom around the pointer; dragging the diagram's background pans it, as far as leaving one whole box on the stage, in any corner. | V2 | LH |
+| V20 | Zoom and pan as in Figma and Miro: the wheel and two-finger scrolling pan; Cmd or Ctrl with the wheel, and a trackpad pinch, zoom around the pointer; Cmd/Ctrl +, − and 0 zoom and fit without zooming the page. Dragging the background, dragging with Space held (a hand cursor) or with the middle button pans, as far as leaving one whole box on the stage, in any corner. A "?" card lists the shortcuts, which never fire in a text field. | V2 | LH; ADR 0026 |
 | V21 | The viewer runs from a static snapshot: every answer the UI can ask one project for, baked into JSON beside a copy of the UI, with an optional note in the side panel. The public demo is the pizzeria, built this way on every push to `main` and published to GitHub Pages. | V2 | LH; ADR 0022 |
 | V22 | At a phone's width (760px and under) the toolbar is one row with a ⋯ menu for the rest, the file drawer and the legend start closed, and the demo's note waits behind About. | V2 | LH |
+| V23 | Every box and line describes itself in one sentence, readable on its own: the short name first, then what it is with its full id, its lines in the current view, and whether it is in a cycle, breaks a rule or sits in a zone. The sentence is the element's accessible name, so whatever is handed a selected element (a screen reader, or an agent in a browser) reads it as a person would. Lines also carry `data-count` and `data-status`. | V2 | LH; ADR 0023 |
+| V24 | A plan shows on the real graph before it is built: a TOML file outside the repo lists the components and imports an agent will add (`[[component]]`, `[[import]]`) and the imports it will remove (`[[remove]]`). `archview serve --plan PATH` draws code plus plan, planned boxes and lines purple and dashed, removals faded and struck through, each element saying "will be added" or "will be removed" and carrying `data-plan`. Layers, cycles and rules run on code plus plan, so a planned import that breaks a rule shows as broken, and `archview check --plan PATH` exits 1 for it. The Plan panel adds boxes and lines kept only in the URL hash. Two servers on one repo never see each other's plan. | V2 | LH; ADR 0025 |
 
 ## 6. Functional requirements — checker
 
@@ -124,7 +126,7 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 - **N4 Python target.** Analyse Python 3.11+ code; the tool itself runs on 3.12+. Install from PyPI as `arch-viewer` with `uv tool install` / `uvx` or as a dev dependency; the command is `archview` (ADR 0029).
 - **N5 Permissive dependencies only** (MIT/BSD/Apache/EPL-2.0 for ELK); no GPL/AGPL/non-commercial libraries in the runtime path.
 - **N6 Tested the way Bob builds tools**: unit tests for the core, a small fixture project with relative imports, re-exports, `TYPE_CHECKING` imports, a dynamic import and a cycle; golden JSON tests; high coverage; small functions (his notes: cyclomatic complexity ≤ 5 where practical).
-- **N7 Dogfooding.** Run it on real repos, read-only, like Bob's empire-2025, and on `examples/pizzeria`, the demo the README's GIF is recorded from.
+- **N7 Dogfooding.** Run it on real repos, read-only, like Bob's empire-2025, and on `examples/pizzeria`, the demo the README's video is made from.
 - **N8 Clean separation** inside the tool itself: extraction (Python-specific) → model (language-agnostic) → analysis (layers, cycles, metrics, rules) → presentation (CLI, JSON, DOT, web). The tool must pass its own checker.
 
 ## 9. Out of scope (for now)
@@ -152,7 +154,7 @@ Call graphs and class diagrams (pyan3/pyreverse territory), runtime tracing, git
 | Area | Built | Not yet |
 |---|---|---|
 | Analysis | A1–A15. A3 externals are opt-in boxes. A9 "abstract" is defined in ADR 0008 | — |
-| Viewer | V1–V9, V11–V13, V15–V20. V10: hide tests, show externals, focus neighbours, what reaches / is reached. A workspace root's top level is the packages, drilling into each (ADR 0012). The UI draws its own SVG from Graphviz's layout (ADR 0017) | V10 collapse/expand in place (now possible on ADR 0017's drawing); V14 auto-collapse of very large views |
+| Viewer | V1–V9, V11–V13, V15–V24. V10: hide tests, show externals, focus neighbours, what reaches / is reached. A workspace root's top level is the packages, drilling into each (ADR 0012). The UI draws its own SVG from Graphviz's layout (ADR 0017) | V10 collapse/expand in place (now possible on ADR 0017's drawing); V14 auto-collapse of very large views |
 | Checker | C1–C4, C6–C21. C5 text + JSON | C5 GitHub Actions annotations |
 | Agents | G1 `graph`, `why`, `deps`, `rdeps`, `cycles`; G3 (docs/06, `check --stop-hook`); G4 | G2 is optional (ADR 0005); transitive `deps`/`rdeps` |
 

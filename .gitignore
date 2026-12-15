@@ -17,14 +17,18 @@ dist/
 # TypeScript fixture (npm ci --prefix tests/fixtures/ts-sample)
 tests/fixtures/ts-sample/node_modules/
 
+# ESLint for the viewer (npm ci at the root)
+/node_modules/
+
 # Superpowers scratch (SDD ledgers, brainstorm mockups)
 .superpowers/
 
 # Specs and plans are working notes; decisions go in docs/decisions/
 docs/superpowers/
 
-# The demo video for posting (uv run scripts/record_demo.py); the GIF is committed
-docs/images/demo.mp4
+# The demo video's renders (cd video && npm run render); the README's GIF is committed
+video/out/
+video/node_modules/
 
 # The demo site (uv run scripts/build_pages.py _site); GitHub Actions publishes it
 _site/

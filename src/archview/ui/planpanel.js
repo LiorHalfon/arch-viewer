@@ -1,0 +1,140 @@
+// The Plan panel (ADR 0025): what the plan file given to `archview serve --plan` has
+// not built yet, and boxes and lines added here by hand. What is added here goes into
+// the URL hash only (plan.js), so a copied link carries it and a reload keeps it;
+// nothing is written to localStorage or to the repo. Each change is checked by the
+// server first, so a box or line it cannot place is refused here with its reason.
+
+import { api, viewQueryFor } from "./api.js";
+import { hrefFor, placeKey } from "./navigation.js";
+import { openPanel } from "./panel.js";
+import { childId, planSize, withComponent, withImport, without } from "./plan.js";
+import { openRules } from "./report.js";
+import { $, sep, short, state, toast } from "./state.js";
+import { esc, plural } from "./text.js";
+
+// The header button shows while a plan is on (from --plan or the link), counting what
+// the link's plan holds; View → Plan… opens the panel at any time. A static snapshot
+// answers no plan, so it has neither.
+export function planButton() {
+  const button = $("plan");
+  const added = planSize(state.linkPlan);
+  button.hidden = !!state.snapshot || !(added || state.project.plan);
+  button.textContent = added ? `Plan · ${added}` : "Plan";
+  $("plan-menu").hidden = !!state.snapshot;
+}
+
+function fileSection(plan) {
+  if (!plan) return "";
+  const items = [
+    ...plan.components.map((id) => `<li><span class="what">box <b>${esc(short(id))}</b></span></li>`),
+    ...plan.imports.map((i) => `<li><span class="what">${esc(short(i.from))} → ${esc(short(i.to))}</span></li>`),
+    ...plan.removes.map((r) => `<li><span class="what"><s>${esc(short(r.from))} → ${esc(short(r.to))}</s> <small>removed</small></span></li>`),
+  ];
+  const body = items.length ? `<ul class="plan-list">${items.join("")}</ul>` : '<p class="hint">All built.</p>';
+  return `<h3>Not built yet, from ${esc(plan.plan)}</h3>${body}`;
+}
+
+function linkSection(plan) {
+  if (!planSize(plan)) return '<h3>Added here</h3><p class="hint">Nothing yet.</p>';
+  const remove = (kind, i) => `<button type="button" data-drop="${kind}" data-i="${i}" title="Take it out of the plan">Remove</button>`;
+  const items = [
+    ...plan.component.map((c, i) => `<li><span class="what">box <b>${esc(short(c.id))}</b>${c.note ? ` <small>${esc(c.note)}</small>` : ""}</span>${remove("component", i)}</li>`),
+    ...plan.import.map((l, i) => `<li><span class="what">${esc(short(l.from))} → ${esc(short(l.to))}</span>${remove("import", i)}</li>`),
+  ];
+  return `<h3>Added here</h3><ul class="plan-list">${items.join("")}</ul>
+    <div class="actions"><button type="button" data-act="copy">Copy link</button><button type="button" data-act="clear">Clear what was added here</button></div>`;
+}
+
+function forms(view) {
+  const boxes = view.nodes.filter((n) => n.kind !== "external");
+  const option = (n) => `<option value="${esc(n.id)}">${esc(n.name)}${n.planned ? " (planned)" : ""}</option>`;
+  const lines = boxes.length > 1
+    ? `<form class="plan-form" data-form="line">
+        <label>From<select name="from">${boxes.map(option).join("")}</select></label>
+        <label>To<select name="to">${view.nodes.map(option).join("")}</select></label>
+        <button type="submit">Add line</button>
+      </form>`
+    : '<p class="hint">A line needs two boxes at this level.</p>';
+  return `<h3>Add a box in ${esc(short(state.root) || state.root)}</h3>
+    <form class="plan-form" data-form="box">
+      <label>Name<input name="name" autocomplete="off" spellcheck="false" placeholder="billing"></label>
+      <label>Note (optional)<input name="note" autocomplete="off" placeholder="what it is for"></label>
+      <button type="submit">Add box</button>
+    </form>
+    <h3>Add a line at this level</h3>${lines}`;
+}
+
+// Ask the server for the view with `candidate`: the plan is used only if it can be.
+async function apply(candidate) {
+  const plan = planSize(candidate) ? candidate : null;
+  if (plan) {
+    try {
+      await api(`/api/view?${viewQueryFor(state.root, state.package, state.options, plan)}`);
+    } catch (error) {
+      return error.message;
+    }
+  }
+  state.linkPlan = plan;
+  state.planOpen = true;
+  state.places.delete(placeKey(state.package, state.root));  // the layout changed: fit it again
+  location.hash = hrefFor(state.root, state.package, plan);  // the hash change shows it
+  return null;
+}
+
+export function openPlan() {
+  const view = state.view;
+  const inWorkspaceTop = state.isWorkspace && !state.package;
+  const fromFile = state.project.plan;
+  const counted = planSize(state.linkPlan);
+  const body = openPanel(
+    `<h2>Plan</h2><div class="sub">${counted ? `${plural(counted, "item")} added here` : "boxes and lines that will be added"}</div>`,
+    `<p class="hint">Purple boxes and dashed lines are planned; faded, struck-through lines will be removed. A planned line that breaks a rule stays orange. What you add here lives only in this page's link: copy the link to share it. Nothing is written to the repo or kept in the browser.</p>
+     ${fileSection(fromFile)}
+     ${inWorkspaceTop ? '<p class="hint">A plan works inside one package: open a package first.</p>' : linkSection(state.linkPlan) + forms(view)}
+     <p class="plan-error" role="alert" hidden></p>
+     <div class="actions"><button type="button" data-act="rules">Check the rules with this plan</button></div>`,
+  );
+  state.planOpen = true;
+  const fail = (message) => {
+    const el = body.querySelector(".plan-error");
+    el.textContent = message;
+    el.hidden = false;
+  };
+  body.querySelectorAll("[data-drop]").forEach((b) => {
+    b.onclick = async () => { const error = await apply(without(state.linkPlan, b.dataset.drop, Number(b.dataset.i))); if (error) fail(error); };
+  });
+  const box = body.querySelector('[data-form="box"]');
+  if (box) {
+    box.onsubmit = async (e) => {
+      e.preventDefault();
+      const named = childId(state.root, box.elements.name.value, sep());
+      if (named.error) return fail(named.error);
+      const error = await apply(withComponent(state.linkPlan, named.id, box.elements.note.value));
+      if (error) fail(error);
+    };
+  }
+  const line = body.querySelector('[data-form="line"]');
+  if (line) {
+    line.onsubmit = async (e) => {
+      e.preventDefault();
+      const { from, to } = line.elements;
+      if (from.value === to.value) return fail("A line needs two different boxes");
+      if (state.linkPlan?.import.some((i) => i.from === from.value && i.to === to.value)) return fail("That line is in the plan already");
+      const error = await apply(withImport(state.linkPlan, from.value, to.value));
+      if (error) fail(error);
+    };
+  }
+  const actions = {
+    rules: openRules,
+    copy: async () => {
+      try { await navigator.clipboard.writeText(location.href); toast("Link copied, with the plan"); } catch { toast("Copy the address bar's link: it holds the plan"); }
+    },
+    clear: async () => { await apply(null); },
+  };
+  body.querySelectorAll("[data-act]").forEach((b) => { b.onclick = actions[b.dataset.act]; });
+}
+
+export function bindPlan() {
+  $("plan").onclick = () => (state.planOpen ? $("panel-close").click() : openPlan());
+  $("plan-menu").onclick = () => { $("view-menu").open = false; openPlan(); };
+}
