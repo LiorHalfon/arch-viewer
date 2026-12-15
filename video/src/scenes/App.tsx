@@ -37,7 +37,7 @@ const SHOTS: Shot[] = [
   { at: 232, name: "find0", fade: 3 },
   ...[...WORD].map((_, i) => ({ at: 236 + 3 * i, name: `find${i + 1}`, fade: 1 })),
   { at: 258, name: "found", fade: 4 },
-  { at: 308, name: "source", fade: 3 },
+  { at: 308, name: "source", fade: 1 },
   { at: 378, name: "card", fade: 4 },
   { at: 426, name: "menu", fade: 2 },
   { at: 442, name: "zone", fade: 3 },
@@ -98,24 +98,26 @@ const WIDE: Move[] = [
 
 // Tall frames have room for about half the window's width, so the camera picks a part
 // and holds it while the mouse works there, each move a second or more after the last.
-// A crop that reaches into the toolbar takes all of it, never half.
+// Where a click opens a panel, the camera cuts to it with the screen, as an edit would,
+// rather than travel across the window to get there. A crop that reaches into the
+// toolbar takes all of it, never half.
 const toolbar = place("top", "tree").y;
 const whole = (p: Place): Place => (p.y > 0 && p.y < toolbar ? { ...p, y: 0, h: p.h + p.y } : p);
 // The up arrow, Find, and the kitchen's and the stations' graphs all sit in this part.
 const STAGE: Place = { x: 270, y: 0, w: 700, h: WHOLE.h };
 const TREE: Place = { x: 0, y: toolbar, w: 330, h: 300 }; // close on the files, for the click
 const MENU: Place = { x: 455, y: 0, w: 690, h: WHOLE.h }; // the View menu, and the graph beside it
-const ZONE: Place = { x: 385, y: 0, w: 690, h: WHOLE.h }; // the whole graph in its zone colours
+const ZONE: Place = { x: 400, y: 0, w: 690, h: WHOLE.h }; // the graph in its zone colours, and the menu
 const TALL: Move[] = [
   { at: 0, to: whole(around("top", boxes("top"), 30)) },
   { at: 78, to: whole(around("kitchen", boxes("kitchen"), 40)) },
   { at: 148, to: STAGE, ease: 24 },
-  { at: 280, to: TREE, ease: 22 },
-  { at: 312, to: panel("source", "source"), ease: 20 },
-  { at: 356, to: card, ease: 20 },
+  { at: 274, to: TREE, ease: 22 },
+  { at: 308, to: panel("source", "source"), ease: 1 },
+  { at: 358, to: card, ease: 20 },
   { at: 406, to: MENU, ease: 18 },
-  { at: 446, to: ZONE, ease: 14 },
-  { at: 474, to: panel("metrics", "table"), ease: 16 },
+  { at: 442, to: ZONE, ease: 14 },
+  { at: 472, to: panel("metrics", "table"), ease: 1 },
 ];
 
 export const App = () => {
