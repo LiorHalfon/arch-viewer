@@ -22,7 +22,7 @@ const LINES: Line[] = [
   { at: 12, headline: "Visualize your architecture", sub: "High-level components, or dive deeper into sub-components", subAt: 40 },
   { at: 172, headline: "Find your way around", sub: "Go back up, or search for any module" },
   { at: 278, headline: "From the map to the code", sub: "Click a file to read its source" },
-  { at: 344, headline: "See where the risk is", sub: "Metrics for every component" },
+  { at: 352, headline: "See where the risk is", sub: "Metrics for every component" },
   { at: 456, headline: "Find the code that's hard to change", sub: "Every component in one table, worst first" },
   { at: 556, headline: "Set the rules once", sub: "Which part may import which, in archview.toml" },
 ];
@@ -35,12 +35,12 @@ const SHOTS: Shot[] = [
   { at: 148, name: "stations", dive: at("kitchen", `box:${STATIONS}`) },
   { at: 217, name: "up", fade: 8 },
   { at: 232, name: "find0", fade: 3 },
-  ...[...WORD].map((_, i) => ({ at: 238 + 4 * i, name: `find${i + 1}`, fade: 1 })),
-  { at: 268, name: "found", fade: 4 },
-  { at: 306, name: "source", fade: 3 },
-  { at: 368, name: "card", fade: 4 },
-  { at: 418, name: "menu", fade: 2 },
-  { at: 434, name: "zone", fade: 3 },
+  ...[...WORD].map((_, i) => ({ at: 236 + 3 * i, name: `find${i + 1}`, fade: 1 })),
+  { at: 258, name: "found", fade: 4 },
+  { at: 308, name: "source", fade: 3 },
+  { at: 378, name: "card", fade: 4 },
+  { at: 426, name: "menu", fade: 2 },
+  { at: 442, name: "zone", fade: 3 },
   { at: 472, name: "metrics", fade: 1 },
 ];
 
@@ -57,23 +57,23 @@ const row = (id: string) => { const r = place("metrics", `row:${id}`); return { 
 const MOUSE: Mouse[] = [
   { at: 76, to: at("top", "box:pizzeria.kitchen"), click: true, move: 30 },
   { at: 146, to: at("kitchen", `box:${STATIONS}`), click: true, move: 28 },
-  { at: 215, to: at("stations", "crumb:pizzeria"), click: true, move: 26 },
-  // Off the crumbs while Find is used from the keyboard.
-  { at: 240, to: { x: 210, y: 360 }, move: 18 },
-  { at: 304, to: file("found", `${STATIONS}.boxing`), click: true, move: 22 },
-  { at: 364, to: at("source", `box:${STATIONS}.oven`), move: 22 },
-  { at: 416, to: at("card", "view"), click: true, move: 18 },
-  { at: 432, to: at("menu", "colour:zone"), click: true, move: 12 },
+  { at: 215, to: at("stations", "up"), click: true, move: 26 },
+  // Off the arrow while Find is used from the keyboard.
+  { at: 240, to: { x: 560, y: 430 }, move: 18 },
+  { at: 306, to: file("found", `${STATIONS}.boxing`), click: true, move: 22 },
+  { at: 374, to: at("source", `box:${STATIONS}.oven`), move: 22 },
+  { at: 424, to: at("card", "view"), click: true, move: 18 },
+  { at: 440, to: at("menu", "colour:zone"), click: true, move: 12 },
   { at: 470, to: at("zone", "metrics"), click: true, move: 14 },
   // Down the table, worst first, without clicking: a row's click opens that box instead.
   ...rows.map((id, i) => ({ at: 506 + 12 * i, to: row(id), move: i ? 10 : 20 })),
 ];
 
-// Find opens on "/" and takes its first result on Enter.
+// Find opens on "/" and takes its first result on Enter; the keys show beside its box.
 const finder = place("find0", "finder"), result = place("find6", "found:0");
 const KEYS: Key[] = [
-  { at: 230, label: "/", to: { x: finder.x + finder.w + 24, y: finder.y + finder.h / 2 } },
-  { at: 266, label: "Enter", to: { x: result.x + result.w + 16, y: result.y + result.h / 2 } },
+  { at: 229, label: "/", to: { x: result.x + result.w + 16, y: finder.y + finder.h / 2 } },
+  { at: 256, label: "Enter", to: { x: result.x + result.w + 16, y: result.y + result.h / 2 } },
 ];
 
 const card = around("card", ["card", `box:${STATIONS}.oven`], 30);
@@ -85,34 +85,36 @@ const panel = (name: string, key: string): Place => {
 
 // Wide frames show the whole window and lean in on what there is to read. The code gets
 // a glance; the metrics get the time, the table most of it.
+const stage = place("card", "stage");
 const WIDE: Move[] = [
   { at: 0, to: WHOLE },
-  { at: 308, to: panel("source", "source"), ease: 16 },
-  // The card and its box, stopping short of the code beside them.
-  { at: 342, to: { x: 150, y: card.y, w: place("card", "panel").x - 5 - 150, h: card.h }, ease: 18 },
-  { at: 394, to: around("zone", [...boxes("zone"), "view", "colour:zone", "metrics"], 30), ease: 18 },
+  { at: 312, to: panel("source", "source"), ease: 16 },
+  // The card and its box, within the graph's part of the window: no code, no file tree.
+  { at: 356, to: { x: stage.x + 2, y: card.y + 22, w: stage.w - 4, h: card.h - 45 }, ease: 18 },
+  { at: 406, to: around("zone", [...boxes("zone"), "view", "colour:zone", "metrics"], 30), ease: 18 },
   { at: 474, to: panel("metrics", "table"), ease: 18 },
   { at: 556, to: WHOLE, ease: 16 },
 ];
 
 // Tall frames have room for about half the window's width, so the camera picks a part
-// and holds it while the mouse works there: one move per part, each a second or more
-// apart. A crop that reaches into the toolbar takes all of it, never half.
+// and holds it while the mouse works there, each move a second or more after the last.
+// A crop that reaches into the toolbar takes all of it, never half.
 const toolbar = place("top", "tree").y;
 const whole = (p: Place): Place => (p.y > 0 && p.y < toolbar ? { ...p, y: 0, h: p.h + p.y } : p);
-const LEFT: Place = { x: 0, y: 0, w: 700, h: WHOLE.h }; // the crumbs and the file tree
-const STAGE: Place = { x: 270, y: 0, w: 700, h: WHOLE.h }; // Find and the graph it jumps to
-const MENU: Place = { x: 455, y: 0, w: 690, h: WHOLE.h }; // the View menu and the graph it colours
+// The up arrow, Find, and the kitchen's and the stations' graphs all sit in this part.
+const STAGE: Place = { x: 270, y: 0, w: 700, h: WHOLE.h };
+const TREE: Place = { x: 0, y: toolbar, w: 330, h: 300 }; // close on the files, for the click
+const MENU: Place = { x: 455, y: 0, w: 690, h: WHOLE.h }; // the View menu, and the graph beside it
+const ZONE: Place = { x: 385, y: 0, w: 690, h: WHOLE.h }; // the whole graph in its zone colours
 const TALL: Move[] = [
   { at: 0, to: whole(around("top", boxes("top"), 30)) },
   { at: 78, to: whole(around("kitchen", boxes("kitchen"), 40)) },
-  { at: 148, to: whole(around("stations", boxes("stations"), 40)) },
-  { at: 186, to: LEFT, ease: 22 },
-  { at: 224, to: STAGE, ease: 24 },
-  { at: 282, to: LEFT, ease: 20 },
-  { at: 308, to: panel("source", "source"), ease: 18 },
-  { at: 342, to: card, ease: 22 },
-  { at: 394, to: MENU, ease: 18 },
+  { at: 148, to: STAGE, ease: 24 },
+  { at: 280, to: TREE, ease: 22 },
+  { at: 312, to: panel("source", "source"), ease: 20 },
+  { at: 356, to: card, ease: 20 },
+  { at: 406, to: MENU, ease: 18 },
+  { at: 446, to: ZONE, ease: 14 },
   { at: 474, to: panel("metrics", "table"), ease: 16 },
 ];
 

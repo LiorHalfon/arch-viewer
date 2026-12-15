@@ -106,8 +106,11 @@ await showing("pizzeria.kitchen.stations");
 await away();
 await shoot("stations");
 
-await page.click('#crumbs a:text-is("pizzeria")');
-await showing("pizzeria");
+// Back up with the toolbar's arrow, which sits over the graph: in the tall formats the
+// camera can then keep the arrow, Find and the graph in one frame.
+await page.click("#up");
+await page.waitForFunction('location.hash === "#/pizzeria.kitchen"');
+await box("pizzeria.kitchen.stations").waitFor();
 await away();
 await shoot("up");
 

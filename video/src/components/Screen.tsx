@@ -122,9 +122,9 @@ export const Screen = ({ shots, moves, mouse, keys = [], start, size }: {
         {before && t < 1 && now.dive ? <Dive from={before.name} to={now.name} t={t} origin={now.dive} /> : null}
       </div>
       {clicks.filter((m) => frame >= m.at).map((m) => <Ripple key={m.at} at={cam.place(m.to)} t={ramp(frame, m.at, m.at + 14)} />)}
-      {keys.filter((k) => frame >= k.at - 4 && frame < k.at + 24).map((k) => (
+      {keys.filter((k) => frame >= k.at - 4 && frame < k.at + 14).map((k) => (
         <Keycap key={k.at} at={cam.place(k.to)} label={k.label}
-          opacity={ramp(frame, k.at - 4, k.at) * (1 - ramp(frame, k.at + 16, k.at + 24))}
+          opacity={ramp(frame, k.at - 4, k.at) * (1 - ramp(frame, k.at + 9, k.at + 14))}
           press={ramp(frame, k.at - 1, k.at + 1) * (1 - ramp(frame, k.at + 4, k.at + 7))} />
       ))}
       {shown ? <Pointer at={pointer} press={press} size={48} /> : null}

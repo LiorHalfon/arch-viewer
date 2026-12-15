@@ -13,11 +13,12 @@ const output = (() => {
   const lines = check.trimEnd().split("\n");
   const start = lines.findIndex((s) => s.includes("VIOLATION"));
   const end = lines.findIndex((s, i) => i > start && s.trim().startsWith("hint:"));
-  return [lines[0], ...lines.slice(start, end + 1), lines[lines.length - 1]];
+  // "exit 1" stays on one line.
+  return [lines[0], ...lines.slice(start, end + 1), lines[lines.length - 1].replace(/ exit (\d+)$/, " exit\u00a0$1")];
 })();
 
 const tone = (line: string) =>
-  line.includes("VIOLATION") || line.includes("exit 1") ? colour.red : line.trim().startsWith("hint:") ? "#e8b04b" : colour.terminalInk;
+  line.includes("VIOLATION") || /exit\s1$/.test(line) ? colour.red : line.trim().startsWith("hint:") ? "#e8b04b" : colour.terminalInk;
 
 // A line of the output wraps only between its columns (two or more spaces) where a
 // column fits on a line, so "2 problems" or a line of code never splits.
@@ -38,7 +39,7 @@ export const Check = () => {
   const typed = COMMAND.slice(0, Math.round(ramp(frame, 6, 22) * COMMAND.length));
   return (
     <AbsoluteFill style={{ fontFamily: sans }}>
-      <Caption lines={[{ at: FADE, headline: "Agents won't break your rules", sub: "A deterministic check they run before they finish", subAt: FADE + 8 }]} end={lengthOf("Check") - FADE} />
+      <Caption lines={[{ at: FADE, headline: "Agents won't break your rules", sub: "A deterministic check your agents run", subAt: FADE + 8 }]} end={lengthOf("Check") - FADE} />
       <div style={{
         position: "absolute", left: l.window.x, width: l.window.w, top: l.window.y, boxSizing: "border-box", background: colour.terminal, borderRadius: 20,
         padding: `${l.wide ? 40 : 32}px ${pad}px`, fontFamily: mono, fontSize: size, lineHeight: 1.5, color: colour.terminalInk,

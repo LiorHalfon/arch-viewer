@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Audio } from "@remotion/media";
-import { linearTiming, TransitionSeries } from "@remotion/transitions";
-import { fade } from "@remotion/transitions/fade";
+import { linearTiming, type TransitionPresentation, type TransitionPresentationComponentProps, TransitionSeries } from "@remotion/transitions";
 import { AbsoluteFill, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { App } from "./scenes/App";
 import { Check } from "./scenes/Check";
@@ -20,6 +19,15 @@ const RENDER: Record<SceneName, () => ReactNode> = {
   End: () => <End />,
 };
 
+// A cut fades the old scene out to the page, then the new one in, so the two never show
+// through each other.
+const Dip = ({ children, presentationDirection, presentationProgress }: TransitionPresentationComponentProps<Record<string, never>>) => (
+  <AbsoluteFill style={{ opacity: presentationDirection === "exiting" ? Math.max(0, 1 - 2 * presentationProgress) : Math.max(0, 2 * presentationProgress - 1) }}>
+    {children}
+  </AbsoluteFill>
+);
+const dip = (): TransitionPresentation<Record<string, never>> => ({ component: Dip, props: {} });
+
 // The music ends on its own fade; the last half second only makes sure of it.
 export const Demo = () => {
   const frame = useCurrentFrame();
@@ -29,7 +37,7 @@ export const Demo = () => {
       volume={interpolate(frame, [DURATION - 15, DURATION], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })} />
     <TransitionSeries>
       {SCENES.flatMap((s, i) => [
-        ...(i ? [<TransitionSeries.Transition key={`t${i}`} presentation={fade()} timing={linearTiming({ durationInFrames: FADE })} />] : []),
+        ...(i ? [<TransitionSeries.Transition key={`t${i}`} presentation={dip()} timing={linearTiming({ durationInFrames: FADE })} />] : []),
         <TransitionSeries.Sequence key={s.name} name={s.name} durationInFrames={s.length}>
           <AbsoluteFill style={{ background: colour.page }}>{RENDER[s.name]()}</AbsoluteFill>
         </TransitionSeries.Sequence>,
