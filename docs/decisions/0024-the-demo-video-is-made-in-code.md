@@ -47,7 +47,8 @@ pixels tall, and a recording can only show the page at the size it was recorded.
 - The music is a 34-second track made for the video. The video runs exactly as long, and
   each cut falls on one of its bars.
 - It renders in three frames: 1920x1080, 1080x1350 for feeds and 1080x1920 for
-  stories. Captions are at least 42 px and code at least 32 px in each.
+  stories. Captions are at least 38 px and the terminal's code at least 30 px in each.
+  Every scene puts its caption where the viewer scene does, clear of what stories cover.
 - The README keeps a GIF, 1280 px wide and made from the wide render, because GitHub
   does not play a video file from the repository inline.
 - The `Video` workflow renders every format on pull requests that touch the video, the

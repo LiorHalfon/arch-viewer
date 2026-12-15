@@ -16,6 +16,9 @@ export const SCENES = [
 
 export type SceneName = (typeof SCENES)[number]["name"];
 
+// How long a scene runs, and so when its captions must be gone before the cut.
+export const lengthOf = (name: SceneName) => SCENES.find((s) => s.name === name)?.length ?? 0;
+
 export const DURATION = SCENES.reduce((sum, s) => sum + s.length, 0) - FADE * (SCENES.length - 1);
 
 // Where each scene starts, and two frames in it to check as stills: midway, and near

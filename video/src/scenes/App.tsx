@@ -1,11 +1,12 @@
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { Caption, type Line } from "../components/Caption";
 import { RulesFile } from "../components/RulesFile";
-import { around, at, type Mouse, type Move, place, Screen, shot, type Shot, WHOLE } from "../components/Screen";
+import { around, at, type Key, type Mouse, type Move, place, Screen, shot, type Shot, WHOLE } from "../components/Screen";
 import type { Place } from "../generated/ui";
 import { Window } from "../components/Window";
 import { ramp } from "../motion";
 import { appLayout, colour } from "../theme";
+import { FADE, lengthOf } from "../timeline";
 
 // The real viewer on the pizzeria, as scripts/capture.mjs drove it: into the kitchen and
 // its stations, back up, Find, a file's source, a box's metrics, the graph coloured by
@@ -18,14 +19,16 @@ const WORD = "boxing";
 const RULES = 562; // when the rules file comes in
 
 const LINES: Line[] = [
-  { at: 4, headline: "Visualize your architecture", sub: "High level components, or dive deeper into sub-components", subAt: 36 },
+  { at: 12, headline: "Visualize your architecture", sub: "High-level components, or dive deeper into sub-components", subAt: 40 },
   { at: 172, headline: "Find your way around", sub: "Go back up, or search for any module" },
   { at: 278, headline: "From the map to the code", sub: "Click a file to read its source" },
-  { at: 336, headline: "See where the risk is", sub: "Metrics for every component" },
+  { at: 344, headline: "See where the risk is", sub: "Metrics for every component" },
   { at: 456, headline: "Find the code that's hard to change", sub: "Every component in one table, worst first" },
   { at: 556, headline: "Set the rules once", sub: "Which part may import which, in archview.toml" },
 ];
 
+// The viewer changes at once on a click, so most shots cut in a few frames: a longer
+// cross-fade shows both screens at once.
 const SHOTS: Shot[] = [
   { at: 0, name: "top" },
   { at: 78, name: "kitchen", dive: at("top", "box:pizzeria.kitchen") },
@@ -33,12 +36,12 @@ const SHOTS: Shot[] = [
   { at: 217, name: "up", fade: 8 },
   { at: 232, name: "find0", fade: 3 },
   ...[...WORD].map((_, i) => ({ at: 238 + 4 * i, name: `find${i + 1}`, fade: 1 })),
-  { at: 268, name: "found" },
-  { at: 298, name: "source" },
-  { at: 360, name: "card", fade: 4 },
-  { at: 418, name: "menu", fade: 3 },
-  { at: 434, name: "zone", fade: 5 },
-  { at: 472, name: "metrics" },
+  { at: 268, name: "found", fade: 4 },
+  { at: 306, name: "source", fade: 3 },
+  { at: 368, name: "card", fade: 4 },
+  { at: 418, name: "menu", fade: 2 },
+  { at: 434, name: "zone", fade: 3 },
+  { at: 472, name: "metrics", fade: 1 },
 ];
 
 const file = (name: string, id: string) => {
@@ -55,13 +58,22 @@ const MOUSE: Mouse[] = [
   { at: 76, to: at("top", "box:pizzeria.kitchen"), click: true, move: 30 },
   { at: 146, to: at("kitchen", `box:${STATIONS}`), click: true, move: 28 },
   { at: 215, to: at("stations", "crumb:pizzeria"), click: true, move: 26 },
-  { at: 296, to: file("found", `${STATIONS}.boxing`), click: true, move: 22 },
-  { at: 356, to: at("source", `box:${STATIONS}.oven`), move: 22 },
+  // Off the crumbs while Find is used from the keyboard.
+  { at: 240, to: { x: 210, y: 360 }, move: 18 },
+  { at: 304, to: file("found", `${STATIONS}.boxing`), click: true, move: 22 },
+  { at: 364, to: at("source", `box:${STATIONS}.oven`), move: 22 },
   { at: 416, to: at("card", "view"), click: true, move: 18 },
   { at: 432, to: at("menu", "colour:zone"), click: true, move: 12 },
   { at: 470, to: at("zone", "metrics"), click: true, move: 14 },
   // Down the table, worst first, without clicking: a row's click opens that box instead.
   ...rows.map((id, i) => ({ at: 506 + 12 * i, to: row(id), move: i ? 10 : 20 })),
+];
+
+// Find opens on "/" and takes its first result on Enter.
+const finder = place("find0", "finder"), result = place("find6", "found:0");
+const KEYS: Key[] = [
+  { at: 230, label: "/", to: { x: finder.x + finder.w + 24, y: finder.y + finder.h / 2 } },
+  { at: 266, label: "Enter", to: { x: result.x + result.w + 16, y: result.y + result.h / 2 } },
 ];
 
 const card = around("card", ["card", `box:${STATIONS}.oven`], 30);
@@ -75,29 +87,33 @@ const panel = (name: string, key: string): Place => {
 // a glance; the metrics get the time, the table most of it.
 const WIDE: Move[] = [
   { at: 0, to: WHOLE },
-  { at: 300, to: panel("source", "source"), ease: 16 },
-  { at: 330, to: WHOLE, ease: 16 },
-  { at: 360, to: card, ease: 18 },
-  { at: 398, to: WHOLE, ease: 14 },
-  { at: 436, to: around("zone", [...boxes("zone"), "colour:zone"], 30), ease: 18 },
-  { at: 468, to: panel("metrics", "table"), ease: 18 },
+  { at: 308, to: panel("source", "source"), ease: 16 },
+  // The card and its box, stopping short of the code beside them.
+  { at: 342, to: { x: 150, y: card.y, w: place("card", "panel").x - 5 - 150, h: card.h }, ease: 18 },
+  { at: 394, to: around("zone", [...boxes("zone"), "view", "colour:zone", "metrics"], 30), ease: 18 },
+  { at: 474, to: panel("metrics", "table"), ease: 18 },
   { at: 556, to: WHOLE, ease: 16 },
 ];
 
-// Tall frames have room for part of the window, so the camera follows the mouse.
+// Tall frames have room for about half the window's width, so the camera picks a part
+// and holds it while the mouse works there: one move per part, each a second or more
+// apart. A crop that reaches into the toolbar takes all of it, never half.
+const toolbar = place("top", "tree").y;
+const whole = (p: Place): Place => (p.y > 0 && p.y < toolbar ? { ...p, y: 0, h: p.h + p.y } : p);
+const LEFT: Place = { x: 0, y: 0, w: 700, h: WHOLE.h }; // the crumbs and the file tree
+const STAGE: Place = { x: 270, y: 0, w: 700, h: WHOLE.h }; // Find and the graph it jumps to
+const MENU: Place = { x: 455, y: 0, w: 690, h: WHOLE.h }; // the View menu and the graph it colours
 const TALL: Move[] = [
-  { at: 0, to: around("top", boxes("top"), 30) },
-  { at: 78, to: around("kitchen", boxes("kitchen"), 40) },
-  { at: 148, to: around("stations", boxes("stations"), 40) },
-  // One slow pan to the left, where the crumbs, Find and the file tree all sit, held until
-  // the file is clicked: following Find's jump back to the stations is too much to watch.
-  { at: 190, to: { x: 0, y: 0, w: 700, h: WHOLE.h }, ease: 26 },
-  { at: 298, to: panel("source", "source"), ease: 18 },
-  { at: 330, to: card, ease: 22 },
-  { at: 398, to: around("menu", ["view", "colour:zone", "metrics"], 40), ease: 16 },
-  { at: 436, to: around("zone", boxes("zone"), 30), ease: 14 },
-  { at: 454, to: around("zone", ["colour:zone", "metrics"], 40), ease: 14 },
-  { at: 470, to: panel("metrics", "table"), ease: 16 },
+  { at: 0, to: whole(around("top", boxes("top"), 30)) },
+  { at: 78, to: whole(around("kitchen", boxes("kitchen"), 40)) },
+  { at: 148, to: whole(around("stations", boxes("stations"), 40)) },
+  { at: 186, to: LEFT, ease: 22 },
+  { at: 224, to: STAGE, ease: 24 },
+  { at: 282, to: LEFT, ease: 20 },
+  { at: 308, to: panel("source", "source"), ease: 18 },
+  { at: 342, to: card, ease: 22 },
+  { at: 394, to: MENU, ease: 18 },
+  { at: 474, to: panel("metrics", "table"), ease: 16 },
 ];
 
 export const App = () => {
@@ -108,9 +124,9 @@ export const App = () => {
   for (const s of SHOTS) if (s.at <= frame) now = s;
   return (
     <AbsoluteFill>
-      <Caption lines={LINES} />
+      <Caption lines={LINES} end={lengthOf("App") - FADE} />
       <Window area={l.window} bar={l.bar} address={`127.0.0.1:8765/${shot(now.name).hash}`}>
-        <Screen shots={SHOTS} moves={l.wide ? WIDE : TALL} mouse={MOUSE} start={{ x: WHOLE.w - 200, y: WHOLE.h - 40 }} size={l.screen} />
+        <Screen shots={SHOTS} moves={l.wide ? WIDE : TALL} mouse={MOUSE} keys={KEYS} start={{ x: WHOLE.w - 200, y: WHOLE.h - 40 }} size={l.screen} />
         <div style={{ position: "absolute", inset: 0, background: colour.page, opacity: 0.55 * ramp(frame, RULES, RULES + 12) }} />
       </Window>
       <RulesFile show={ramp(frame, RULES, RULES + 12)} mark={ramp(frame, RULES + 22, RULES + 30)} keyName="boxing" />

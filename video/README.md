@@ -40,8 +40,10 @@ npm run render -- --readme     # also replaces docs/images/demo.gif
 | Feed | 1080x1350 | LinkedIn and Reddit feeds |
 | Story | 1080x1920 | stories and shorts |
 
-Captions are at least 42 px tall and code at least 32 px in every format, so they stay
-readable when a feed shows the video at a phone's width. Rendering needs ffmpeg for the
+Captions are at least 38 px tall and the terminal's code at least 30 px in every format,
+so they stay readable when a feed shows the video at a phone's width. Every scene puts its
+caption in the same place, so nothing jumps at a cut, and in the story format that place
+stays clear of the top and bottom that the apps cover with their own buttons. Rendering needs ffmpeg for the
 GIF; Remotion fetches its own headless Chrome. The CI workflow `Video` renders all three, and the stills, on every
 pull request that touches the video or the viewer, and keeps them as a downloadable
 artifact. Remotion's agent skills (`npx remotion skills add`) help when

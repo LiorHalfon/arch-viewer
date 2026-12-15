@@ -3,7 +3,7 @@ import { type Place, shots as captured, VIEWPORT } from "../generated/ui";
 import { ramp } from "../motion";
 import { colour } from "../theme";
 import type { Point } from "./Graph";
-import { Pointer } from "./Pointer";
+import { Keycap, Pointer, Ripple } from "./Pointer";
 
 // What the viewer showed at each step of scripts/capture.mjs, and where things sat on it,
 // in CSS pixels of the captured window.
@@ -34,6 +34,8 @@ export type Shot = { at: number; name: string; fade?: number; dive?: Point };
 export type Move = { at: number; to: Place; ease?: number };
 // The mouse arrives at `to` at `at`, after `move` frames on the way, and clicks there if `click`.
 export type Mouse = { at: number; to: Point; click?: boolean; move?: number };
+// A key pressed at `at`, shown beside `to` for a moment.
+export type Key = { at: number; label: string; to: Point };
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -93,10 +95,11 @@ const Dive = ({ from, to, t, origin }: { from: string; to: string; t: number; or
   );
 };
 
-export const Screen = ({ shots, moves, mouse, start, size }: {
+export const Screen = ({ shots, moves, mouse, keys = [], start, size }: {
   shots: Shot[];
   moves: Move[];
   mouse: Mouse[];
+  keys?: Key[];
   start: Point;
   size: { w: number; h: number };
 }) => {
@@ -118,11 +121,12 @@ export const Screen = ({ shots, moves, mouse, start, size }: {
         <Layer name={now.name} opacity={t} />
         {before && t < 1 && now.dive ? <Dive from={before.name} to={now.name} t={t} origin={now.dive} /> : null}
       </div>
-      {clicks.map((m) => {
-        const c = cam.place(m.to), r = ramp(frame, m.at, m.at + 14);
-        return <div key={m.at} style={{ position: "absolute", left: c.x - 10 - 34 * r, top: c.y - 10 - 34 * r, width: 20 + 68 * r, height: 20 + 68 * r,
-          borderRadius: "50%", border: `4px solid ${colour.blue}`, opacity: frame < m.at ? 0 : 0.7 * (1 - r) }} />;
-      })}
+      {clicks.filter((m) => frame >= m.at).map((m) => <Ripple key={m.at} at={cam.place(m.to)} t={ramp(frame, m.at, m.at + 14)} />)}
+      {keys.filter((k) => frame >= k.at - 4 && frame < k.at + 24).map((k) => (
+        <Keycap key={k.at} at={cam.place(k.to)} label={k.label}
+          opacity={ramp(frame, k.at - 4, k.at) * (1 - ramp(frame, k.at + 16, k.at + 24))}
+          press={ramp(frame, k.at - 1, k.at + 1) * (1 - ramp(frame, k.at + 4, k.at + 7))} />
+      ))}
       {shown ? <Pointer at={pointer} press={press} size={48} /> : null}
     </div>
   );
