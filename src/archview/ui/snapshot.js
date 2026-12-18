@@ -13,3 +13,10 @@ export function answerFrom(answers, path) {
   if (!Object.hasOwn(answers, key)) throw new Error(`${key} is not part of this demo`);
   return answers[key];
 }
+
+// A link names a place this demo may not have, such as a view of the project the demo
+// showed before; it opens the demo's top rather than an error.
+export function bakedPlace(place, answers, project) {
+  const baked = Object.hasOwn(answers, snapshotKey(`/api/view?root=${encodeURIComponent(place.root)}`));
+  return baked ? place : { ...place, root: project, package: null };
+}

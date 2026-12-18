@@ -1,4 +1,4 @@
-"""Build the public demo: the viewer on examples/pizzeria as a static site (ADR 0022).
+"""Build the public demo: the viewer on examples/shop as a static site (ADR 0022).
 
     uv run scripts/build_pages.py _site
 
@@ -14,13 +14,13 @@ from archview.server.snapshot import write_site
 from archview.server.state import ViewerState
 
 REPO = Path(__file__).resolve().parent.parent
-DEMO = REPO / "examples" / "pizzeria"
+DEMO = REPO / "examples" / "shop"
 NOTE = Path(__file__).resolve().parent / "pages" / "about.html"
 
 
 def main(out: str) -> None:
     write_site(ViewerState(DEMO), Path(out), about=NOTE.read_text())
-    print(f"wrote the pizzeria demo to {out}")
+    print(f"wrote the shop demo to {out}")
 
 
 if __name__ == "__main__":

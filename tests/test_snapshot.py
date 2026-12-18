@@ -13,16 +13,17 @@ from archview.server.snapshot import answers, key, write_site
 from archview.server.state import ViewerState
 
 REPO = Path(__file__).parent.parent
-PIZZERIA = REPO / "examples" / "pizzeria"
+SHOP = REPO / "examples" / "shop"
 ROOTS = [
-    "pizzeria",
-    "pizzeria.delivery",
-    "pizzeria.kitchen",
-    "pizzeria.kitchen.stations",
-    "pizzeria.menu",
-    "pizzeria.orders",
-    "pizzeria.payments",
-    "pizzeria.storefront",
+    "shop",
+    "shop.analytics",
+    "shop.api",
+    "shop.api.routers",
+    "shop.db",
+    "shop.orders",
+    "shop.orders.checkout",
+    "shop.payments",
+    "shop.reports",
 ]
 SETTINGS = [
     {},
@@ -34,7 +35,7 @@ SETTINGS = [
 
 @pytest.fixture(scope="module")
 def state():
-    return ViewerState(PIZZERIA)
+    return ViewerState(SHOP)
 
 
 @pytest.fixture(scope="module")
@@ -43,8 +44,8 @@ def baked(state):
 
 
 def test_a_key_is_the_endpoint_and_its_parameters_sorted_and_unencoded():
-    view = key("view", {"root": "pizzeria", "hide_tests": "true"})
-    assert view == "view?hide_tests=true&root=pizzeria"
+    view = key("view", {"root": "shop", "hide_tests": "true"})
+    assert view == "view?hide_tests=true&root=shop"
     assert key("source", {"module": "src/a/b.ts"}) == "source?module=src/a/b.ts"
     assert key("project", {}) == "project"
 
@@ -66,25 +67,25 @@ def test_bakes_a_tree_per_root_with_and_without_tests(baked):
 
 def test_bakes_the_source_of_every_file_package_inits_included(state, baked):
     files = [n.id for n in state.project.model.nodes if n.file]
-    assert len(files) == 23 and "pizzeria.kitchen" in files
+    assert len(files) == 36 and "shop.orders" in files
     for module in files:
         assert baked[key("source", {"module": module})]["module"] == module
 
 
 def test_bakes_the_summary_and_the_check_and_nothing_else(baked):
-    assert baked["project"]["project"] == "pizzeria"
+    assert baked["project"]["project"] == "shop"
     assert baked["project"]["watching"] is False
     assert baked["check"]["ok"] is False
-    assert len(baked) == 8 * 4 * 3 + 8 * 2 + 23 + 2  # 137
+    assert len(baked) == 9 * 4 * 3 + 9 * 2 + 36 + 2  # 164
     assert list(baked) == sorted(baked)
 
 
 def test_an_answer_is_what_the_server_sends(state, baked):
     client = TestClient(create_app(state))
-    stations = client.get("/api/view?root=pizzeria.kitchen.stations&hide_tests=true")
-    assert baked["view?hide_tests=true&root=pizzeria.kitchen.stations"] == stations.json()
-    mermaid = client.get("/api/export?format=mermaid&root=pizzeria")
-    assert baked["export?format=mermaid&root=pizzeria"] == mermaid.text
+    checkout = client.get("/api/view?root=shop.orders.checkout&hide_tests=true")
+    assert baked["view?hide_tests=true&root=shop.orders.checkout"] == checkout.json()
+    mermaid = client.get("/api/export?format=mermaid&root=shop")
+    assert baked["export?format=mermaid&root=shop"] == mermaid.text
 
 
 def test_leaves_out_what_the_server_refuses(tmp_path):
@@ -119,7 +120,7 @@ def test_writes_the_page_the_ui_and_the_snapshot(state, tmp_path):
     assert (out / "ui" / "vendor" / "viz-global.js").is_file()
     snapshot = json.loads((out / "snapshot.json").read_text())
     assert snapshot["about"] == "<p>hello</p>"
-    assert snapshot["answers"]["project"]["project"] == "pizzeria"
+    assert snapshot["answers"]["project"]["project"] == "shop"
 
 
 def test_refuses_a_folder_that_already_exists(state, tmp_path):
