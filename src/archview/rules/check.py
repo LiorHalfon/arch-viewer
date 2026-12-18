@@ -8,7 +8,7 @@ an agent with a small context budget.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
@@ -27,7 +27,17 @@ from archview.rules.config import (
     Exemption,
     Forbidden,
 )
-from archview.rules.qualified import Names, admitted, names_of, narrowing, owner
+from archview.rules.qualified import (
+    Names,
+    admitted,
+    names_of,
+    narrowing,
+    owner,
+    part,
+    places,
+    rule_names,
+)
+from archview.rules.why import cycle_why, pair_why
 
 ProblemKind = Literal[
     "not_allowed",
@@ -40,6 +50,8 @@ ProblemKind = Literal[
     "undeclared_externals",
 ]
 Pair = tuple[str, str]
+# Problem kinds between two names: their why sets the two ends' reasons side by side.
+PAIR_KINDS = ("not_allowed", "forbidden", "outside", "private")
 # How an extractor warning reads in the report; the viewer uses the same words.
 WARNING_LABELS = {"dynamic_import": "dynamic import", "unresolved_import": "unresolved import"}
 
@@ -54,6 +66,8 @@ class Problem:
     hint: str
     fails: bool = True
     baselined: int = 0
+    # Why the rule matters: each end's reason to change, composed (ADR 0031).
+    reason: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,11 +272,15 @@ def check(model: Model, config: Config, in_workspace: bool = False) -> Report:
         model, components, edges.internal, present, config.metrics.threshold
     )
 
-    problems = [
-        *_rule_problems(edges, present, config, table, names, left),
-        *_cycle_problems(edges.internal, present, config, table),
-        *_zone_problems(measured, config, table),
-    ]
+    problems = explained(
+        [
+            *_rule_problems(edges, present, config, table, names, left),
+            *_cycle_problems(edges.internal, present, config, table),
+            *_zone_problems(measured, config, table),
+        ],
+        config.change_reason,
+        whole={*present, *(n.id for n in model.nodes if n.kind == "external")},
+    )
     warnings = _warnings(
         model, config, components, present, edges, table, in_workspace, names, left
     )
@@ -273,6 +291,35 @@ def check(model: Model, config: Config, in_workspace: bool = False) -> Report:
         tuple(warnings),
         measured,
         _unused(edges.internal, present, config, names),
+    )
+
+
+def explained(
+    problems: Iterable[Problem], reasons: Mapping[str, str], whole: Collection[str] = ()
+) -> list[Problem]:
+    """Each problem with why it matters, from the reasons to change of what it ties
+    together (ADR 0031): a pair's two ends, a cycle's members. Others get none. `whole`
+    names the components and outside packages, which never borrow an owner's reason."""
+    if not reasons:
+        return list(problems)
+    return [replace(p, reason=_why(p, reasons, whole)) for p in problems]
+
+
+def _why(problem: Problem, reasons: Mapping[str, str], whole: Collection[str]) -> str | None:
+    if problem.kind in PAIR_KINDS:
+        return pair_why(reasons, problem.components[0], problem.components[1], whole)
+    if problem.kind == "cycle":
+        return cycle_why(reasons, problem.components, whole)
+    return None
+
+
+def no_change_reason(missing: list[str], total: int) -> Notice:
+    """The components a rules file with `[change_reason]` leaves without one: shown, never
+    failing, since a reason to change is optional."""
+    verb = "has" if len(missing) == 1 else "have"
+    return Notice(
+        "no_change_reason",
+        f"{len(missing)} of {total} components {verb} no change_reason: {', '.join(missing)}",
     )
 
 
@@ -862,6 +909,10 @@ def _warnings(
                     )
                 )
     warnings += _partial_externals_warnings(edges, config, table)
+    warnings += _stray_reasons(config, model, components, present, names)
+    missing = [c for c in present if c not in config.change_reason]
+    if config.change_reason and missing:
+        warnings.append(no_change_reason(missing, len(present)))
     for f in config.all_forbidden():
         # A literal `forbidden` rule whose *target* is absent from the graph is the ban
         # working: the name is missing precisely because nobody imports it (issue #5).
@@ -904,6 +955,41 @@ def _warnings(
             )
         )
     return _dedupe(warnings)
+
+
+def _stray_reasons(
+    config: Config,
+    model: Model,
+    components: ComponentMap,
+    present: tuple[str, ...],
+    names: Names | None,
+) -> list[Notice]:
+    """`[change_reason]` keys no problem of this rules file can name: a typo, or a part
+    deeper than a problem shows one, such as the root file explaining a nested scope."""
+    external = {n.id for n in model.nodes if n.kind == "external"}
+    used = rule_names(config)
+    notices = []
+    for name in sorted(config.change_reason):
+        if name in present or name in external:
+            continue
+        said = f"[{config.table}.change_reason] names {name!r}, which"
+        if names is None or not places(name, names, model, components):
+            notices.append(
+                Notice(
+                    "unknown_component",
+                    f"{said} is no component here and no package imported from outside",
+                )
+            )
+        elif name != part(name) and name not in used:
+            notices.append(
+                Notice(
+                    "unknown_component",
+                    f"{said} no problem here can name: a part shows as its component and one "
+                    f"part below it ({part(name)!r}); explain what lies deeper in a rules file "
+                    "closer to it",
+                )
+            )
+    return notices
 
 
 def _dedupe(warnings: list[Notice]) -> list[Notice]:

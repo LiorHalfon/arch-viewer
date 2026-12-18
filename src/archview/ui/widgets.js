@@ -42,8 +42,36 @@ function cardHtml(node, view, drag) {
     <div class="tip">${hint}</div>`;
 }
 
+// A line's card: the two boxes, its imports and what is wrong with it, then each rule
+// it breaks with why that matters, when the rules file says (ADR 0031). A line the
+// plan removes will no longer break anything.
+export function lineCardHtml(edge, nameOf = (id) => id) {
+  const flags = edge.removing ? ["will be removed"] : [
+    edge.planned && "planned, will be added",
+    edge.violation && "breaks a rule",
+    edge.in_cycle && "in a cycle",
+    edge.abstract && "to an abstraction",
+    edge.type_checking && "for type checking only",
+  ].filter(Boolean);
+  const rules = edge.removing ? [] : edge.rules || [];
+  const broken = rules.map((r) => `<div class="rule">[${esc(r.rule)}]</div>${r.reason ? `<div class="why">${esc(r.reason)}</div>` : ""}`).join("");
+  return `<div class="t">${esc(nameOf(edge.source))} → ${esc(nameOf(edge.target))}</div>
+    <div class="k">${[plural(edge.count, "import"), ...flags].join(" · ")}</div>
+    ${broken}
+    <div class="tip">click for the imports</div>`;
+}
+
 // Beside the box: on its right, or on its left when the card would leave the host.
 export function showCard(host, node, view, anchor, { drag = false } = {}) {
+  place(host, cardHtml(node, view, drag), anchor);
+}
+
+// Beside the pointer, where it came onto the line.
+export function showLineCard(host, edge, nameOf, at) {
+  place(host, lineCardHtml(edge, nameOf), { left: at.x - 12, right: at.x + 4, top: at.y + 8 });
+}
+
+function place(host, html, anchor) {
   if (!card || card.parentElement !== host) {
     card?.remove();
     card = document.createElement("div");
@@ -51,7 +79,7 @@ export function showCard(host, node, view, anchor, { drag = false } = {}) {
     card.setAttribute("role", "tooltip");
     host.append(card);
   }
-  card.innerHTML = cardHtml(node, view, drag);
+  card.innerHTML = html;
   card.hidden = false;
   const box = host.getBoundingClientRect();
   const { offsetWidth: w, offsetHeight: h } = card;

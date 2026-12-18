@@ -55,6 +55,7 @@ def _problem_dict(problem: Problem) -> dict[str, Any]:
         "count": problem.count,
         "fails": problem.fails,
         "baselined": problem.baselined,
+        "reason": problem.reason,
         "hint": problem.hint,
         "imports": [asdict(i) for i in problem.imports],
     }
@@ -97,6 +98,9 @@ def _problem_lines(problem: Problem, report: Report, paint) -> list[str]:
         lines.append(f"  {where}  {i.text.strip()}{target}")
     if len(problem.imports) > EXAMPLES:
         lines.append(f"  ... and {len(problem.imports) - EXAMPLES} more (--format json lists all)")
+    if problem.reason:
+        first, *rest = problem.reason.split("\n")
+        lines += [f"  why: {first}", *(f"       {line}" for line in rest)]
     lines.append(f"  hint: {problem.hint}")
     return lines
 

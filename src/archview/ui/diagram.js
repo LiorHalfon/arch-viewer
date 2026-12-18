@@ -10,7 +10,7 @@ import { bounds, clusterFrames, edgeKey, layoutView, routesAfterMove, straightRo
 import { planSize } from "./plan.js";
 import { drawingAt, frame, handHeld, setZoom } from "./stage.js";
 import { $, centre, nodeById, state } from "./state.js";
-import { hideCard, showCard } from "./widgets.js";
+import { hideCard, showCard, showLineCard } from "./widgets.js";
 
 let on = { details() {}, open() {}, source() {}, line() {}, focus() {} };
 
@@ -174,6 +174,11 @@ function wire(svg, view) {
     const { source, target } = g.dataset;
     const edge = view.edges.find((e) => e.source === source && e.target === target);
     g.onclick = () => on.line(edge);
+    g.onmouseenter = (e) => {
+      if (svg.classList.contains("dragging")) return;
+      showLineCard($("stage").parentElement, edge, (id) => nodeById(id)?.name ?? id, { x: e.clientX, y: e.clientY });
+    };
+    g.onmouseleave = () => hideCard();
   });
 }
 

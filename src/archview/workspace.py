@@ -41,6 +41,8 @@ from archview.rules.check import (
     checked_imports,
     component_edges,
     component_map,
+    explained,
+    no_change_reason,
     not_allowed_part,
 )
 from archview.rules.config import (
@@ -404,14 +406,22 @@ def _check_between(ws: Workspace) -> Report:
     banned, caught = _part_forbidden(cross, ws, parts, config)
     plain = replace(config, forbidden=tuple(f for f in rules.forbidden if f not in parts))
     edges = Edges(internal=_without(cross.by_package, caught), outside={}, exceptions_used=set())
-    problems = [
-        *banned,
-        *_rule_problems(edges, present, _package_level(plain, rules), config.table),
-        *_cycle_problems(cross.by_package, present, config, config.table),
-        *_component_problems(_without(cross.by_component, caught), ws, rules, config),
-    ]
+    problems = explained(
+        [
+            *banned,
+            *_rule_problems(edges, present, _package_level(plain, rules), config.table),
+            *_cycle_problems(cross.by_package, present, config, config.table),
+            *_component_problems(_without(cross.by_component, caught), ws, rules, config),
+        ],
+        rules.change_reason,
+        whole=present,
+    )
     ordered = tuple(sorted(problems, key=lambda p: (p.components, p.kind)))
-    warnings = (*_unplaced_warnings(cross, ws), *_no_package_warnings(rules, present, config))
+    warnings = (
+        *_unplaced_warnings(cross, ws),
+        *_no_package_warnings(rules, present, config),
+        *_change_reason_warnings(ws, rules, present, config),
+    )
     report = Report(ws.name, present, ordered, warnings)
     if rules.baseline:
         report = _apply_workspace_baseline(report, ws.root, rules.baseline)
@@ -549,6 +559,35 @@ def _no_package_warnings(
     ]
 
 
+def _change_reason_warnings(
+    ws: Workspace, rules: WorkspaceRules, packages: tuple[str, ...], config: Config
+) -> list[Notice]:
+    """A `[workspace.change_reason]` key that names no package, and no component of one,
+    explains nothing; once the table is there, the packages it leaves out are named
+    (ADR 0031)."""
+    warnings = [
+        Notice(
+            "unknown_component",
+            f"[{config.table}.change_reason] names {name!r}, which is no package of the "
+            "workspace or component of one",
+        )
+        for name in sorted(rules.change_reason)
+        if not _names_package_or_component(ws, name, packages)
+    ]
+    missing = [p for p in sorted(packages) if p not in rules.change_reason]
+    if rules.change_reason and missing:
+        warnings.append(no_change_reason(missing, len(packages)))
+    return warnings
+
+
+def _names_package_or_component(ws: Workspace, name: str, packages: tuple[str, ...]) -> bool:
+    if name in packages:
+        return True
+    package, _, component = name.partition(SEP)
+    by_name = {p.name: p for p in ws.packages}
+    return package in by_name and component in _components(by_name[package])
+
+
 def _package_level(config: Config, rules: WorkspaceRules) -> Config:
     """The workspace `allowed` table as the package-level check sees it.
 
@@ -652,6 +691,7 @@ def _between_config(root: Config, rules: WorkspaceRules) -> Config:
         forbidden=rules.forbidden,
         fail_on_violations=rules.fail_on_violations,
         fail_on_cycles=rules.fail_on_cycles,
+        change_reason=rules.change_reason,
     )
 
 

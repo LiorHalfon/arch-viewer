@@ -49,7 +49,14 @@ from archview.render.mermaid import to_mermaid
 from archview.render.workspace import workspace_to_dict
 from archview.rules.check import Report, WorkspaceReport
 from archview.rules.config import ConfigError, find_config, load_config
-from archview.rules.overlay import ImportKey, failing_imports, outside_targets, violating_edges
+from archview.rules.overlay import (
+    BrokenRule,
+    ImportKey,
+    broken_rules,
+    line_rules,
+    outside_targets,
+    violating_edges,
+)
 from archview.workspace import Workspace, check_workspace, open_workspace, workspace_view
 
 POLL_SECONDS = 1.0
@@ -82,6 +89,7 @@ class _Analysis:
     report: Report | None
     rules_error: str | None
     failing: frozenset[ImportKey]
+    broken: dict[ImportKey, frozenset[BrokenRule]]
     keep: frozenset[str]
     parents: set[str]
     tangled: frozenset[str]
@@ -106,11 +114,13 @@ def _analyse(project: Project, applied: Applied | None = None) -> _Analysis:
             report = project_report(project)
         except ConfigError as error:
             rules_error = str(error)
+    broken = broken_rules(report) if report else {}
     return _Analysis(
         project=project,
         report=report,
         rules_error=rules_error,
-        failing=failing_imports(report) if report else frozenset(),
+        failing=frozenset(broken),
+        broken=broken,
         keep=outside_targets(report) if report else frozenset(),
         parents={n.parent for n in project.model.nodes if n.parent},
         tangled=tangled_packages(project.model),
@@ -259,13 +269,15 @@ class ViewerState:
             return analysis
 
     def _failing_for(self, package: str | None, plan: str | None = None) -> frozenset[ImportKey]:
+        return frozenset(self._broken_for(package, plan))
+
+    def _broken_for(
+        self, package: str | None, plan: str | None = None
+    ) -> dict[ImportKey, frozenset[BrokenRule]]:
         if package is None and self.workspace is not None:
-            return (
-                failing_imports(self._workspace_report.between)
-                if self._workspace_report
-                else frozenset()
-            )
-        return self._analysis(package, plan).failing
+            report = self._workspace_report
+            return broken_rules(report.between) if report else {}
+        return self._analysis(package, plan).broken
 
     # ---------- watching (V9) ----------
 
@@ -422,6 +434,7 @@ class ViewerState:
             node["tangled"] = node["id"] in analysis.tangled
         for edge in data["edges"]:
             edge["violation"] = (edge["source"], edge["target"]) in violations
+            edge["rules"] = line_rules(edge["imports"], analysis.broken)
             for imp in edge["imports"]:
                 imp["violation"] = (
                     imp["importer"],
@@ -444,7 +457,8 @@ class ViewerState:
 
     def _top_payload(self, view: View, name: str) -> dict[str, Any]:
         """The workspace's top-level view: each node a package, always drillable."""
-        failing = self._failing_for(None)
+        broken = self._broken_for(None)
+        failing = frozenset(broken)
         violations = violating_edges(view, failing)
         tangled = {name for name, analysis in self._packages.items() if name in analysis.tangled}
         data = view_to_dict(view)
@@ -453,6 +467,7 @@ class ViewerState:
             node["tangled"] = node["id"] in tangled
         for edge in data["edges"]:
             edge["violation"] = (edge["source"], edge["target"]) in violations
+            edge["rules"] = line_rules(edge["imports"], broken)
             for imp in edge["imports"]:
                 imp["violation"] = (imp["importer"], imp["imported"], imp["line"]) in failing
         data["parent"] = None

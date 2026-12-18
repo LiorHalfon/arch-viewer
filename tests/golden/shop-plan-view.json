@@ -151,7 +151,8 @@
           "violation": false
         }
       ],
-      "violation": false
+      "violation": false,
+      "rules": []
     },
     {
       "source": "shop.orders.checkout.discounts",
@@ -173,7 +174,8 @@
           "violation": false
         }
       ],
-      "violation": false
+      "violation": false,
+      "rules": []
     },
     {
       "source": "shop.orders.checkout.loyalty",
@@ -197,6 +199,12 @@
         }
       ],
       "violation": true,
+      "rules": [
+        {
+          "rule": "archview.allowed",
+          "reason": null
+        }
+      ],
       "planned": true
     },
     {
@@ -219,7 +227,8 @@
           "violation": false
         }
       ],
-      "violation": false
+      "violation": false,
+      "rules": []
     },
     {
       "source": "shop.orders.checkout.receipt",
@@ -243,6 +252,7 @@
         }
       ],
       "violation": false,
+      "rules": [],
       "removing": true
     },
     {
@@ -267,6 +277,12 @@
         }
       ],
       "violation": true,
+      "rules": [
+        {
+          "rule": "archview.allowed.receipt",
+          "reason": null
+        }
+      ],
       "planned": true
     },
     {
@@ -289,7 +305,8 @@
           "violation": false
         }
       ],
-      "violation": false
+      "violation": false,
+      "rules": []
     },
     {
       "source": "shop.orders.checkout.shipping",
@@ -311,7 +328,8 @@
           "violation": false
         }
       ],
-      "violation": false
+      "violation": false,
+      "rules": []
     },
     {
       "source": "shop.orders.checkout.shipping",
@@ -333,7 +351,8 @@
           "violation": false
         }
       ],
-      "violation": false
+      "violation": false,
+      "rules": []
     },
     {
       "source": "shop.orders.checkout.tax",
@@ -355,7 +374,8 @@
           "violation": false
         }
       ],
-      "violation": false
+      "violation": false,
+      "rules": []
     },
     {
       "source": "shop.orders.checkout.tax",
@@ -377,7 +397,8 @@
           "violation": false
         }
       ],
-      "violation": false
+      "violation": false,
+      "rules": []
     },
     {
       "source": "shop.orders.checkout.tax",
@@ -399,7 +420,8 @@
           "violation": false
         }
       ],
-      "violation": false
+      "violation": false,
+      "rules": []
     }
   ],
   "cycles": [

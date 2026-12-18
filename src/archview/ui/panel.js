@@ -77,10 +77,13 @@ export function openEdge(edge) {
     edge.in_cycle && '<span class="badge">cycle</span>',
     edge.abstract && '<span class="badge abs">abstraction</span>',
   ].filter(Boolean).join(" ");
+  // Each rule the line breaks, with why it matters when the rules file says (ADR 0031).
+  const rules = (edge.removing ? [] : edge.rules || []).map((r) => `<div class="line-rule"><div class="sub">[${esc(r.rule)}]</div>`
+    + `${r.reason ? `<div class="reason"><b>Why:</b> ${esc(r.reason)}</div>` : ""}</div>`).join("");
   const body = openPanel(
     `<h2>${esc(short(edge.source))} → ${esc(short(edge.target))} ${badges}</h2>
      <div class="sub">${plural(edge.count, "import")}</div>`,
-    `<ul class="imports">${importItems(edge.imports, true)}</ul>`,
+    `${rules}<ul class="imports">${importItems(edge.imports, true)}</ul>`,
   );
   wireImports(body, edge.imports);
 }

@@ -63,6 +63,7 @@
           "count": 1,
           "fails": true,
           "baselined": 0,
+          "reason": null,
           "hint": "print may import only: pricing. Move the code that needs users, go through an allowed component, or ask a human to change the rule.",
           "imports": [
             {

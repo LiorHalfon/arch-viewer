@@ -22,3 +22,16 @@ workspace = ["extract", "model", "project", "rules"]
 [[archview.forbidden]]
 from = "model"
 to = "grimp"
+
+# Each component's one reason to change: `check` shows the two ends' reasons when a rule
+# breaks (ADR 0031).
+[archview.change_reason]
+cli = "when a command, a flag or an exit code changes"
+extract = "when a language or how its imports are read changes"
+model = "when what a view, a cycle or a metric means changes"
+project = "when how a repo is found and opened changes"
+render = "when a report or an export format changes"
+rules = "when the rules file or what a rule means changes"
+server = "when the viewer's page or its API changes"
+workspace = "when how several packages are checked as one changes"
+grimp = "when we upgrade or replace the Python import graph library"
