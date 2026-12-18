@@ -165,7 +165,9 @@ on a broken line's hover card and in the rules panel.
   first what your components should not be tied to: the database, the web framework, a
   vendor.
 - It explains and never decides: `allowed`, `externals` and `forbidden` stay the rules.
-- A part (`domain.order`) uses its component's reason unless it has its own key.
+- A part uses its component's reason unless it has its own key. Quote a name with a
+  dot, or TOML reads it as a table: `"domain.order" = "when ..."`, and the same for a
+  TypeScript file component, `"i18n.ts" = "when ..."`.
 - Reasons are optional. Once a file has the table, `check` names the components it
   leaves without one in a warning, and a key that names nothing is a warning too.
 - Nested rules files take the table too, and a workspace takes

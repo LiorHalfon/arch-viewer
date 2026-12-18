@@ -8,7 +8,7 @@ forbids anything.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 
 from archview.rules.qualified import owner
 
@@ -22,17 +22,25 @@ def normalize(reason: str) -> str:
     return text.rstrip(".").rstrip()
 
 
-def reason_of(reasons: Mapping[str, str], name: str) -> str | None:
-    """`name`'s reason to change: its own key, else its owner's (`domain.order` falls back
-    to `domain`), normalized; None when neither has one."""
-    reason = reasons.get(name) or reasons.get(owner(name))
+def reason_of(reasons: Mapping[str, str], name: str, whole: Collection[str] = ()) -> str | None:
+    """`name`'s reason to change: its own key, else, for a part, its owner's
+    (`domain.order` falls back to `domain`), normalized; None when neither has one.
+
+    A name in `whole` (a component, or a package outside the project) is never a part,
+    though it may have a dot: `i18n.ts` is not part of `i18n`, nor `chart.js` of `chart`.
+    """
+    reason = reasons.get(name)
+    if reason is None and name not in whole:
+        reason = reasons.get(owner(name))
     return normalize(reason) if reason else None
 
 
-def pair_why(reasons: Mapping[str, str], source: str, target: str) -> str | None:
+def pair_why(
+    reasons: Mapping[str, str], source: str, target: str, whole: Collection[str] = ()
+) -> str | None:
     """Why `source` importing `target` matters, one sentence per line: each end's reason
     to change, then what the import ties `source` to. None when neither end has one."""
-    mine, theirs = reason_of(reasons, source), reason_of(reasons, target)
+    mine, theirs = reason_of(reasons, source, whole), reason_of(reasons, target, whole)
     lines = [f"{source} changes when {mine}."] if mine else []
     if theirs:
         lines += [
@@ -42,7 +50,9 @@ def pair_why(reasons: Mapping[str, str], source: str, target: str) -> str | None
     return "\n".join(lines) or None
 
 
-def cycle_why(reasons: Mapping[str, str], members: tuple[str, ...]) -> str | None:
+def cycle_why(
+    reasons: Mapping[str, str], members: tuple[str, ...], whole: Collection[str] = ()
+) -> str | None:
     """The reason to change of each member of a cycle that has one, in the cycle's order."""
-    lines = [f"{m} changes when {r}." for m in members if (r := reason_of(reasons, m))]
+    lines = [f"{m} changes when {r}." for m in members if (r := reason_of(reasons, m, whole))]
     return "\n".join(lines) or None

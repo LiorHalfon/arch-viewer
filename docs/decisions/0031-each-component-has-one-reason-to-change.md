@@ -59,8 +59,10 @@ have one reason to change.
   ```
 
   The last line needs only Y's reason, which is what the import ties X to. A cycle lists
-  the reason of each member that has one. A part such as `domain.order` uses its own key,
-  else its component's. A value reads the same with or without its leading "when" and
+  the reason of each member that has one. A part such as `domain.order` uses its own key
+  (quoted in TOML, since it has a dot), else its component's. A component or outside
+  package whose name has a dot, such as `i18n.ts` or `chart.js`, is never taken for a
+  part. A value reads the same with or without its leading "when" and
   its full stop.
 
 - **Where it shows.** The text report prints `why:` after the imports and before the

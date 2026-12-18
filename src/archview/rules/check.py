@@ -8,7 +8,7 @@ an agent with a small context budget.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
@@ -27,7 +27,16 @@ from archview.rules.config import (
     Exemption,
     Forbidden,
 )
-from archview.rules.qualified import Names, admitted, names_of, narrowing, owner
+from archview.rules.qualified import (
+    Names,
+    admitted,
+    names_of,
+    narrowing,
+    owner,
+    part,
+    places,
+    rule_names,
+)
 from archview.rules.why import cycle_why, pair_why
 
 ProblemKind = Literal[
@@ -270,6 +279,7 @@ def check(model: Model, config: Config, in_workspace: bool = False) -> Report:
             *_zone_problems(measured, config, table),
         ],
         config.change_reason,
+        whole={*present, *(n.id for n in model.nodes if n.kind == "external")},
     )
     warnings = _warnings(
         model, config, components, present, edges, table, in_workspace, names, left
@@ -284,19 +294,22 @@ def check(model: Model, config: Config, in_workspace: bool = False) -> Report:
     )
 
 
-def explained(problems: Iterable[Problem], reasons: Mapping[str, str]) -> list[Problem]:
+def explained(
+    problems: Iterable[Problem], reasons: Mapping[str, str], whole: Collection[str] = ()
+) -> list[Problem]:
     """Each problem with why it matters, from the reasons to change of what it ties
-    together (ADR 0031): a pair's two ends, a cycle's members. Others get none."""
+    together (ADR 0031): a pair's two ends, a cycle's members. Others get none. `whole`
+    names the components and outside packages, which never borrow an owner's reason."""
     if not reasons:
         return list(problems)
-    return [replace(p, reason=_why(p, reasons)) for p in problems]
+    return [replace(p, reason=_why(p, reasons, whole)) for p in problems]
 
 
-def _why(problem: Problem, reasons: Mapping[str, str]) -> str | None:
+def _why(problem: Problem, reasons: Mapping[str, str], whole: Collection[str]) -> str | None:
     if problem.kind in PAIR_KINDS:
-        return pair_why(reasons, problem.components[0], problem.components[1])
+        return pair_why(reasons, problem.components[0], problem.components[1], whole)
     if problem.kind == "cycle":
-        return cycle_why(reasons, problem.components)
+        return cycle_why(reasons, problem.components, whole)
     return None
 
 
@@ -896,15 +909,7 @@ def _warnings(
                     )
                 )
     warnings += _partial_externals_warnings(edges, config, table)
-    for name in sorted(config.change_reason):
-        if name not in known_components and name not in external and not placed(name):
-            warnings.append(
-                Notice(
-                    "unknown_component",
-                    f"[{table}.change_reason] names {name!r}, which has no modules and "
-                    "nothing imports",
-                )
-            )
+    warnings += _stray_reasons(config, model, components, present, names)
     missing = [c for c in present if c not in config.change_reason]
     if config.change_reason and missing:
         warnings.append(no_change_reason(missing, len(present)))
@@ -950,6 +955,41 @@ def _warnings(
             )
         )
     return _dedupe(warnings)
+
+
+def _stray_reasons(
+    config: Config,
+    model: Model,
+    components: ComponentMap,
+    present: tuple[str, ...],
+    names: Names | None,
+) -> list[Notice]:
+    """`[change_reason]` keys no problem of this rules file can name: a typo, or a part
+    deeper than a problem shows one, such as the root file explaining a nested scope."""
+    external = {n.id for n in model.nodes if n.kind == "external"}
+    used = rule_names(config)
+    notices = []
+    for name in sorted(config.change_reason):
+        if name in present or name in external:
+            continue
+        said = f"[{config.table}.change_reason] names {name!r}, which"
+        if names is None or not places(name, names, model, components):
+            notices.append(
+                Notice(
+                    "unknown_component",
+                    f"{said} is no component here and no package imported from outside",
+                )
+            )
+        elif name != part(name) and name not in used:
+            notices.append(
+                Notice(
+                    "unknown_component",
+                    f"{said} no problem here can name: a part shows as its component and one "
+                    f"part below it ({part(name)!r}); explain what lies deeper in a rules file "
+                    "closer to it",
+                )
+            )
+    return notices
 
 
 def _dedupe(warnings: list[Notice]) -> list[Notice]:

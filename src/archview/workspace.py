@@ -414,12 +414,13 @@ def _check_between(ws: Workspace) -> Report:
             *_component_problems(_without(cross.by_component, caught), ws, rules, config),
         ],
         rules.change_reason,
+        whole=present,
     )
     ordered = tuple(sorted(problems, key=lambda p: (p.components, p.kind)))
     warnings = (
         *_unplaced_warnings(cross, ws),
         *_no_package_warnings(rules, present, config),
-        *_change_reason_warnings(rules, present, config),
+        *_change_reason_warnings(ws, rules, present, config),
     )
     report = Report(ws.name, present, ordered, warnings)
     if rules.baseline:
@@ -559,23 +560,32 @@ def _no_package_warnings(
 
 
 def _change_reason_warnings(
-    rules: WorkspaceRules, packages: tuple[str, ...], config: Config
+    ws: Workspace, rules: WorkspaceRules, packages: tuple[str, ...], config: Config
 ) -> list[Notice]:
-    """A `[workspace.change_reason]` key that names no package explains nothing; once the
-    table is there, the packages it leaves out are named (ADR 0031)."""
+    """A `[workspace.change_reason]` key that names no package, and no component of one,
+    explains nothing; once the table is there, the packages it leaves out are named
+    (ADR 0031)."""
     warnings = [
         Notice(
             "unknown_component",
-            f"[{config.table}.change_reason] names {name!r}, which is not a package of the "
-            "workspace",
+            f"[{config.table}.change_reason] names {name!r}, which is no package of the "
+            "workspace or component of one",
         )
         for name in sorted(rules.change_reason)
-        if name not in packages and not is_qualified(name, packages)
+        if not _names_package_or_component(ws, name, packages)
     ]
     missing = [p for p in sorted(packages) if p not in rules.change_reason]
     if rules.change_reason and missing:
         warnings.append(no_change_reason(missing, len(packages)))
     return warnings
+
+
+def _names_package_or_component(ws: Workspace, name: str, packages: tuple[str, ...]) -> bool:
+    if name in packages:
+        return True
+    package, _, component = name.partition(SEP)
+    by_name = {p.name: p for p in ws.packages}
+    return package in by_name and component in _components(by_name[package])
 
 
 def _package_level(config: Config, rules: WorkspaceRules) -> Config:

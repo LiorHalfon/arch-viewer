@@ -483,6 +483,12 @@ def _change_reason(value: Any, where: str) -> dict[str, str]:
     if not isinstance(value, dict):
         raise ConfigError(f'[{table}] must be a table: component = "its one reason to change"')
     for key, reason in value.items():
+        if isinstance(reason, dict):
+            name = ".".join([key, *list(reason)[:1]])
+            raise ConfigError(
+                f'[{table}] {name}: write a dotted name in quotes, "{name}" = "...", or TOML '
+                "reads it as a table"
+            )
         if isinstance(reason, list):
             raise ConfigError(f"[{table}] {key}: one reason to change, not a list")
         if not isinstance(reason, str) or not reason.strip():

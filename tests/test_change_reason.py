@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from archview.model.graph import Import, Model, Node
 from archview.render.check import report_to_dict, report_to_text
 from archview.rules.baseline import apply_baseline, baseline_of
 from archview.rules.check import Notice, check
@@ -21,6 +22,7 @@ from archview.rules.config import (
     parse_config,
     parse_nested_config,
 )
+from archview.rules.why import reason_of
 from archview.workspace import check_workspace, open_workspace
 from tests.builders import model, model_with_external
 
@@ -61,6 +63,16 @@ def test_a_reason_must_be_a_sentence(value):
         match=r"\[archview.change_reason\] orders must be a sentence: what makes orders change",
     ):
         parse_config({"change_reason": {"orders": value}})
+
+
+def test_an_unquoted_dotted_key_is_told_to_use_quotes():
+    # TOML reads `kitchen.stations = "..."` as a table `kitchen` holding `stations`.
+    with pytest.raises(
+        ConfigError,
+        match=r"\[archview.change_reason\] kitchen.stations: write a dotted name in quotes, "
+        r'"kitchen.stations" = "\.\.\.", or TOML reads it as a table',
+    ):
+        parse_config({"change_reason": {"kitchen": {"stations": "x"}}})
 
 
 def test_the_table_must_be_a_table():
@@ -175,6 +187,33 @@ def test_an_outside_package_explains_its_side():
     )
 
 
+def test_an_outside_package_with_a_dot_never_borrows_a_components_reason():
+    # `chart.js` is an npm package, not a part of the component `chart`.
+    m = Model(
+        project="shop",
+        nodes=(
+            Node("shop", None, "package"),
+            Node("shop.chart", "shop", "module", "shop/chart.py"),
+            Node("shop.widgets", "shop", "module", "shop/widgets.py"),
+            Node("chart.js", None, "external"),
+        ),
+        imports=(Import("shop.widgets", "chart.js", "shop/widgets.py", 1, "import chart.js"),),
+    )
+    config = Config(
+        externals={"widgets": ()}, change_reason={"chart": "we change how dashboards draw"}
+    )
+
+    found = problem(check(m, config))
+    assert (found.kind, found.reason) == ("outside", None)
+
+
+def test_a_component_with_a_dot_never_borrows_another_components_reason():
+    assert reason_of({"i18n": "the strings change"}, "i18n.ts", whole={"i18n", "i18n.ts"}) is None
+    assert reason_of({"i18n": "the strings change"}, "i18n.lang", whole={"i18n"}) == (
+        "the strings change"
+    )
+
+
 def test_a_cycle_lists_each_members_reason():
     m = model(("app.a.x", "app.b.y"), ("app.b.y", "app.a.x"))
     config = Config(change_reason={"a": "A changes", "b": "B changes"})
@@ -202,15 +241,47 @@ def test_no_notice_without_the_table_or_once_every_component_has_one():
         assert "no_change_reason" not in kinds
 
 
+def nothing_named(name):
+    return Notice(
+        "unknown_component",
+        f"[archview.change_reason] names {name!r}, which is no component here and no "
+        "package imported from outside",
+    )
+
+
 def test_a_key_that_names_nothing_is_a_warning():
-    warnings = broken({**BOTH, "domian": "x"}).warnings
+    assert nothing_named("domian") in broken({**BOTH, "domian": "x"}).warnings
+
+
+def test_a_dotted_key_that_places_nowhere_is_a_warning():
+    warnings = broken({**BOTH, "domian.order": "x", "domain.ordr": "y"}).warnings
+
+    assert nothing_named("domian.order") in warnings
+    assert nothing_named("domain.ordr") in warnings
+
+
+def test_a_part_one_level_down_is_no_typo():
+    kinds = [w.kind for w in broken({**BOTH, "domain.order": "x"}).warnings]
+
+    assert "unknown_component" not in kinds
+
+
+def test_a_part_too_deep_for_any_problem_here_is_a_warning():
+    # The key someone writes in the root file to explain a nested scope's break.
+    m = model(
+        ("app.kitchen.stations.boxing", "app.kitchen.stations.dough"),
+        ("app.front.menu", "app.kitchen.tickets"),
+    )
+    config = Config(change_reason={"kitchen.stations.boxing": "x"})
 
     assert (
         Notice(
             "unknown_component",
-            "[archview.change_reason] names 'domian', which has no modules and nothing imports",
+            "[archview.change_reason] names 'kitchen.stations.boxing', which no problem here "
+            "can name: a part shows as its component and one part below it "
+            "('kitchen.stations'); explain what lies deeper in a rules file closer to it",
         )
-        in warnings
+        in check(m, config).warnings
     )
 
 
@@ -257,6 +328,33 @@ def test_a_baselined_problem_stays_one_line():
 # Between the packages of a workspace
 
 FIXTURE = Path(__file__).parent / "fixtures" / "workspace"
+
+
+def test_a_workspace_key_that_names_no_package_or_component_is_a_warning(tmp_path):
+    shutil.copytree(FIXTURE, tmp_path, dirs_exist_ok=True)
+    (tmp_path / "archview.toml").write_text(
+        textwrap.dedent(
+            """
+            [archview.workspace]
+            packages = ["core", "plugin"]
+
+            [archview.workspace.change_reason]
+            core = "the story rules change"
+            plugin = "a plugin's host changes"
+            "core.model" = "the story model changes"
+            "core.modle" = "x"
+            nope = "y"
+            """
+        )
+    )
+
+    warnings = check_workspace(open_workspace(tmp_path)).between.warnings
+    stray = sorted(w.message for w in warnings if w.kind == "unknown_component")
+    assert stray == [
+        f"[archview.workspace.change_reason] names {name!r}, which is no package of the "
+        "workspace or component of one"
+        for name in ("core.modle", "nope")
+    ]
 
 
 def test_between_packages_the_workspace_table_explains(tmp_path):
