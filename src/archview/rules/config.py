@@ -80,6 +80,7 @@ class WorkspaceRules:
     forbidden: tuple[Forbidden, ...] = ()
     exceptions: tuple[Exemption, ...] = ()
     baseline: str | None = None
+    change_reason: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -107,6 +108,9 @@ class Config:
     metrics: MetricRules = field(default_factory=MetricRules)
     baseline: str | None = None
     workspace: WorkspaceRules | None = None
+    # Each component's (or outside package's) one reason to change, as written: it
+    # explains a broken rule and never allows or forbids anything (ADR 0031).
+    change_reason: dict[str, str] = field(default_factory=dict)
     # The package a nested rules file holds the rules for; its module patterns are read
     # below it (issue #22). None for the root rules.
     scope: str | None = None
@@ -160,6 +164,7 @@ TOP_KEYS = {
     "metrics",
     "baseline",
     "workspace",
+    "change_reason",
 }
 WORKSPACE_KEYS = {
     "packages",
@@ -169,6 +174,7 @@ WORKSPACE_KEYS = {
     "forbidden",
     "exceptions",
     "baseline",
+    "change_reason",
 }
 NESTED_KEYS = frozenset(
     {
@@ -185,6 +191,7 @@ NESTED_KEYS = frozenset(
         "baseline",
         "externals",
         "externals_undeclared",
+        "change_reason",
     }
 )
 ROOT_ONLY_KEYS = frozenset(TOP_KEYS) - NESTED_KEYS
@@ -289,6 +296,7 @@ def parse_config(table: dict[str, Any], where: str = "archview", path: str | Non
         metrics=_metrics(table.get("metrics", {}), f"{where}.metrics"),
         baseline=_optional_str(table, "baseline", where),
         workspace=_workspace(table.get("workspace"), f"{where}.workspace"),
+        change_reason=_change_reason(table.get("change_reason", {}), where),
     )
 
 
@@ -467,6 +475,21 @@ def _kind(item: dict[str, Any], where: str) -> str | None:
     return kind
 
 
+def _change_reason(value: Any, where: str) -> dict[str, str]:
+    """`[where.change_reason]`: one sentence per component or outside package, saying
+    what makes it change. One, never a list: a component with two reasons to change is
+    two components (the Single Responsibility Principle, ADR 0031)."""
+    table = f"{where}.change_reason"
+    if not isinstance(value, dict):
+        raise ConfigError(f'[{table}] must be a table: component = "its one reason to change"')
+    for key, reason in value.items():
+        if isinstance(reason, list):
+            raise ConfigError(f"[{table}] {key}: one reason to change, not a list")
+        if not isinstance(reason, str) or not reason.strip():
+            raise ConfigError(f"[{table}] {key} must be a sentence: what makes {key} change")
+    return dict(value)
+
+
 def _components(value: Any, where: str) -> dict[str, tuple[str, ...]]:
     if not isinstance(value, dict):
         raise ConfigError(f"[{where}] must be a table: component = [module patterns]")
@@ -488,4 +511,5 @@ def _workspace(value: Any, where: str) -> WorkspaceRules | None:
         forbidden=_forbidden(value.get("forbidden", []), f"{where}.forbidden", check_stdlib=False),
         exceptions=_exceptions(value.get("exceptions", []), f"{where}.exceptions"),
         baseline=_optional_str(value, "baseline", where),
+        change_reason=_change_reason(value.get("change_reason", {}), where),
     )
