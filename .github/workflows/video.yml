@@ -6,7 +6,7 @@ on:
   pull_request:
     paths:
       - "video/**"
-      - "examples/pizzeria/**"
+      - "examples/shop/**"
       - "src/archview/ui/**"
       - "src/archview/server/**"
       - ".github/workflows/video.yml"

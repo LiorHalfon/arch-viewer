@@ -4,16 +4,16 @@ The video in the README and in posts about archview, made in code with
 [Remotion](https://www.remotion.dev/), so it can be changed and rendered again when the
 viewer changes, instead of being recorded by hand.
 
-It walks through `examples/pizzeria` in the real viewer: into the kitchen and its
-stations, back up and Find, a glance at a file's source, then most of its time on the
+It walks through `examples/shop` in the real viewer: into the business rules and their
+checkout, back up and Find, a glance at a file's source, then most of its time on the
 metrics (a box's card, the graph coloured by zone, the metrics table). Then the rules
 file the check reads, with the rule that breaks lit, the real `archview check` output,
-and a selected line handing Claude its sentence. Everything it shows comes from archview itself:
+and a selected line handing the agent its sentence. Everything it shows comes from archview itself:
 
-- `npm run assets` analyses the pizzeria and draws each view with the viewer's own
-  `draw.js` into `src/generated/archview.ts`, with the check's output and the stations'
+- `npm run assets` analyses the shop and draws each view with the viewer's own
+  `draw.js` into `src/generated/archview.ts`, with the check's output and the checkout's
   `archview.toml`. CI fails if that file is out of date.
-- It also builds the pizzeria's static demo and has `scripts/capture.mjs` drive the
+- It also builds the shop's static demo and has `scripts/capture.mjs` drive the
   viewer in a headless browser, step by step, saving a screenshot of each step and where
   every box, file and button sat into `public/ui/` and `src/generated/ui.ts`. The scene
   in `src/scenes/App.tsx` plays those back with the mouse, the clicks and a camera that
@@ -27,7 +27,7 @@ video runs as long as it does, and its cuts fall on the song's bars (`src/timeli
 cd video
 npm ci
 npx playwright install chromium-headless-shell   # once, for the capture
-npm run assets                 # draw and capture; again after the pizzeria or the viewer changes
+npm run assets                 # draw and capture; again after the shop or the viewer changes
 npm run studio                 # preview and scrub in the browser
 npm run render                 # every format into video/out/
 npm run render -- --stills     # only PNG stills, two per scene per format, to check

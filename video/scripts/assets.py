@@ -2,12 +2,12 @@
 
     npm run assets        # from video/
 
-Analyses examples/pizzeria with archview itself, gets the three views the video walks
+Analyses examples/shop with archview itself, gets the three views the video walks
 through, the real `archview check` output and the rules file it checks, and has
 scripts/draw.mjs draw each view with the viewer's own drawing code into
 src/generated/archview.ts. CI runs this and fails if the committed file is out of date.
 
-Then it builds the pizzeria's static demo (ADR 0022) and has scripts/capture.mjs drive the
+Then it builds the shop's static demo (ADR 0022) and has scripts/capture.mjs drive the
 real viewer through it in a headless browser, for the scene that shows the viewer itself.
 Those screenshots stay out of git; `npx playwright install chromium-headless-shell` once
 gets the browser.
@@ -23,15 +23,15 @@ from archview.server.snapshot import write_site
 from archview.server.state import ViewerState
 
 VIDEO = Path(__file__).resolve().parent.parent
-DEMO = VIDEO.parent / "examples" / "pizzeria"
-ROOTS = ["pizzeria", "pizzeria.kitchen", "pizzeria.kitchen.stations"]
-RULES = "pizzeria/kitchen/stations/archview.toml"  # the rules file whose break the video shows
+DEMO = VIDEO.parent / "examples" / "shop"
+ROOTS = ["shop", "shop.orders", "shop.orders.checkout"]
+RULES = "shop/orders/checkout/archview.toml"  # the rules file whose break the video shows
 CHECK = "import sys; from archview.cli import main; sys.exit(main())"
 
 
 def main() -> None:
     state = ViewerState(DEMO)
-    views = {root: state.view(None if root == "pizzeria" else root) for root in ROOTS}
+    views = {root: state.view(None if root == "shop" else root) for root in ROOTS}
     check = subprocess.run(
         [sys.executable, "-c", CHECK, "check", "."], capture_output=True, text=True, cwd=DEMO
     )

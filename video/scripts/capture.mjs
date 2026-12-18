@@ -3,7 +3,7 @@
 //
 //   node scripts/capture.mjs <site-folder>     # run by `npm run assets`
 //
-// <site-folder> is the pizzeria's static demo, built by scripts/assets.py. Writes
+// <site-folder> is the shop's static demo, built by scripts/assets.py. Writes
 // public/ui/*.png and src/generated/ui.ts; both stay out of git, since a browser on
 // another system draws the text a pixel or two differently.
 import { createReadStream, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -88,7 +88,7 @@ async function shoot(name, settled = true) {
 
 // The steps, in the order the video shows them. The legend is turned off: at this size
 // it covers boxes, and the video names what it needs to.
-await page.goto(`${url}#/pizzeria`);
+await page.goto(`${url}#/shop`);
 await page.addStyleTag({ url: FONTS });
 await page.addStyleTag({ content: FONT_CSS });
 await page.waitForSelector("#graph g.node");
@@ -96,26 +96,26 @@ await page.evaluate('document.getElementById("opt-legend").click()');
 const away = () => page.mouse.move(VIEWPORT.width - 2, VIEWPORT.height - 2);
 await shoot("top");
 
-await box("pizzeria.kitchen").click();
-await showing("pizzeria.kitchen");
+await box("shop.orders").click();
+await showing("shop.orders");
 await away();
-await shoot("kitchen");
+await shoot("orders");
 
-await box("pizzeria.kitchen.stations").click();
-await showing("pizzeria.kitchen.stations");
+await box("shop.orders.checkout").click();
+await showing("shop.orders.checkout");
 await away();
-await shoot("stations");
+await shoot("checkout");
 
 // Back up with the toolbar's arrow, which sits over the graph: in the tall formats the
 // camera can then keep the arrow, Find and the graph in one frame.
 await page.click("#up");
-await page.waitForFunction('location.hash === "#/pizzeria.kitchen"');
-await box("pizzeria.kitchen.stations").waitFor();
+await page.waitForFunction('location.hash === "#/shop.orders"');
+await box("shop.orders.checkout").waitFor();
 await away();
 await shoot("up");
 
 // Find, one shot per key, so the video can show the name being typed.
-const WORD = "boxing";
+const WORD = "receipt";
 await page.keyboard.press("/");
 await page.waitForSelector("#finder:not([hidden])");
 await shoot("find0");
@@ -127,19 +127,19 @@ for (let i = 1; i <= WORD.length; i++) {
 await page.waitForSelector("#finder li[data-i]");
 
 await page.keyboard.press("Enter");
-await showing("pizzeria.kitchen.stations");
+await showing("shop.orders.checkout");
 await page.waitForSelector("#graph g.node.flash");
 await shoot("found");
 
 // The panel takes room from the graph, which the viewer does not refit; a reader would
 // press Fit, so the capture does.
 const fit = () => page.evaluate('document.getElementById("zoom-fit").click()');
-await page.click('#tree-body .row[data-id="pizzeria.kitchen.stations.boxing"]');
+await page.click('#tree-body .row[data-id="shop.orders.checkout.receipt"]');
 await page.waitForSelector("#panel .source");
 await fit();
 await shoot("source");
 
-await box("pizzeria.kitchen.stations.oven").hover();
+await box("shop.orders.checkout.shipping").hover();
 await page.waitForSelector(".hovercard:not([hidden])");
 await shoot("card");
 
