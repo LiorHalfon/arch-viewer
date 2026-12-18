@@ -30,8 +30,8 @@ a declared dependency structure.
 
 The repo commits its own `archview.toml`. `tests/test_self_check.py` enforces it, and
 GitHub Actions (`.github/workflows/ci.yml`) runs tests, lint and `archview check` on
-every push. `examples/pizzeria` is the demo the README's video is made from;
-`tests/test_examples.py` pins its one cycle and one broken rule.
+every push. `examples/shop` is the demo the README's video is made from (ADR 0030);
+`tests/test_examples.py` pins its roles, its one cycle and its one broken rule.
 
 Read in this order:
 
@@ -66,10 +66,10 @@ Read in this order:
 
 ## Working agreements for sessions
 
-- Work in vertical slices (extract → model → CLI → UI), one feature at a time. Dogfood on `examples/pizzeria` and on any real repo you have.
+- Work in vertical slices (extract → model → CLI → UI), one feature at a time. Dogfood on `examples/shop` and on any real repo you have.
 - Never edit a rules file to make `archview check` pass; fix the code or ask.
 - Update `docs/02-requirements.md` when a requirement changes; record decisions in `docs/decisions/` (ADR style, one file each). Specs and plans are working notes in `docs/superpowers/`, which git ignores.
-- The README's video is made in code in `video/` (ADR 0024). When a change alters what it shows (the pizzeria's views, how the viewer draws them, the check's output), run `npm run assets` in `video/` and commit `src/generated/archview.ts`; CI fails until you do. The same command captures the real viewer for the video's longest scene, so a change to the viewer's page can move what its mouse points at: look at the stills. Replace `docs/images/demo.gif` with `npm run render -- --readme` only when the change is visible in the video, and look at it first: each new GIF adds a few MB to the history.
+- The README's video is made in code in `video/` (ADR 0024). When a change alters what it shows (the shop's views, how the viewer draws them, the check's output), run `npm run assets` in `video/` and commit `src/generated/archview.ts`; CI fails until you do. The same command captures the real viewer for the video's longest scene, so a change to the viewer's page can move what its mouse points at: look at the stills. Replace `docs/images/demo.gif` with `npm run render -- --readme` only when the change is visible in the video, and look at it first: each new GIF adds a few MB to the history.
 
 ## Useful commands
 
@@ -78,15 +78,15 @@ after dependency changes), so code edits here are live everywhere.
 
 ```
 uv run archview graph                              # this repo, as text
-uv run archview graph examples/pizzeria [--json|--dot]
-uv run archview graph examples/pizzeria --root pizzeria.kitchen   # drill down
+uv run archview graph examples/shop [--json|--dot]
+uv run archview graph examples/shop --root shop.orders   # drill down
 archview .                                        # in any repo: the viewer (short for `archview serve .`)
-uv run archview serve examples/pizzeria --watch   # viewer in the browser
+uv run archview serve examples/shop --watch       # viewer in the browser
 uv run archview graph --mermaid | --externals | --hide-tests
 uv run archview metrics                           # Ca, Ce, I, A, D, zone per component
 uv run archview check [--format json] [--update-baseline]   # exit 0 pass, 1 problems, 2 could not run
-uv run archview check examples/pizzeria           # exit 1: the demo's planted cycle and broken rule
-uv run archview serve examples/pizzeria --plan examples/pizzeria/plan.example.toml  # a plan (ADR 0025)
+uv run archview check examples/shop               # exit 1: the demo's planted cycle and broken rule
+uv run archview serve examples/shop --plan examples/shop/plan.example.toml  # a plan (ADR 0025)
 uv run archview why cli networkx                   # also: deps X, rdeps X, cycles [--root X]
 uv run archview init <repo> --config /tmp/rules.toml   # rules kept outside that repo
 uv run archview graph tests/fixtures/ts-sample     # TypeScript (needs node + npm ci there)

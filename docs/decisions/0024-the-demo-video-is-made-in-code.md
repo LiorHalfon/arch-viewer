@@ -2,6 +2,8 @@
 
 Date: 2026-12-13
 
+The pizzeria this names became `examples/shop` (ADR 0030).
+
 ## Status
 
 Accepted. Replaces the recorded GIF and `scripts/record_demo.py`. Revised on 2026-12-14,

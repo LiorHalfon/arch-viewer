@@ -463,29 +463,30 @@ infer from imports. See ADR 0012.
 ## Rules inside a sub-package
 
 The rules file names components, and a component is a direct child of the project
-package. In `examples/pizzeria`, that makes `kitchen` one component, and the stations
-inside `kitchen/stations/` cannot be told apart. Put an `archview.toml` in the
+package. In `examples/shop`, that makes `orders` one component, and the checkout's steps
+inside `orders/checkout/` cannot be told apart. Put an `archview.toml` in the
 directory of the package whose children you want to constrain:
 
 ```toml
-# pizzeria/kitchen/stations/archview.toml
+# shop/orders/checkout/archview.toml
 [archview]
 fail_on_violations = true
 fail_on_cycles = true
 
 [archview.allowed]
-boxing = ["oven"]
-dough = []
-oven = ["toppings"]
-sauce = ["dough"]
-toppings = ["oven", "sauce"]
+cart = []
+discounts = ["cart", "shipping"]
+payment = ["tax"]
+receipt = ["payment"]
+shipping = ["cart", "discounts"]
+tax = ["cart", "discounts", "shipping"]
 ```
 
-`archview init --root pizzeria.kitchen.stations` writes this file from the imports as
-they are today, with `fail_on_cycles = false` and a comment naming the cycle it found.
-The demo then deleted `"dough"` from `boxing`, the rule it breaks, and switched
+`archview init --root shop.orders.checkout` writes this file from the imports as they
+are today, with `fail_on_cycles = false` and a comment naming the cycle it found. The
+demo then deleted `"cart"` from `receipt`, the rule it breaks, and switched
 `fail_on_cycles` on, so the cycle fails too. The root file is unchanged and still sees
-the stations as part of `kitchen`. In a real backend this replaced the 27 component
+the checkout as part of `orders`. In a real backend this replaced the 27 component
 patterns issue #14 needed, and a false cycle through the parent package went with them.
 
 `init --root` refuses `--config`, `--exclude`, `--language` and `--tsconfig` with
@@ -499,13 +500,13 @@ How it works:
   prints it as a section of its own with its own count of problems. The exit code is 1
   if the root or any scope fails.
 - Names in `allowed`, `forbidden`, `layers`, `independent` and `ignored` are the short
-  child names (`oven`). Module patterns in `components` and `exceptions` are read
-  below the scope too, so `oven.*` in `pizzeria/kitchen/stations/archview.toml` means
-  `pizzeria.kitchen.stations.oven.*`. A pattern that starts with the scope's own name is
-  read in full, so `pizzeria.kitchen.stations.oven.*` still works. A pattern that matches
-  no module says where it was read: `matches no module below pizzeria.kitchen.stations`.
+  child names (`payment`). Module patterns in `components` and `exceptions` are read
+  below the scope too, so `payment.*` in `shop/orders/checkout/archview.toml` means
+  `shop.orders.checkout.payment.*`. A pattern that starts with the scope's own name is
+  read in full, so `shop.orders.checkout.payment.*` still works. A pattern that matches
+  no module says where it was read: `matches no module below shop.orders.checkout`.
 - A scope's own `__init__.py`, when it imports or is imported, is a component named
-  after the full scope id, `"pizzeria.kitchen.stations"` here. This is the way a project's
+  after the full scope id, `"shop.orders.checkout"` here. This is the way a project's
   root module is a component named after the project. Leave it out of `allowed` and
   `check` reports it as `undeclared`.
 - A nested file holds rule keys only. `package`, `language`, `tsconfig`,
@@ -649,11 +650,11 @@ package. Then:
 5. Once you agree, the agent implements the plan. As it builds, planned items that now
    exist in the code are drawn as code. Delete the plan file when it is done.
 
-`examples/pizzeria/plan.example.toml` is an example: a slicer station between the oven
-and the boxing station, and the boxing station's planted import of dough removed.
-`archview serve examples/pizzeria --plan examples/pizzeria/plan.example.toml` shows it.
-The slicer is not in the stations' rules, so its lines show orange: before it is built,
-a human has to decide what the slicer may import.
+`examples/shop/plan.example.toml` is an example: a loyalty step between payment and the
+receipt, and the receipt's planted import of the cart removed.
+`archview serve examples/shop --plan examples/shop/plan.example.toml` shows it. The
+loyalty step is not in the checkout's rules, so its lines show orange: before it is
+built, a human has to decide what it may import.
 
 ## Asking it (agents and humans)
 
@@ -661,7 +662,7 @@ a human has to decide what the slicer may import.
 archview why domain infra             # the imports behind domain -> infra, or the shortest chain
 archview deps services                # what services imports (--externals adds third-party packages)
 archview rdeps services.pricing       # who imports it; also works for externals: rdeps requests
-archview cycles [--root kitchen]      # every cycle at every level, as a path with its imports
+archview cycles [--root orders]       # every cycle at every level, as a path with its imports
 ```
 
 Names can be full (`pkg.domain`) or relative to the package (`domain`), here and in

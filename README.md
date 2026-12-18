@@ -13,7 +13,7 @@ You write down which parts of your code may import which. `archview check` reads
 real imports and fails, with the file and the line, as soon as a change crosses that
 line. It holds an agent on its fortieth edit to the same rules as you on your first.
 
-![The demo on examples/pizzeria: the viewer goes from the packages into the kitchen and its stations, finds a module, opens its source, shows a box's metrics, colours the graph by zone and lists every component's metrics; then the rules file, archview check failing on the rule that breaks, and the sentence Claude gets for the selected line](https://raw.githubusercontent.com/LiorHalfon/arch-viewer/main/docs/images/demo.gif)
+![The demo on examples/shop: the viewer goes from the components into the business rules and their checkout, finds a module, opens its source, shows a box's metrics, colours the graph by zone and lists every component's metrics; then the rules file, archview check failing on the rule that breaks, and the sentence the agent gets for the selected line](https://raw.githubusercontent.com/LiorHalfon/arch-viewer/main/docs/images/demo.gif)
 
 [Try it in your browser](https://liorhalfon.github.io/arch-viewer/): the same demo, live,
 with nothing to install.
@@ -57,11 +57,11 @@ The demo from the video is in this repo:
 
 ```bash
 git clone https://github.com/LiorHalfon/arch-viewer && cd arch-viewer
-archview examples/pizzeria
+archview examples/shop
 ```
 
-Or open it [in the browser](https://liorhalfon.github.io/arch-viewer/#/pizzeria.kitchen.stations)
-at the kitchen's stations, where the cycle and the broken rule are.
+Or open it [in the browser](https://liorhalfon.github.io/arch-viewer/#/shop.orders.checkout)
+at the checkout, where the cycle and the broken rule are.
 
 ## Hold agents to it
 
@@ -72,19 +72,19 @@ at the kitchen's stations, where the cycle and the broken rule are.
 3. Run the check where an agent can't skip it: CI, pre-commit, and Claude Code's Stop
    hook, which hands the failure back to the agent before it can finish.
 
-In the demo, the rules for the kitchen's assembly line say `boxing` takes pizzas from
-the `oven` only. The code disagrees, and `toppings` and `oven` import each other:
+In the demo, the rules for the checkout say the `receipt` takes the order from
+`payment` only. The code disagrees, and `discounts` and `shipping` import each other:
 
 ```
-$ archview check examples/pizzeria
-pizzeria.kitchen.stations (pizzeria/kitchen/stations/archview.toml)  2 problems
-  VIOLATION boxing -> dough (1 import) not allowed by [archview.allowed.boxing]
-    pizzeria/kitchen/stations/boxing.py:3  from pizzeria.kitchen.stations.dough import stretch
-    hint: boxing may import only: oven. Move the code that needs dough, go through an allowed component, or ask a human to change the rule.
-  CYCLE oven -> toppings -> oven (2 edges)
-    pizzeria/kitchen/stations/oven.py:3      from pizzeria.kitchen.stations.toppings import top
-    pizzeria/kitchen/stations/toppings.py:5  from pizzeria.kitchen.stations import oven  [pizzeria.kitchen.stations.oven]
-    hint: break the cycle where it is thinnest: oven -> toppings (1 import) - invert that dependency or move the code.
+$ archview check examples/shop
+shop.orders.checkout (shop/orders/checkout/archview.toml)  2 problems
+  VIOLATION receipt -> cart (1 import) not allowed by [archview.allowed.receipt]
+    shop/orders/checkout/receipt.py:3  from shop.orders.checkout.cart import Cart
+    hint: receipt may import only: payment. Move the code that needs cart, go through an allowed component, or ask a human to change the rule.
+  CYCLE discounts -> shipping -> discounts (2 edges)
+    shop/orders/checkout/discounts.py:3  from shop.orders.checkout import shipping  [shop.orders.checkout.shipping]
+    shop/orders/checkout/shipping.py:3   from shop.orders.checkout import discounts  [shop.orders.checkout.discounts]
+    hint: break the cycle where it is thinnest: discounts -> shipping (1 import) - invert that dependency or move the code.
 2 problems in 7 components and 1 nested scope. exit 1
 ```
 
@@ -109,8 +109,8 @@ instead of guessing: `archview why A B`, `archview deps X`, `archview rdeps X`,
 - Scroll to pan and Cmd or Ctrl with the wheel (or a pinch) to zoom, as in Figma and
   Miro; Space and drag pans too. `?` lists the shortcuts.
 - `archview serve --watch` redraws as the code changes.
-- Every box and line describes itself in a sentence, such as `boxing imports dough: 1 import,
-  breaks a rule (pizzeria.kitchen.stations.boxing → pizzeria.kitchen.stations.dough)`. Select
+- Every box and line describes itself in a sentence, such as `receipt imports cart: 1 import,
+  breaks a rule (shop.orders.checkout.receipt → shop.orders.checkout.cart)`. Select
   one in an agent's browser, say what is wrong with it, and the agent knows exactly what you
   mean.
 - A plan before the code: `archview . --plan /tmp/plan-<feature>.toml` draws the
