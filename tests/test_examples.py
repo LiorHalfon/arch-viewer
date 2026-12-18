@@ -77,6 +77,29 @@ def test_the_business_rules_keep_their_parts_apart(project):
     }
 
 
+TOP = {
+    ("analytics", "posthog"),
+    ("api", "analytics"),
+    ("api", "fastapi"),
+    ("api", "orders"),
+    ("api", "pydantic"),
+    ("api", "reports"),
+    ("db", "orders"),
+    ("db", "sqlalchemy"),
+    ("main", "analytics"),
+    ("main", "api"),
+    ("main", "db"),
+    ("main", "payments"),
+    ("payments", "orders"),
+    ("payments", "stripe"),
+    ("reports", "orders"),
+}
+
+
+def test_the_business_rules_are_in_the_middle_and_the_frameworks_at_the_edge(project):
+    assert edges(project.model, "shop", externals=True) == TOP
+
+
 def test_the_business_rules_import_nothing_else(project):
     assert not any(source == "orders" for source, _ in edges(project.model, "shop", True))
 

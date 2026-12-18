@@ -10,6 +10,10 @@ fail_on_violations = true
 fail_on_cycles = true
 
 [archview.allowed]
+analytics = []
+api = ["analytics", "orders", "reports"]
 db = ["orders"]
+main = ["analytics", "api", "db", "payments"]
 orders = []
 payments = ["orders"]
+reports = ["orders"]
