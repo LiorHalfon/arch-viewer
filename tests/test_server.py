@@ -552,7 +552,7 @@ def test_watch_notices_a_broken_nested_rules_file_being_fixed(nested_repo):
     assert state._signature() != before
 
 
-# A broken line names its rules and why they exist (ADR 0030)
+# A broken line names its rules and why they matter (ADR 0031)
 
 
 def test_a_broken_line_names_its_rule_and_reason(repo, capsys):

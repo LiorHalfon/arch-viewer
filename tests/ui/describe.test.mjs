@@ -64,7 +64,7 @@ test("a planned line will be added, keeping its problems; a removed one will be 
   assert.equal(describeEdge(gone, short), "boxing imports dough: 1 import (shop.boxing → shop.dough) will be removed");
 });
 
-test("a line that breaks a rule ends with why the rule exists, when the rules say (ADR 0030)", () => {
+test("a line that breaks a rule ends with why the rule matters, when the rules say (ADR 0031)", () => {
   const short = (id) => id.split(".").pop();
   const why = "Boxing gets the pizza from the oven, never from the dough.";
   const broken = edge({ source: "shop.boxing", target: "shop.dough", violation: true, rules: [{ rule: "archview.allowed.boxing", reason: why }] });

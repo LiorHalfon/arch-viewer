@@ -14,7 +14,7 @@ test("a line's card names the two boxes and its imports", () => {
   assert.doesNotMatch(html, /class="rule"/);
 });
 
-test("a broken line's card names each rule it breaks and why the rule exists (ADR 0030)", () => {
+test("a broken line's card names each rule it breaks and why that matters (ADR 0031)", () => {
   const rules = [
     { rule: "archview.allowed.boxing", reason: "Boxing gets the pizza from the oven." },
     { rule: "archview.forbidden", reason: null },

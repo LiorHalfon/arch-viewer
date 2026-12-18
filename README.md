@@ -89,7 +89,8 @@ pizzeria.kitchen.stations (pizzeria/kitchen/stations/archview.toml)  2 problems
 ```
 
 Each problem names the file, the line and a way out, and the hint is written for an
-agent: fix the code, or ask a human to change the rule. A short paragraph in your
+agent: fix the code, or ask a human to change the rule. Give each component its one
+reason to change, and `check` tells the agent what a broken rule would tie together. A short paragraph in your
 `CLAUDE.md` or `AGENTS.md` says the same, and points the agent at questions it can ask
 instead of guessing: `archview why A B`, `archview deps X`, `archview rdeps X`,
 `archview cycles`. The paragraph, the hook and the full rules reference are in

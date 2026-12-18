@@ -73,7 +73,9 @@ archview check           # passes straight away
 ```
 
 Then open `archview.toml` and **delete the dependencies that should not exist**. From
-then on the check fails until the code matches the design. To try rules without
+then on the check fails until the code matches the design. Then say what makes each
+component change ([below](#saying-why-a-rule-matters)), and `check` tells whoever breaks
+a rule what the import would tie together. To try rules without
 touching a repo, keep them elsewhere: `archview init <repo> --config /tmp/rules.toml`
 and `archview check <repo> --config /tmp/rules.toml`.
 
@@ -122,6 +124,11 @@ imported = "shop.api"
 kind = "type_only"                    # exempts only a type-checking-only import; a value import still fails
 reason = "a screen may name the shape of a prop it receives, never call the API"
 
+[archview.change_reason]              # optional: each component's one reason to change
+domain = "when the business changes its rules"
+api = "when the HTTP API changes"
+openai = "when the model vendor changes its API"   # outside packages too
+
 [archview.components]                 # dotted globs; a package pattern covers its subtree
 adapters = ["shop.db", "shop.http_*"]
 
@@ -132,6 +139,38 @@ ignore = ["common"]
 ```
 
 Unknown keys are errors with a suggestion.
+
+### Saying why a rule matters
+
+Give each component its one reason to change: what makes its code change. When a rule
+breaks, `check` puts the two ends' reasons side by side, so the agent that broke it sees
+what the import would tie together:
+
+```
+VIOLATION domain -> infra (1 import) not allowed by [archview.allowed.domain]
+  shop/domain/order.py:4  from shop.infra.db import session
+  why: domain changes when the business changes its rules.
+       infra changes when we change how orders are stored.
+       With this import, domain may have to change when we change how orders are stored.
+  hint: domain may import only: nothing. Move the code that needs infra, go through an allowed component, or ask a human to change the rule.
+```
+
+`--format json` gives the same sentences as `reason`, one per line. The viewer shows them
+on a broken line's hover card and in the rules panel.
+
+- One reason per key, written "when ...". A list is an error: a component with two
+  reasons to change is two components (the Single Responsibility Principle).
+- A key may name a component or a package outside the project. The imported side's
+  reason does most of the work, since it is what the import ties you to, so describe
+  first what your components should not be tied to: the database, the web framework, a
+  vendor.
+- It explains and never decides: `allowed`, `externals` and `forbidden` stay the rules.
+- A part (`domain.order`) uses its component's reason unless it has its own key.
+- Reasons are optional. Once a file has the table, `check` names the components it
+  leaves without one in a warning, and a key that names nothing is a warning too.
+- Nested rules files take the table too, and a workspace takes
+  `[archview.workspace.change_reason]` for its packages. `archview init` writes none
+  (ADR 0031).
 
 `[archview.allowed]` and `[archview.externals]` sit next to each other in every rules
 file and mean opposite things for the same shape of gap. **A component missing from
