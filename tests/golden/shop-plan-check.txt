@@ -1,0 +1,17 @@
+shop.orders.checkout (shop/orders/checkout/archview.toml)  3 problems
+  UNDECLARED loyalty is not in [archview.allowed]
+    examples/shop/plan.example.toml:12  planned: shop.orders.checkout.loyalty imports shop.orders.checkout.payment
+    hint: loyalty is not declared in [archview.allowed]; a human decides what a new component may import - ask before adding it.
+  VIOLATION receipt -> loyalty (1 import) not allowed by [archview.allowed.receipt]
+    examples/shop/plan.example.toml:16  planned: shop.orders.checkout.receipt imports shop.orders.checkout.loyalty
+    hint: receipt may import only: payment. Move the code that needs loyalty, go through an allowed component, or ask a human to change the rule.
+  CYCLE discounts -> shipping -> discounts (2 edges)
+    shop/orders/checkout/discounts.py:3  from shop.orders.checkout import shipping  [shop.orders.checkout.shipping]
+    shop/orders/checkout/shipping.py:3   from shop.orders.checkout import discounts  [shop.orders.checkout.discounts]
+    hint: break the cycle where it is thinnest: discounts -> shipping (1 import) - invert that dependency or move the code.
+planned, not built (examples/shop/plan.example.toml):
+  component shop.orders.checkout.loyalty
+  import shop.orders.checkout.loyalty -> shop.orders.checkout.payment
+  import shop.orders.checkout.receipt -> shop.orders.checkout.loyalty
+  remove shop.orders.checkout.receipt -> shop.orders.checkout.cart
+3 problems in 7 components and 1 nested scope. exit 1

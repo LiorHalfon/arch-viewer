@@ -1,0 +1,22 @@
+# An EXAMPLE plan, not loaded by default. Try it with:
+#   archview serve examples/shop --plan examples/shop/plan.example.toml
+#   archview check examples/shop --plan examples/shop/plan.example.toml
+#
+# A real plan lives outside the repo, such as /tmp/plan-<feature>.toml, so two sessions
+# never share one (docs/06-using-archview-in-a-repo.md, "Planning with an agent").
+
+[[component]]
+id = "shop.orders.checkout.loyalty"
+note = "points earned on the paid order, printed on the receipt"
+
+[[import]]
+from = "shop.orders.checkout.loyalty"
+to = "shop.orders.checkout.payment"
+
+[[import]]
+from = "shop.orders.checkout.receipt"
+to = "shop.orders.checkout.loyalty"
+
+[[remove]]
+from = "shop.orders.checkout.receipt"
+to = "shop.orders.checkout.cart"
