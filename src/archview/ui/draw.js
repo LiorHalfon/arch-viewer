@@ -82,7 +82,7 @@ function drawEdge(edge, route, weighted, exporting, nameOf) {
   const struck = edge.removing ? strike(g.label).replace("/>", exporting ? ` stroke="${P["--removing"]}" stroke-width="1.5"/>` : "/>") : "";
   return `<g class="${cls}" data-source="${esc(edge.source)}" data-target="${esc(edge.target)}" data-count="${edge.count}"`
     + `${status ? ` data-status="${status}"` : ""}${planAttr(edge)} role="img" aria-label="${said}">`
-    + `<title>${said}</title>`
+    + (exporting ? `<title>${said}</title>` : "")  // on screen the hover card says it
     + (exporting ? "" : `<path class="hit" d="${g.d}"/>`)
     + `<path class="line" d="${g.d}"${stroke}${look.line}/>`
     + (g.arrow ? `<polygon class="arrow" points="${g.arrow}"${look.arrow}/>` : "")

@@ -382,6 +382,8 @@ button.icon:hover { border-color: var(--accent); }
 .hovercard .zone-pain { background: var(--pain); }
 .hovercard .zone-useless { background: var(--useless); }
 .hovercard .tip { color: var(--muted); font-size: 11.5px; border-top: 1px solid var(--border); padding-top: 6px; }
+.hovercard .rule { color: var(--violation); font-size: 11.5px; font-weight: 600; margin-top: 6px; word-break: break-all; }
+.hovercard .why { margin: 2px 0 4px; white-space: pre-line; }
 
 /* quick find */
 .finder { position: absolute; z-index: 7; top: 10px; left: 10px; width: min(380px, calc(100% - 20px)); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / .18); overflow: hidden; }
@@ -491,6 +493,9 @@ table.metrics tbody tr:hover { background: var(--focus); }
 .problem.known { border-left-color: var(--muted); opacity: .8; }
 .problem .head { font-weight: 600; font-size: 13px; }
 .problem .hint { font-size: 12px; color: var(--muted); margin: 4px 0; }
+.problem .reason, .line-rule .reason { font-size: 12px; margin: 4px 0; white-space: pre-line; }
+.line-rule { border-left: 3px solid var(--violation); padding: 2px 0 2px 8px; margin-bottom: 10px; }
+.problem .reason b { font-weight: 600; }
 .imports li.violation { border-left: 3px solid var(--violation); }
 .badge.warn { background: transparent; border: 1px solid var(--violation); color: var(--violation); }
 .badge.flag { background: var(--focus); color: var(--muted); }

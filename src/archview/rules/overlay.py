@@ -8,7 +8,7 @@ from archview.model.view import View
 from archview.rules.check import Report
 
 ImportKey = tuple[str, str, int]
-BrokenRule = tuple[str, str | None]  # the rule's name and why it exists (ADR 0030)
+BrokenRule = tuple[str, str | None]  # the rule's name and why it matters (ADR 0031)
 RULE_KINDS = ("not_allowed", "forbidden", "undeclared")
 
 

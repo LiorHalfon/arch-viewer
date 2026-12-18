@@ -44,8 +44,16 @@ export function describeNode(node, edges = []) {
   return [`${head}: ${links(node, edges)}.`, ...notes].join(" ");
 }
 
+// Why the rules a line breaks matter, when the rules file says (ADR 0031): " Why: …".
+// A why comes one sentence per line; a sentence for one reader runs them together.
+function why(edge) {
+  const reasons = (edge.rules || []).map((r) => r.reason && r.reason.split("\n").join(" ")).filter(Boolean);
+  return reasons.length ? `. Why: ${reasons.map((r) => (/[.!?]$/.test(r) ? r : `${r}.`)).join(" ")}` : "";
+}
+
 // "toppings imports oven: 1 import, in a cycle
 //  (pizzeria.kitchen.stations.toppings → pizzeria.kitchen.stations.oven)"
+// "boxing imports dough: 1 import, breaks a rule (… → …). Why: <the rule's reason>"
 // "boxing imports dough: 1 import (… → …) will be removed"
 export function describeEdge(edge, nameOf = (id) => id) {
   const flags = edge.removing ? [] : [
@@ -56,8 +64,8 @@ export function describeEdge(edge, nameOf = (id) => id) {
   ].filter(Boolean);
   const head = `${nameOf(edge.source)} imports ${nameOf(edge.target)}: ${plural(edge.count, "import")}`;
   const sentence = `${[head, ...flags].join(", ")} (${edge.source} → ${edge.target})`;
-  if (edge.planned) return `planned: ${sentence} will be added`;
-  return edge.removing ? `${sentence} will be removed` : sentence;
+  if (edge.planned) return `planned: ${sentence} will be added${why(edge)}`;
+  return edge.removing ? `${sentence} will be removed` : `${sentence}${why(edge)}`;
 }
 
 // "add" for what a plan adds, "remove" for what it takes out, or null: the value of an
