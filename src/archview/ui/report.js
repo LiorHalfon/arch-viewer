@@ -149,6 +149,7 @@ export async function openRules() {
     return `<div class="problem ${p.fails ? "" : "known"}">
       <div class="head">${esc(p.kind.replace("_", " "))}: ${esc(what)}${status}</div>
       <div class="sub">${esc(p.rule)} · ${plural(p.count, p.kind === "cycle" ? "edge" : "import")}${known}</div>
+      ${p.reason ? `<div class="reason"><b>Why:</b> ${esc(p.reason)}</div>` : ""}
       <div class="hint">${esc(p.hint)}</div>
       ${p.imports.length ? `<ul class="imports" data-p="${i}">${importItems(p.imports.slice(0, 20), true)}</ul>` : ""}
     </div>`;

@@ -550,3 +550,69 @@ def test_watch_notices_a_broken_nested_rules_file_being_fixed(nested_repo):
     rules.write_text(good)
 
     assert state._signature() != before
+
+
+# A broken line names its rules and why they matter (ADR 0031)
+
+
+def test_a_broken_line_names_its_rule_and_reason(repo, capsys):
+    rules_with_one_violation(repo)
+    rules = repo / "archview.toml"
+    rules.write_text(
+        rules.read_text() + "\n[archview.change_reason]\n"
+        'api = "when the HTTP API changes"\nservices = "when the business changes"\n'
+    )
+    reason = (
+        "api changes when the HTTP API changes.\n"
+        "services changes when the business changes.\n"
+        "With this import, api may have to change when the business changes."
+    )
+
+    view = client_for(repo).get("/api/view").json()
+
+    by_pair = {(e["source"], e["target"]): e["rules"] for e in view["edges"]}
+    assert by_pair[("sample.api", "sample.services")] == [
+        {"rule": "archview.allowed.api", "reason": reason}
+    ]
+    assert all(r == [] for pair, r in by_pair.items() if pair != ("sample.api", "sample.services"))
+
+
+def test_a_broken_line_without_a_reason_still_names_its_rule(repo, capsys):
+    rules_with_one_violation(repo)
+
+    view = client_for(repo).get("/api/view").json()
+
+    [broken] = [e for e in view["edges"] if e["violation"]]
+    assert broken["rules"] == [{"rule": "archview.allowed.api", "reason": None}]
+
+
+def test_a_nested_scopes_broken_line_carries_its_reason(nested_repo):
+    rules = nested_repo / "shop" / "services" / "archview.toml"
+    rules.write_text(
+        rules.read_text() + '\n[archview.change_reason]\nprint = "when the print layout changes"\n'
+    )
+
+    view = client_for(nested_repo).get("/api/view", params={"root": "shop.services"}).json()
+
+    [broken] = [e for e in view["edges"] if e["violation"]]
+    assert broken["rules"] == [
+        {"rule": "archview.allowed.print", "reason": "print changes when the print layout changes."}
+    ]
+
+
+def test_the_top_view_names_a_cross_package_rule_and_reason(workspace_repo):
+    (workspace_repo / "archview.toml").write_text(
+        '[archview.workspace]\npackages = ["core", "plugin"]\n\n'
+        "[archview.workspace.allowed]\ncore = []\nplugin = []\n\n"
+        '[archview.workspace.change_reason]\nplugin = "when a plugin\'s host changes"\n'
+    )
+
+    view = client_for(workspace_repo).get("/api/view").json()
+
+    rules = {(e["source"], e["target"]): e["rules"] for e in view["edges"]}
+    assert rules[("plugin", "core")] == [
+        {
+            "rule": "archview.workspace.allowed.plugin",
+            "reason": "plugin changes when a plugin's host changes.",
+        }
+    ]

@@ -63,3 +63,28 @@ test("a planned line will be added, keeping its problems; a removed one will be 
   const gone = edge({ source: "shop.boxing", target: "shop.dough", removing: true, violation: true });
   assert.equal(describeEdge(gone, short), "boxing imports dough: 1 import (shop.boxing → shop.dough) will be removed");
 });
+
+test("a line that breaks a rule ends with why the rule matters, when the rules say (ADR 0031)", () => {
+  const short = (id) => id.split(".").pop();
+  const why = "Boxing gets the pizza from the oven, never from the dough.";
+  const broken = edge({ source: "shop.boxing", target: "shop.dough", violation: true, rules: [{ rule: "archview.allowed.boxing", reason: why }] });
+  assert.equal(describeEdge(broken, short), `boxing imports dough: 1 import, breaks a rule (shop.boxing → shop.dough). Why: ${why}`);
+  const two = edge({ violation: true, rules: [{ rule: "a", reason: "one" }, { rule: "b", reason: "two." }, { rule: "c", reason: null }] });
+  assert.equal(describeEdge(two, short), "oven imports toppings: 1 import, breaks a rule (shop.oven → shop.toppings). Why: one. two.");
+  const silent = edge({ violation: true, rules: [{ rule: "archview.allowed.oven", reason: null }] });
+  assert.equal(describeEdge(silent, short), "oven imports toppings: 1 import, breaks a rule (shop.oven → shop.toppings)");
+});
+
+test("a removed line gives no reason: it will no longer break the rule", () => {
+  const gone = edge({ removing: true, violation: true, rules: [{ rule: "a", reason: "one" }] });
+  assert.equal(describeEdge(gone), "shop.oven imports shop.toppings: 1 import (shop.oven → shop.toppings) will be removed");
+});
+
+test("a why of several lines reads as one sentence after Why:", () => {
+  const reason = "oven changes when A.\ntoppings changes when B.\nWith this import, oven may have to change when B.";
+  const e = edge({ violation: true, rules: [{ rule: "r", reason }] });
+  assert.equal(
+    describeEdge(e, (id) => id.split(".").pop()),
+    "oven imports toppings: 1 import, breaks a rule (shop.oven → shop.toppings). Why: oven changes when A. toppings changes when B. With this import, oven may have to change when B.",
+  );
+});

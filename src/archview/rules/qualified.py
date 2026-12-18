@@ -119,6 +119,23 @@ def names_of(config: Config, model: Model, components: ComponentMap, present: tu
     return names
 
 
+def places(name: str, names: Names, model: Model, components: ComponentMap) -> bool:
+    """Whether qualified `name` names a module or package of the component it starts
+    with: what `_place` requires of a rule's name, asked without raising."""
+    if not names.qualified(name) or owner(name) not in names.components:
+        return False
+    module = next(
+        (n.id for n in model.nodes if n.kind != "external" and names.relative(n.id) == name),
+        None,
+    )
+    return module is not None and components.of(module) == owner(name)
+
+
+def rule_names(config: Config) -> set[str]:
+    """Every name an `allowed` value or a `forbidden` rule of `config` uses."""
+    return {name for _, name in _used(config)}
+
+
 def _used(config: Config) -> list[tuple[str, str]]:
     """(key, name) for every name in an `allowed` value or a `forbidden` rule."""
     table = config.table
