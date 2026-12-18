@@ -5,6 +5,7 @@
 // (onPlace), so this module needs nothing above it. The breadcrumbs live here too.
 
 import { planFromParam, planParam } from "./plan.js";
+import { bakedPlace } from "./snapshot.js";
 import { $, sep, state } from "./state.js";
 import { esc } from "./text.js";
 
@@ -25,10 +26,12 @@ export function placeFromHash(hash, project) {
   return { root: root || project, package: root ? query.get("package") : null, plan: planFromParam(query.get("plan")) };
 }
 
-// Where the hash points. A static snapshot answers no plan (ADR 0022), so it drops one.
+// Where the hash points. A static snapshot answers no plan (ADR 0022), so it drops one,
+// and a place it has no answer for opens its top.
 export function here() {
   const place = placeFromHash(location.hash, state.project.project);
-  return state.snapshot ? { ...place, plan: null } : place;
+  if (!state.snapshot) return place;
+  return bakedPlace({ ...place, plan: null }, state.snapshot.answers, state.project.project);
 }
 
 let showPlace = () => {};

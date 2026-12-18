@@ -18,11 +18,11 @@ from tests.builders import model
 from tests.typescript_support import TS_SAMPLE, requires_typescript
 
 ROOT = Path(__file__).parent.parent
-PIZZERIA = ROOT / "examples" / "pizzeria"
-EXAMPLE = PIZZERIA / "plan.example.toml"
+SHOP = ROOT / "examples" / "shop"
+EXAMPLE = SHOP / "plan.example.toml"
 WORKSPACE = Path(__file__).parent / "fixtures" / "workspace"
 GOLDEN = Path(__file__).parent / "golden"
-STATIONS = "pizzeria.kitchen.stations"
+CHECKOUT = "shop.orders.checkout"
 
 
 def golden(name: str, actual: str) -> None:
@@ -34,8 +34,8 @@ def golden(name: str, actual: str) -> None:
 
 
 @pytest.fixture(scope="module")
-def pizzeria():
-    return open_project(PIZZERIA)
+def shop():
+    return open_project(SHOP)
 
 
 def plan_file(tmp_path: Path, text: str) -> Path:
@@ -44,8 +44,8 @@ def plan_file(tmp_path: Path, text: str) -> Path:
     return path
 
 
-def applied(pizzeria, text: str):
-    return apply_plan(pizzeria.model, parse_plan(text, "plan.toml"))
+def applied(shop, text: str):
+    return apply_plan(shop.model, parse_plan(text, "plan.toml"))
 
 
 # ---------- reading ----------
@@ -53,15 +53,15 @@ def applied(pizzeria, text: str):
 
 def test_the_example_plan_reads_with_the_line_of_each_entry():
     plan = load_plan(EXAMPLE)
-    assert [(c.id, c.line) for c in plan.components] == [(f"{STATIONS}.slicer", 8)]
+    assert [(c.id, c.line) for c in plan.components] == [(f"{CHECKOUT}.loyalty", 8)]
     assert [(i.source, i.target, i.line) for i in plan.imports] == [
-        (f"{STATIONS}.slicer", f"{STATIONS}.oven", 12),
-        (f"{STATIONS}.boxing", f"{STATIONS}.slicer", 16),
+        (f"{CHECKOUT}.loyalty", f"{CHECKOUT}.payment", 12),
+        (f"{CHECKOUT}.receipt", f"{CHECKOUT}.loyalty", 16),
     ]
     assert [(r.source, r.target, r.line) for r in plan.removes] == [
-        (f"{STATIONS}.boxing", f"{STATIONS}.dough", 20)
+        (f"{CHECKOUT}.receipt", f"{CHECKOUT}.cart", 20)
     ]
-    assert plan.components[0].note == "slices the baked pizza before it is boxed"
+    assert plan.components[0].note == "points earned on the paid order, printed on the receipt"
 
 
 @pytest.mark.parametrize(
@@ -100,74 +100,73 @@ def test_a_missing_plan_file_is_a_plan_error(tmp_path):
     ("text", "message"),
     [
         (
-            '[[component]]\nid = "slicer"\n',
-            r"not below pizzeria; give its full id, such as pizzeria.slicer",
+            '[[component]]\nid = "loyalty"\n',
+            r"not below shop; give its full id, such as shop.loyalty",
         ),
         (
-            '[[component]]\nid = "pizzeria.bakery.slicer"\n',
-            r"goes in pizzeria.bakery, which is neither in the code",
+            '[[component]]\nid = "shop.warehouse.loyalty"\n',
+            r"goes in shop.warehouse, which is neither in the code",
         ),
         (
-            f'[[component]]\nid = "{STATIONS}.oven.door"\n',
-            r"goes in pizzeria.kitchen.stations.oven, which is a module",
+            f'[[component]]\nid = "{CHECKOUT}.payment.retry"\n',
+            r"goes in shop.orders.checkout.payment, which is a module",
         ),
         (
-            '[[component]]\nid = "pizzeria.x"\n[[component]]\nid = "pizzeria.x"\n',
-            r"plan.toml:3: component pizzeria.x is listed twice",
+            '[[component]]\nid = "shop.x"\n[[component]]\nid = "shop.x"\n',
+            r"plan.toml:3: component shop.x is listed twice",
         ),
         (
-            '[[import]]\nfrom = "pizzeria.nope"\nto = "pizzeria.menu"\n',
-            r"from = 'pizzeria.nope' is neither a module or package",
+            '[[import]]\nfrom = "shop.nope"\nto = "shop.orders"\n',
+            r"from = 'shop.nope' is neither a module or package",
         ),
         (
-            '[[import]]\nfrom = "pizzeria.menu"\nto = "pizzeria.nope"\n',
-            r"to = 'pizzeria.nope' is neither",
+            '[[import]]\nfrom = "shop.orders"\nto = "shop.nope"\n',
+            r"to = 'shop.nope' is neither",
         ),
         (
-            '[[import]]\nfrom = "pizzeria.menu"\nto = "pizzeria.menu"\n',
-            r"pizzeria.menu cannot import itself",
+            '[[import]]\nfrom = "shop.orders"\nto = "shop.orders"\n',
+            r"shop.orders cannot import itself",
         ),
         (
-            '[[import]]\nfrom = "pizzeria.menu"\nto = "pizzeria.orders"\n' * 2,
-            r"pizzeria.menu -> pizzeria.orders is listed twice",
+            '[[import]]\nfrom = "shop.orders"\nto = "shop.api"\n' * 2,
+            r"shop.orders -> shop.api is listed twice",
         ),
         (
-            '[[remove]]\nfrom = "pizzeria.menu"\nto = "pizzeria.orders"\n',
-            r"the code has no import from pizzeria.menu to pizzeria.orders to remove",
+            '[[remove]]\nfrom = "shop.orders"\nto = "shop.api"\n',
+            r"the code has no import from shop.orders to shop.api to remove",
         ),
         (
-            '[[component]]\nid = "pizzeria.x"\n'
-            '[[remove]]\nfrom = "pizzeria.x"\nto = "pizzeria.menu"\n',
-            r"\[\[remove\]\] from = 'pizzeria.x' is only in the plan",
+            '[[component]]\nid = "shop.x"\n[[remove]]\nfrom = "shop.x"\nto = "shop.orders"\n',
+            r"\[\[remove\]\] from = 'shop.x' is only in the plan",
         ),
-        ('[[import]]\nfrom = "requests"\nto = "pizzeria.menu"\n', r"from = 'requests' is neither"),
+        ('[[import]]\nfrom = "requests"\nto = "shop.orders"\n', r"from = 'requests' is neither"),
     ],
 )
-def test_every_name_in_a_plan_must_be_in_the_code_or_the_plan(pizzeria, text, message):
+def test_every_name_in_a_plan_must_be_in_the_code_or_the_plan(shop, text, message):
     with pytest.raises(PlanError, match=message):
-        applied(pizzeria, text)
+        applied(shop, text)
 
 
-def test_a_plan_adds_its_components_and_imports_and_takes_out_its_removals(pizzeria):
-    result = apply_plan(pizzeria.model, load_plan(EXAMPLE))
-    slicer = next(n for n in result.model.nodes if n.id == f"{STATIONS}.slicer")
-    assert (slicer.kind, slicer.parent) == ("module", STATIONS)
-    assert slicer.file == "pizzeria/kitchen/stations/slicer.py"  # where it will be
+def test_a_plan_adds_its_components_and_imports_and_takes_out_its_removals(shop):
+    result = apply_plan(shop.model, load_plan(EXAMPLE))
+    loyalty = next(n for n in result.model.nodes if n.id == f"{CHECKOUT}.loyalty")
+    assert (loyalty.kind, loyalty.parent) == ("module", CHECKOUT)
+    assert loyalty.file == "shop/orders/checkout/loyalty.py"  # where it will be
     pairs = {(i.importer, i.imported) for i in result.model.imports}
-    assert (f"{STATIONS}.boxing", f"{STATIONS}.slicer") in pairs
-    assert (f"{STATIONS}.boxing", f"{STATIONS}.dough") not in pairs
+    assert (f"{CHECKOUT}.receipt", f"{CHECKOUT}.loyalty") in pairs
+    assert (f"{CHECKOUT}.receipt", f"{CHECKOUT}.cart") not in pairs
     assert [(i.importer, i.imported) for i in result.removed] == [
-        (f"{STATIONS}.boxing", f"{STATIONS}.dough")
+        (f"{CHECKOUT}.receipt", f"{CHECKOUT}.cart")
     ]
-    assert result.added == {f"{STATIONS}.slicer"}
-    assert len(pizzeria.model.nodes) + 1 == len(result.model.nodes)
+    assert result.added == {f"{CHECKOUT}.loyalty"}
+    assert len(shop.model.nodes) + 1 == len(result.model.nodes)
 
 
-def test_what_the_code_already_has_counts_as_built(pizzeria):
+def test_what_the_code_already_has_counts_as_built(shop):
     result = applied(
-        pizzeria,
-        f'[[component]]\nid = "{STATIONS}.oven"\n'
-        f'[[import]]\nfrom = "{STATIONS}"\nto = "pizzeria.kitchen.inventory"\n',
+        shop,
+        f'[[component]]\nid = "{CHECKOUT}.payment"\n'
+        f'[[import]]\nfrom = "{CHECKOUT}"\nto = "shop.orders.catalog"\n',
     )
     assert result.added == frozenset()
     assert result.new_imports == ()
@@ -177,21 +176,21 @@ def test_what_the_code_already_has_counts_as_built(pizzeria):
         "imports": [],
         "removes": [],
     }
-    assert result.model == pizzeria.model
+    assert result.model == shop.model
 
 
-def test_a_planned_package_holds_the_planned_modules_below_it(pizzeria):
+def test_a_planned_package_holds_the_planned_modules_below_it(shop):
     result = applied(
-        pizzeria,
-        '[[component]]\nid = "pizzeria.billing"\n[[component]]\nid = "pizzeria.billing.tax"\n'
-        '[[import]]\nfrom = "pizzeria.billing.tax"\nto = "pizzeria.menu"\n',
+        shop,
+        '[[component]]\nid = "shop.returns"\n[[component]]\nid = "shop.returns.refund"\n'
+        '[[import]]\nfrom = "shop.returns.refund"\nto = "shop.orders"\n',
     )
     nodes = {n.id: n for n in result.model.nodes}
-    assert (nodes["pizzeria.billing"].kind, nodes["pizzeria.billing"].file) == (
+    assert (nodes["shop.returns"].kind, nodes["shop.returns"].file) == (
         "package",
-        "pizzeria/billing/__init__.py",
+        "shop/returns/__init__.py",
     )
-    assert nodes["pizzeria.billing.tax"].file == "pizzeria/billing/tax.py"
+    assert nodes["shop.returns.refund"].file == "shop/returns/refund.py"
 
 
 @requires_typescript
@@ -214,30 +213,30 @@ def run(capsys, *argv: str) -> tuple[int, str, str]:
 def test_check_with_a_plan_says_whether_the_plan_breaks_a_rule(capsys, monkeypatch):
     monkeypatch.chdir(ROOT)
     code, out, _ = run(
-        capsys, "check", "examples/pizzeria", "--plan", "examples/pizzeria/plan.example.toml"
+        capsys, "check", "examples/shop", "--plan", "examples/shop/plan.example.toml"
     )
     assert code == 1
-    golden("pizzeria-plan-check.txt", out)
-    assert "VIOLATION boxing -> slicer" in out
-    assert "UNDECLARED slicer" in out
-    assert "boxing -> dough" not in out.split("planned, not built")[0]  # the plan removes it
+    golden("shop-plan-check.txt", out)
+    assert "VIOLATION receipt -> loyalty" in out
+    assert "UNDECLARED loyalty" in out
+    assert "receipt -> cart" not in out.split("planned, not built")[0]  # the plan removes it
 
 
 def test_check_with_a_plan_lists_what_is_not_built_in_json(capsys, tmp_path):
-    plan = plan_file(tmp_path, '[[import]]\nfrom = "pizzeria.storefront"\nto = "pizzeria.menu"\n')
-    code, out, _ = run(capsys, "check", str(PIZZERIA), "--plan", str(plan), "--format", "json")
+    plan = plan_file(tmp_path, '[[import]]\nfrom = "shop.api"\nto = "shop.orders"\n')
+    code, out, _ = run(capsys, "check", str(SHOP), "--plan", str(plan), "--format", "json")
     report = json.loads(out)
-    assert code == 1  # the pizzeria's own planted problems
+    assert code == 1  # the shop's own planted problems
     assert report["planned_not_built"] == {
         "plan": str(plan),
         "components": [],
-        "imports": [],  # storefront already imports menu: built
+        "imports": [],  # the API already imports the business rules: built
         "removes": [],
     }
 
 
 def test_check_without_a_plan_has_no_plan_section(capsys):
-    _, out, _ = run(capsys, "check", str(PIZZERIA), "--format", "json")
+    _, out, _ = run(capsys, "check", str(SHOP), "--format", "json")
     assert "planned_not_built" not in json.loads(out)
 
 
@@ -249,16 +248,16 @@ def test_check_without_a_plan_has_no_plan_section(capsys):
     ],
 )
 def test_check_refuses_a_plan_where_it_means_nothing(capsys, extra, message):
-    code, _, err = run(capsys, "check", str(PIZZERIA), "--plan", str(EXAMPLE), *extra)
+    code, _, err = run(capsys, "check", str(SHOP), "--plan", str(EXAMPLE), *extra)
     assert code == 2
     assert message in err
 
 
 def test_check_with_a_broken_plan_could_not_run(capsys, tmp_path):
-    plan = plan_file(tmp_path, '[[import]]\nfrom = "pizzeria.menu"\nto = "pizzeria.nope"\n')
-    code, _, err = run(capsys, "check", str(PIZZERIA), "--plan", str(plan))
+    plan = plan_file(tmp_path, '[[import]]\nfrom = "shop.orders"\nto = "shop.nope"\n')
+    code, _, err = run(capsys, "check", str(SHOP), "--plan", str(plan))
     assert code == 2
-    assert f"plan {plan}:1:" in err and "pizzeria.nope" in err
+    assert f"plan {plan}:1:" in err and "shop.nope" in err
 
 
 def test_the_viewer_takes_a_plan_with_or_without_the_serve_command():
@@ -271,105 +270,104 @@ def test_the_viewer_takes_a_plan_with_or_without_the_serve_command():
 
 
 @pytest.fixture
-def pizzeria_copy(tmp_path):
-    repo = tmp_path / "pizzeria"
-    shutil.copytree(PIZZERIA, repo)
+def shop_copy(tmp_path):
+    repo = tmp_path / "shop"
+    shutil.copytree(SHOP, repo)
     return repo
 
 
-def test_two_servers_on_one_repo_never_see_each_others_plan(pizzeria_copy, tmp_path):
-    planned = ViewerState(pizzeria_copy, plan_path=EXAMPLE)
-    plain = ViewerState(pizzeria_copy)
-    ids = lambda state: {n["id"] for n in state.view(root=STATIONS)["nodes"]}  # noqa: E731
-    assert f"{STATIONS}.slicer" in ids(planned)
-    assert f"{STATIONS}.slicer" not in ids(plain)
+def test_two_servers_on_one_repo_never_see_each_others_plan(shop_copy, tmp_path):
+    planned = ViewerState(shop_copy, plan_path=EXAMPLE)
+    plain = ViewerState(shop_copy)
+    ids = lambda state: {n["id"] for n in state.view(root=CHECKOUT)["nodes"]}  # noqa: E731
+    assert f"{CHECKOUT}.loyalty" in ids(planned)
+    assert f"{CHECKOUT}.loyalty" not in ids(plain)
     assert "plan" in planned.summary() and "plan" not in plain.summary()
     assert plain.check()["ok"] is False and "planned_not_built" not in plain.check()
     # the plan stays in memory: nothing was written next to the repo or into it
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["pizzeria"]
-    assert not any(
-        "plan" in p.name for p in pizzeria_copy.rglob("*") if p.name != "plan.example.toml"
-    )
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["shop"]
+    assert not any("plan" in p.name for p in shop_copy.rglob("*") if p.name != "plan.example.toml")
 
 
-def test_a_plan_from_the_link_stays_with_the_request_that_sent_it(pizzeria_copy):
-    one, two = ViewerState(pizzeria_copy), ViewerState(pizzeria_copy)
-    link = json.dumps({"component": [{"id": f"{STATIONS}.slicer"}]})
+def test_a_plan_from_the_link_stays_with_the_request_that_sent_it(shop_copy):
+    one, two = ViewerState(shop_copy), ViewerState(shop_copy)
+    link = json.dumps({"component": [{"id": f"{CHECKOUT}.loyalty"}]})
     ids = lambda view: {n["id"] for n in view["nodes"]}  # noqa: E731
-    assert f"{STATIONS}.slicer" in ids(one.view(root=STATIONS, plan=link))
-    assert f"{STATIONS}.slicer" not in ids(one.view(root=STATIONS))
-    assert f"{STATIONS}.slicer" not in ids(two.view(root=STATIONS))
+    assert f"{CHECKOUT}.loyalty" in ids(one.view(root=CHECKOUT, plan=link))
+    assert f"{CHECKOUT}.loyalty" not in ids(one.view(root=CHECKOUT))
+    assert f"{CHECKOUT}.loyalty" not in ids(two.view(root=CHECKOUT))
     assert "plan" not in one.summary()
 
 
-def test_a_link_plan_adds_to_the_plan_file(pizzeria_copy):
-    state = ViewerState(pizzeria_copy, plan_path=EXAMPLE)
-    link = json.dumps({"import": [{"from": f"{STATIONS}.slicer", "to": f"{STATIONS}.toppings"}]})
-    edges = {(e["source"], e["target"]) for e in state.view(root=STATIONS, plan=link)["edges"]}
-    assert (f"{STATIONS}.slicer", f"{STATIONS}.toppings") in edges
-    assert (f"{STATIONS}.slicer", f"{STATIONS}.oven") in edges
+def test_a_link_plan_adds_to_the_plan_file(shop_copy):
+    state = ViewerState(shop_copy, plan_path=EXAMPLE)
+    link = json.dumps({"import": [{"from": f"{CHECKOUT}.loyalty", "to": f"{CHECKOUT}.tax"}]})
+    edges = {(e["source"], e["target"]) for e in state.view(root=CHECKOUT, plan=link)["edges"]}
+    assert (f"{CHECKOUT}.loyalty", f"{CHECKOUT}.tax") in edges
+    assert (f"{CHECKOUT}.loyalty", f"{CHECKOUT}.payment") in edges
 
 
-def test_the_view_marks_what_the_plan_adds_and_removes(pizzeria_copy, monkeypatch):
+def test_the_view_marks_what_the_plan_adds_and_removes(shop_copy, monkeypatch):
     monkeypatch.chdir(ROOT)
-    state = ViewerState(pizzeria_copy, plan_path=Path("examples/pizzeria/plan.example.toml"))
-    view = state.view(root=STATIONS)
-    golden("pizzeria-plan-view.json", json.dumps(view, indent=2) + "\n")
+    state = ViewerState(shop_copy, plan_path=Path("examples/shop/plan.example.toml"))
+    view = state.view(root=CHECKOUT)
+    golden("shop-plan-view.json", json.dumps(view, indent=2) + "\n")
     nodes = {n["id"]: n for n in view["nodes"]}
-    assert nodes[f"{STATIONS}.slicer"]["planned"] is True
-    assert nodes[f"{STATIONS}.slicer"]["note"] == "slices the baked pizza before it is boxed"
-    assert "planned" not in nodes[f"{STATIONS}.oven"]
+    assert nodes[f"{CHECKOUT}.loyalty"]["planned"] is True
+    assert (
+        nodes[f"{CHECKOUT}.loyalty"]["note"]
+        == "points earned on the paid order, printed on the receipt"
+    )
+    assert "planned" not in nodes[f"{CHECKOUT}.payment"]
     edges = {
         (e["source"].rsplit(".", 1)[1], e["target"].rsplit(".", 1)[1]): e for e in view["edges"]
     }
-    assert edges["boxing", "slicer"]["planned"] and edges["boxing", "slicer"]["violation"]
-    assert edges["boxing", "dough"]["removing"] and not edges["boxing", "dough"]["violation"]
-    assert (
-        "planned" not in edges["oven", "toppings"] and "removing" not in edges["oven", "toppings"]
-    )
+    assert edges["receipt", "loyalty"]["planned"] and edges["receipt", "loyalty"]["violation"]
+    assert edges["receipt", "cart"]["removing"] and not edges["receipt", "cart"]["violation"]
+    assert "planned" not in edges["payment", "tax"] and "removing" not in edges["payment", "tax"]
     assert 'class="module zone-pain planned"' in view["dot"]
     assert 'constraint=false class="removing"' in view["dot"]
 
 
-def test_a_view_without_a_plan_is_as_it_always_was(pizzeria_copy):
-    view = ViewerState(pizzeria_copy).view(root=STATIONS)
+def test_a_view_without_a_plan_is_as_it_always_was(shop_copy):
+    view = ViewerState(shop_copy).view(root=CHECKOUT)
     text = json.dumps(view)
     assert '"planned"' not in text and '"removing"' not in text and "planned" not in view["dot"]
 
 
-def test_the_tree_and_the_source_know_a_planned_module(pizzeria_copy):
-    state = ViewerState(pizzeria_copy, plan_path=EXAMPLE)
-    tree = state.tree(root=STATIONS)
+def test_the_tree_and_the_source_know_a_planned_module(shop_copy):
+    state = ViewerState(shop_copy, plan_path=EXAMPLE)
+    tree = state.tree(root=CHECKOUT)
     rows = {c["name"]: c for c in tree["children"]}
-    assert rows["slicer"]["planned"] is True and "planned" not in rows["oven"]
+    assert rows["loyalty"]["planned"] is True and "planned" not in rows["payment"]
     with pytest.raises(NotFound, match="planned; it has no source file yet"):
-        state.source(f"{STATIONS}.slicer")
-    boxing = state.source(f"{STATIONS}.boxing")
-    assert all(i["file"] == "pizzeria/kitchen/stations/boxing.py" for i in boxing["imports"])
+        state.source(f"{CHECKOUT}.loyalty")
+    receipt = state.source(f"{CHECKOUT}.receipt")
+    assert all(i["file"] == "shop/orders/checkout/receipt.py" for i in receipt["imports"])
 
 
-def test_the_api_answers_a_bad_plan_with_400_and_keeps_the_last_good_one(pizzeria_copy, tmp_path):
-    plan = plan_file(tmp_path, f'[[component]]\nid = "{STATIONS}.slicer"\n')
-    client = TestClient(create_app(ViewerState(pizzeria_copy, plan_path=plan)))
-    bad = client.get("/api/view", params={"root": STATIONS, "plan": "{oops"})
+def test_the_api_answers_a_bad_plan_with_400_and_keeps_the_last_good_one(shop_copy, tmp_path):
+    plan = plan_file(tmp_path, f'[[component]]\nid = "{CHECKOUT}.loyalty"\n')
+    client = TestClient(create_app(ViewerState(shop_copy, plan_path=plan)))
+    bad = client.get("/api/view", params={"root": CHECKOUT, "plan": "{oops"})
     assert bad.status_code == 400 and "not JSON" in bad.json()["detail"]
-    unknown = json.dumps({"import": [{"from": f"{STATIONS}.slicer", "to": "pizzeria.nope"}]})
-    refused = client.get("/api/view", params={"root": STATIONS, "plan": unknown})
+    unknown = json.dumps({"import": [{"from": f"{CHECKOUT}.loyalty", "to": "shop.nope"}]})
+    refused = client.get("/api/view", params={"root": CHECKOUT, "plan": unknown})
     assert refused.status_code == 400 and "from the link" in refused.json()["detail"]
     assert client.get("/api/check", params={"plan": "{}"}).json()["planned_not_built"]["components"]
     plan.write_text('[[component]]\nid = "nowhere"\n')
     assert client.post("/api/reanalyze").status_code == 400
-    ids = {n["id"] for n in client.get("/api/view", params={"root": STATIONS}).json()["nodes"]}
-    assert f"{STATIONS}.slicer" in ids
+    ids = {n["id"] for n in client.get("/api/view", params={"root": CHECKOUT}).json()["nodes"]}
+    assert f"{CHECKOUT}.loyalty" in ids
 
 
-def test_the_server_reads_the_plan_file_again_on_reanalyze(pizzeria_copy, tmp_path):
-    plan = plan_file(tmp_path, f'[[component]]\nid = "{STATIONS}.slicer"\n')
-    state = ViewerState(pizzeria_copy, plan_path=plan)
-    plan.write_text(f'[[component]]\nid = "{STATIONS}.glazer"\n')
+def test_the_server_reads_the_plan_file_again_on_reanalyze(shop_copy, tmp_path):
+    plan = plan_file(tmp_path, f'[[component]]\nid = "{CHECKOUT}.loyalty"\n')
+    state = ViewerState(shop_copy, plan_path=plan)
+    plan.write_text(f'[[component]]\nid = "{CHECKOUT}.gift_wrap"\n')
     state.reload()
-    ids = {n["id"] for n in state.view(root=STATIONS)["nodes"]}
-    assert f"{STATIONS}.glazer" in ids and f"{STATIONS}.slicer" not in ids
+    ids = {n["id"] for n in state.view(root=CHECKOUT)["nodes"]}
+    assert f"{CHECKOUT}.gift_wrap" in ids and f"{CHECKOUT}.loyalty" not in ids
 
 
 def test_a_plan_works_on_one_package_not_at_a_workspace_root(tmp_path):

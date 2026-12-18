@@ -1,6 +1,6 @@
 name: Pages
 
-# The public demo: the viewer on examples/pizzeria as a static site (ADR 0022).
+# The public demo: the viewer on examples/shop as a static site (ADR 0022).
 on:
   push:
     branches: [main]

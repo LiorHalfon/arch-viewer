@@ -13,17 +13,17 @@ under [Modules, not classes](#modules-not-classes).
 
 ## What `archview metrics` prints
 
-On the demo in `examples/pizzeria`:
+On the demo in `examples/shop`:
 
 ```
-component      Ca  Ce  I     A     D     zone
-delivery       1   1   0.50  0.00  0.50  pain
-kitchen        1   1   0.50  0.00  0.50  pain
-menu           7   0   0.00  0.00  1.00  pain
-notifications  2   0   0.00  0.00  1.00  pain
-orders         1   4   0.80  0.00  0.20  main_sequence
-payments       1   1   0.50  0.00  0.50  pain
-storefront     0   3   1.00  0.00  0.00  main_sequence
+component  Ca  Ce  I     A     D     zone
+analytics  5   0   0.00  0.00  1.00  pain
+api        1   9   0.90  0.00  0.10  main_sequence
+db         1   2   0.67  0.00  0.33  pain
+main       0   6   1.00  0.00  0.00  main_sequence
+orders     9   0   0.00  0.15  0.85  pain
+payments   1   1   0.50  0.00  0.50  pain
+reports    1   1   0.50  0.00  0.50  pain
 ```
 
 - **Ca** (afferent coupling): how many modules outside the component import something
@@ -41,10 +41,10 @@ I = Ce ÷ (Ca + Ce). It says how much a component leans on others compared with 
 much others lean on it.
 
 - **I = 0**: other code imports it and it imports nothing. A change to it can break
-  everything that depends on it, so it is expensive to change. `menu` is 0: 7 modules
+  everything that depends on it, so it is expensive to change. `orders` is 0: 9 modules
   elsewhere import it and it imports nothing.
 - **I = 1**: it imports other code and nothing imports it. Nothing breaks when it
-  changes. `storefront` is 1: it imports from 3 modules and nothing imports it.
+  changes. `main` is 1: it imports from 6 modules and nothing imports it.
 
 A component with no imports either way has no instability. Its zone is `isolated`, which
 the viewer shows as "no dependencies".
@@ -75,7 +75,7 @@ A component more than the threshold away from the line is in a zone. The thresho
 [archview.metrics]
 threshold = 0.3            # distance from the main sequence counted as healthy
 fail_on_zones = ["pain"]   # optional: archview check fails when a component enters a zone
-ignore = ["menu"]          # components fail_on_zones leaves alone
+ignore = ["orders"]        # components fail_on_zones leaves alone
 ```
 
 - **Zone of pain** (A + I below 1 − threshold, bottom left): stable and concrete. Much
@@ -85,12 +85,16 @@ ignore = ["menu"]          # components fail_on_zones leaves alone
   unstable. Interfaces that little or nothing uses.
 - **Main sequence**: within the threshold of the line.
 
-In the pizzeria, `menu` and `notifications` are in the zone of pain and expected to be:
-everything uses them and they rarely change. `kitchen`, `payments` and `delivery` sit
-there too, at D = 0.50: each is imported once and offers no abstraction to import
-instead. `orders` and `storefront` are on the main sequence: unstable and concrete, the
-top of the app, where change belongs. Nothing here is in the zone of uselessness; that
-takes abstract code that nothing imports.
+In the shop, `orders` is in the zone of pain at D = 0.85: 9 modules import the
+business rules, they import nothing, and only 2 of their 13 modules are interfaces
+(A = 0.15). That is expected of business rules, which change rarely; the two interfaces
+are where the database and the payment provider plug in. `analytics` is there too, at
+D = 1.00, and that one is a warning: 5 modules import it directly and it offers no
+interface to import instead, so a change to it can reach all 5. `db`, `payments` and
+`reports` sit just inside the zone, at D = 0.33 to 0.50: each is imported once and offers
+no abstraction to import instead. `api` and `main` are on the main sequence: unstable
+and concrete, the top of the app, where change belongs. Nothing here is in the zone of
+uselessness; that takes abstract code that nothing imports.
 
 ## Modules, not classes
 

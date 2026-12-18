@@ -1,0 +1,1 @@
+"""The monthly sales report."""

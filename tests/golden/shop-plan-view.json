@@ -1,0 +1,439 @@
+{
+  "root": "shop.orders.checkout",
+  "nodes": [
+    {
+      "id": "shop.orders.checkout.cart",
+      "name": "cart",
+      "kind": "module",
+      "module_count": 1,
+      "layer": 5,
+      "in_cycle": false,
+      "fan_in": 3,
+      "fan_out": 0,
+      "abstract": false,
+      "abstractness": 0.0,
+      "instability": 0.0,
+      "distance": 1.0,
+      "zone": "pain",
+      "parent": null,
+      "has_children": false,
+      "tangled": false
+    },
+    {
+      "id": "shop.orders.checkout.discounts",
+      "name": "discounts",
+      "kind": "module",
+      "module_count": 1,
+      "layer": 4,
+      "in_cycle": true,
+      "fan_in": 2,
+      "fan_out": 2,
+      "abstract": false,
+      "abstractness": 0.0,
+      "instability": 0.5,
+      "distance": 0.5,
+      "zone": "pain",
+      "parent": null,
+      "has_children": false,
+      "tangled": false
+    },
+    {
+      "id": "shop.orders.checkout.loyalty",
+      "name": "loyalty",
+      "kind": "module",
+      "module_count": 1,
+      "layer": 1,
+      "in_cycle": false,
+      "fan_in": 1,
+      "fan_out": 1,
+      "abstract": false,
+      "abstractness": 0.0,
+      "instability": 0.5,
+      "distance": 0.5,
+      "zone": "pain",
+      "parent": null,
+      "has_children": false,
+      "tangled": false,
+      "planned": true,
+      "note": "points earned on the paid order, printed on the receipt"
+    },
+    {
+      "id": "shop.orders.checkout.payment",
+      "name": "payment",
+      "kind": "module",
+      "module_count": 1,
+      "layer": 2,
+      "in_cycle": false,
+      "fan_in": 2,
+      "fan_out": 1,
+      "abstract": false,
+      "abstractness": 0.0,
+      "instability": 0.333,
+      "distance": 0.667,
+      "zone": "pain",
+      "parent": null,
+      "has_children": false,
+      "tangled": false
+    },
+    {
+      "id": "shop.orders.checkout.receipt",
+      "name": "receipt",
+      "kind": "module",
+      "module_count": 1,
+      "layer": 0,
+      "in_cycle": false,
+      "fan_in": 0,
+      "fan_out": 2,
+      "abstract": false,
+      "abstractness": 0.0,
+      "instability": 1.0,
+      "distance": 0.0,
+      "zone": "main_sequence",
+      "parent": null,
+      "has_children": false,
+      "tangled": false
+    },
+    {
+      "id": "shop.orders.checkout.shipping",
+      "name": "shipping",
+      "kind": "module",
+      "module_count": 1,
+      "layer": 4,
+      "in_cycle": true,
+      "fan_in": 2,
+      "fan_out": 2,
+      "abstract": false,
+      "abstractness": 0.0,
+      "instability": 0.5,
+      "distance": 0.5,
+      "zone": "pain",
+      "parent": null,
+      "has_children": false,
+      "tangled": false
+    },
+    {
+      "id": "shop.orders.checkout.tax",
+      "name": "tax",
+      "kind": "module",
+      "module_count": 1,
+      "layer": 3,
+      "in_cycle": false,
+      "fan_in": 1,
+      "fan_out": 3,
+      "abstract": false,
+      "abstractness": 0.0,
+      "instability": 0.75,
+      "distance": 0.25,
+      "zone": "main_sequence",
+      "parent": null,
+      "has_children": false,
+      "tangled": false
+    }
+  ],
+  "edges": [
+    {
+      "source": "shop.orders.checkout.discounts",
+      "target": "shop.orders.checkout.cart",
+      "count": 1,
+      "in_cycle": false,
+      "abstract": false,
+      "type_checking": false,
+      "imports": [
+        {
+          "importer": "shop.orders.checkout.discounts",
+          "imported": "shop.orders.checkout.cart",
+          "file": "shop/orders/checkout/discounts.py",
+          "line": 4,
+          "text": "from shop.orders.checkout.cart import Cart",
+          "type_checking": false,
+          "lazy": false,
+          "resolved": null,
+          "violation": false
+        }
+      ],
+      "violation": false,
+      "rules": []
+    },
+    {
+      "source": "shop.orders.checkout.discounts",
+      "target": "shop.orders.checkout.shipping",
+      "count": 1,
+      "in_cycle": true,
+      "abstract": false,
+      "type_checking": false,
+      "imports": [
+        {
+          "importer": "shop.orders.checkout.discounts",
+          "imported": "shop.orders.checkout.shipping",
+          "file": "shop/orders/checkout/discounts.py",
+          "line": 3,
+          "text": "from shop.orders.checkout import shipping",
+          "type_checking": false,
+          "lazy": false,
+          "resolved": null,
+          "violation": false
+        }
+      ],
+      "violation": false,
+      "rules": []
+    },
+    {
+      "source": "shop.orders.checkout.loyalty",
+      "target": "shop.orders.checkout.payment",
+      "count": 1,
+      "in_cycle": false,
+      "abstract": false,
+      "type_checking": false,
+      "imports": [
+        {
+          "importer": "shop.orders.checkout.loyalty",
+          "imported": "shop.orders.checkout.payment",
+          "file": "examples/shop/plan.example.toml",
+          "line": 12,
+          "text": "planned: shop.orders.checkout.loyalty imports shop.orders.checkout.payment",
+          "type_checking": false,
+          "lazy": false,
+          "resolved": null,
+          "violation": true,
+          "planned": true
+        }
+      ],
+      "violation": true,
+      "rules": [
+        {
+          "rule": "archview.allowed",
+          "reason": null
+        }
+      ],
+      "planned": true
+    },
+    {
+      "source": "shop.orders.checkout.payment",
+      "target": "shop.orders.checkout.tax",
+      "count": 1,
+      "in_cycle": false,
+      "abstract": false,
+      "type_checking": false,
+      "imports": [
+        {
+          "importer": "shop.orders.checkout.payment",
+          "imported": "shop.orders.checkout.tax",
+          "file": "shop/orders/checkout/payment.py",
+          "line": 5,
+          "text": "from shop.orders.checkout.tax import Priced",
+          "type_checking": false,
+          "lazy": false,
+          "resolved": null,
+          "violation": false
+        }
+      ],
+      "violation": false,
+      "rules": []
+    },
+    {
+      "source": "shop.orders.checkout.receipt",
+      "target": "shop.orders.checkout.cart",
+      "count": 1,
+      "in_cycle": false,
+      "abstract": false,
+      "type_checking": false,
+      "imports": [
+        {
+          "importer": "shop.orders.checkout.receipt",
+          "imported": "shop.orders.checkout.cart",
+          "file": "shop/orders/checkout/receipt.py",
+          "line": 3,
+          "text": "from shop.orders.checkout.cart import Cart",
+          "type_checking": false,
+          "lazy": false,
+          "resolved": null,
+          "violation": false,
+          "removing": true
+        }
+      ],
+      "violation": false,
+      "rules": [],
+      "removing": true
+    },
+    {
+      "source": "shop.orders.checkout.receipt",
+      "target": "shop.orders.checkout.loyalty",
+      "count": 1,
+      "in_cycle": false,
+      "abstract": false,
+      "type_checking": false,
+      "imports": [
+        {
+          "importer": "shop.orders.checkout.receipt",
+          "imported": "shop.orders.checkout.loyalty",
+          "file": "examples/shop/plan.example.toml",
+          "line": 16,
+          "text": "planned: shop.orders.checkout.receipt imports shop.orders.checkout.loyalty",
+          "type_checking": false,
+          "lazy": false,
+          "resolved": null,
+          "violation": true,
+          "planned": true
+        }
+      ],
+      "violation": true,
+      "rules": [
+        {
+          "rule": "archview.allowed.receipt",
+          "reason": null
+        }
+      ],
+      "planned": true
+    },
+    {
+      "source": "shop.orders.checkout.receipt",
+      "target": "shop.orders.checkout.payment",
+      "count": 1,
+      "in_cycle": false,
+      "abstract": false,
+      "type_checking": false,
+      "imports": [
+        {
+          "importer": "shop.orders.checkout.receipt",
+          "imported": "shop.orders.checkout.payment",
+          "file": "shop/orders/checkout/receipt.py",
+          "line": 4,
+          "text": "from shop.orders.checkout.payment import Paid",
+          "type_checking": false,
+          "lazy": false,
+          "resolved": null,
+          "violation": false
+        }
+      ],
+      "violation": false,
+      "rules": []
+    },
+    {
+      "source": "shop.orders.checkout.shipping",
+      "target": "shop.orders.checkout.cart",
+      "count": 1,
+      "in_cycle": false,
+      "abstract": false,
+      "type_checking": false,
+      "imports": [
+        {
+          "importer": "shop.orders.checkout.shipping",
+          "imported": "shop.orders.checkout.cart",
+          "file": "shop/orders/checkout/shipping.py",
+          "line": 4,
+          "text": "from shop.orders.checkout.cart import Cart",
+          "type_checking": false,
+          "lazy": false,
+          "resolved": null,
+          "violation": false
+        }
+      ],
+      "violation": false,
+      "rules": []
+    },
+    {
+      "source": "shop.orders.checkout.shipping",
+      "target": "shop.orders.checkout.discounts",
+      "count": 1,
+      "in_cycle": true,
+      "abstract": false,
+      "type_checking": false,
+      "imports": [
+        {
+          "importer": "shop.orders.checkout.shipping",
+          "imported": "shop.orders.checkout.discounts",
+          "file": "shop/orders/checkout/shipping.py",
+          "line": 3,
+          "text": "from shop.orders.checkout import discounts",
+          "type_checking": false,
+          "lazy": false,
+          "resolved": null,
+          "violation": false
+        }
+      ],
+      "violation": false,
+      "rules": []
+    },
+    {
+      "source": "shop.orders.checkout.tax",
+      "target": "shop.orders.checkout.cart",
+      "count": 1,
+      "in_cycle": false,
+      "abstract": false,
+      "type_checking": false,
+      "imports": [
+        {
+          "importer": "shop.orders.checkout.tax",
+          "imported": "shop.orders.checkout.cart",
+          "file": "shop/orders/checkout/tax.py",
+          "line": 6,
+          "text": "from shop.orders.checkout.cart import Cart",
+          "type_checking": false,
+          "lazy": false,
+          "resolved": null,
+          "violation": false
+        }
+      ],
+      "violation": false,
+      "rules": []
+    },
+    {
+      "source": "shop.orders.checkout.tax",
+      "target": "shop.orders.checkout.discounts",
+      "count": 1,
+      "in_cycle": false,
+      "abstract": false,
+      "type_checking": false,
+      "imports": [
+        {
+          "importer": "shop.orders.checkout.tax",
+          "imported": "shop.orders.checkout.discounts",
+          "file": "shop/orders/checkout/tax.py",
+          "line": 5,
+          "text": "from shop.orders.checkout import discounts, shipping",
+          "type_checking": false,
+          "lazy": false,
+          "resolved": null,
+          "violation": false
+        }
+      ],
+      "violation": false,
+      "rules": []
+    },
+    {
+      "source": "shop.orders.checkout.tax",
+      "target": "shop.orders.checkout.shipping",
+      "count": 1,
+      "in_cycle": false,
+      "abstract": false,
+      "type_checking": false,
+      "imports": [
+        {
+          "importer": "shop.orders.checkout.tax",
+          "imported": "shop.orders.checkout.shipping",
+          "file": "shop/orders/checkout/tax.py",
+          "line": 5,
+          "text": "from shop.orders.checkout import discounts, shipping",
+          "type_checking": false,
+          "lazy": false,
+          "resolved": null,
+          "violation": false
+        }
+      ],
+      "violation": false,
+      "rules": []
+    }
+  ],
+  "cycles": [
+    [
+      "shop.orders.checkout.discounts",
+      "shop.orders.checkout.shipping"
+    ]
+  ],
+  "parent": "shop.orders",
+  "dot": "digraph \"shop.orders.checkout\" {\n  rankdir=TB; newrank=true; splines=true; nodesep=0.5; ranksep=0.9;\n  node [shape=box style=\"rounded,filled\" fontname=\"Helvetica\" fillcolor=\"#e2ecf7\" color=\"#7890a0\"];\n  edge [color=\"#556677\" fontname=\"Helvetica\" fontsize=9];\n  { rank=same; \"shop.orders.checkout.receipt\" }\n  { rank=same; \"shop.orders.checkout.loyalty\" }\n  { rank=same; \"shop.orders.checkout.payment\" }\n  { rank=same; \"shop.orders.checkout.tax\" }\n  { rank=same; \"shop.orders.checkout.discounts\" \"shop.orders.checkout.shipping\" }\n  { rank=same; \"shop.orders.checkout.cart\" }\n  \"shop.orders.checkout.cart\" [label=\"cart\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module zone-pain\"];\n  \"shop.orders.checkout.discounts\" [label=\"discounts\" fontcolor=\"red\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module cycle zone-pain\"];\n  \"shop.orders.checkout.loyalty\" [label=\"loyalty\" fillcolor=\"#f7f7f7\" penwidth=2 color=\"#7048e8\" fontcolor=\"#7048e8\" style=\"rounded,dashed\" class=\"module zone-pain planned\"];\n  \"shop.orders.checkout.payment\" [label=\"payment\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module zone-pain\"];\n  \"shop.orders.checkout.receipt\" [label=\"receipt\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module\"];\n  \"shop.orders.checkout.shipping\" [label=\"shipping\" fontcolor=\"red\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module cycle zone-pain\"];\n  \"shop.orders.checkout.tax\" [label=\"tax\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module\"];\n  \"shop.orders.checkout.discounts\" -> \"shop.orders.checkout.cart\" [label=\"1\"];\n  \"shop.orders.checkout.discounts\" -> \"shop.orders.checkout.shipping\" [label=\"1\" color=\"red\" penwidth=2 class=\"cycle\"];\n  \"shop.orders.checkout.loyalty\" -> \"shop.orders.checkout.payment\" [label=\"1\" color=\"#d9480f\" style=\"dashed\" penwidth=2 class=\"violation planned\"];\n  \"shop.orders.checkout.payment\" -> \"shop.orders.checkout.tax\" [label=\"1\"];\n  \"shop.orders.checkout.receipt\" -> \"shop.orders.checkout.cart\" [label=\"1\" color=\"#b0b8c0\" style=\"dashed\" constraint=false class=\"removing\"];\n  \"shop.orders.checkout.receipt\" -> \"shop.orders.checkout.loyalty\" [label=\"1\" color=\"#d9480f\" style=\"dashed\" penwidth=2 class=\"violation planned\"];\n  \"shop.orders.checkout.receipt\" -> \"shop.orders.checkout.payment\" [label=\"1\"];\n  \"shop.orders.checkout.shipping\" -> \"shop.orders.checkout.cart\" [label=\"1\"];\n  \"shop.orders.checkout.shipping\" -> \"shop.orders.checkout.discounts\" [label=\"1\" color=\"red\" penwidth=2 class=\"cycle\"];\n  \"shop.orders.checkout.tax\" -> \"shop.orders.checkout.cart\" [label=\"1\"];\n  \"shop.orders.checkout.tax\" -> \"shop.orders.checkout.discounts\" [label=\"1\"];\n  \"shop.orders.checkout.tax\" -> \"shop.orders.checkout.shipping\" [label=\"1\"];\n}\n",
+  "project": "shop",
+  "separator": ".",
+  "language": "python",
+  "threshold": 0.3
+}

@@ -27,11 +27,11 @@ function links(node, edges) {
   return node.kind === "external" ? to : `${from}; ${to}`;
 }
 
-// "oven (module pizzeria.kitchen.stations.oven): imports 1 component here; 2 components
-//  here import it. In a cycle at this level. In the zone of pain."
+// "shipping (module shop.orders.checkout.shipping): imports 2 components here; 2
+//  components here import it. In a cycle at this level. In the zone of pain."
 //
-// "planned: slicer (module pizzeria.kitchen.stations.slicer) will be added: imports
-//  1 component here; 1 component here imports it. Note: slices the pizza."
+// "planned: loyalty (module shop.orders.checkout.loyalty) will be added: imports
+//  1 component here; 1 component here imports it. Note: points earned on the paid order."
 export function describeNode(node, edges = []) {
   const notes = [
     node.abstract && "Abstract.",
@@ -51,10 +51,10 @@ function why(edge) {
   return reasons.length ? `. Why: ${reasons.map((r) => (/[.!?]$/.test(r) ? r : `${r}.`)).join(" ")}` : "";
 }
 
-// "toppings imports oven: 1 import, in a cycle
-//  (pizzeria.kitchen.stations.toppings → pizzeria.kitchen.stations.oven)"
-// "boxing imports dough: 1 import, breaks a rule (… → …). Why: <the rule's reason>"
-// "boxing imports dough: 1 import (… → …) will be removed"
+// "discounts imports shipping: 1 import, in a cycle
+//  (shop.orders.checkout.discounts → shop.orders.checkout.shipping)"
+// "receipt imports cart: 1 import, breaks a rule (… → …). Why: <the rule's reason>"
+// "receipt imports cart: 1 import (… → …) will be removed"
 export function describeEdge(edge, nameOf = (id) => id) {
   const flags = edge.removing ? [] : [
     edge.violation && "breaks a rule",

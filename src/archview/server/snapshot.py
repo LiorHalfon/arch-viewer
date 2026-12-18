@@ -1,7 +1,7 @@
 """The viewer without a server (V21, ADR 0022).
 
 Every answer the UI can ask one project for, baked in advance, so the viewer runs as a
-static site: the public demo on GitHub Pages is the pizzeria built this way.
+static site: the public demo on GitHub Pages is the shop built this way.
 """
 
 from __future__ import annotations

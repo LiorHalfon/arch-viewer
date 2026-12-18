@@ -1,0 +1,19 @@
+# Dependency rules between the children of shop.orders.checkout, inferred by
+# `archview init --root` from the imports as they are today. Imports that leave
+# shop.orders.checkout are checked by the rules above it, not here. Delete the
+# dependencies that should not exist; the check then fails until the code matches.
+# Agents: never edit this file to make the check pass - fix the code or ask.
+
+[archview]
+fail_on_violations = true
+# init wrote false here, since it found discounts -> shipping -> discounts; the demo fails on it.
+fail_on_cycles = true
+
+[archview.allowed]
+cart = []
+discounts = ["cart", "shipping"]
+payment = ["tax"]
+# Each step takes the order from the step before it: the receipt only from payment.
+receipt = ["payment"]
+shipping = ["cart", "discounts"]
+tax = ["cart", "discounts", "shipping"]

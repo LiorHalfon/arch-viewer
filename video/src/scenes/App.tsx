@@ -8,14 +8,14 @@ import { ramp } from "../motion";
 import { appLayout, colour } from "../theme";
 import { FADE, lengthOf } from "../timeline";
 
-// The real viewer on the pizzeria, as scripts/capture.mjs drove it: into the kitchen and
-// its stations, back up, Find, a file's source, a box's metrics, the graph coloured by
+// The real viewer on the shop, as scripts/capture.mjs drove it: into the business rules
+// and their checkout, back up, Find, a file's source, a box's metrics, the graph coloured by
 // zone and the metrics table. Then the rules file the check reads comes in over it.
 // Frames count from the start of this scene; the music's bars fall about every 70
 // frames, and the clicks land on them or on its beats.
-const STATIONS = "pizzeria.kitchen.stations";
+const CHECKOUT = "shop.orders.checkout";
 const boxes = (name: string) => Object.keys(shot(name).places).filter((k) => k.startsWith("box:"));
-const WORD = "boxing";
+const WORD = "receipt";
 const RULES = 562; // when the rules file comes in
 
 const LINES: Line[] = [
@@ -31,11 +31,12 @@ const LINES: Line[] = [
 // cross-fade shows both screens at once.
 const SHOTS: Shot[] = [
   { at: 0, name: "top" },
-  { at: 78, name: "kitchen", dive: at("top", "box:pizzeria.kitchen") },
-  { at: 148, name: "stations", dive: at("kitchen", `box:${STATIONS}`) },
+  { at: 78, name: "orders", dive: at("top", "box:shop.orders") },
+  { at: 148, name: "checkout", dive: at("orders", `box:${CHECKOUT}`) },
   { at: 217, name: "up", fade: 8 },
   { at: 232, name: "find0", fade: 3 },
-  ...[...WORD].map((_, i) => ({ at: 236 + 3 * i, name: `find${i + 1}`, fade: 1 })),
+  // The letters take 15 frames whatever the word, so it is whole a few frames before Enter.
+  ...[...WORD].map((_, i) => ({ at: 236 + Math.round((15 * i) / (WORD.length - 1)), name: `find${i + 1}`, fade: 1 })),
   { at: 258, name: "found", fade: 4 },
   { at: 308, name: "source", fade: 1 },
   { at: 378, name: "card", fade: 4 },
@@ -55,28 +56,28 @@ const rows = Object.keys(shot("metrics").places).filter((k) => k.startsWith("row
 const row = (id: string) => { const r = place("metrics", `row:${id}`); return { x: r.x + 40, y: r.y + r.h / 2 }; };
 
 const MOUSE: Mouse[] = [
-  { at: 76, to: at("top", "box:pizzeria.kitchen"), click: true, move: 30 },
-  { at: 146, to: at("kitchen", `box:${STATIONS}`), click: true, move: 28 },
-  { at: 215, to: at("stations", "up"), click: true, move: 26 },
+  { at: 76, to: at("top", "box:shop.orders"), click: true, move: 30 },
+  { at: 146, to: at("orders", `box:${CHECKOUT}`), click: true, move: 28 },
+  { at: 215, to: at("checkout", "up"), click: true, move: 26 },
   // Off the arrow while Find is used from the keyboard.
   { at: 240, to: { x: 560, y: 430 }, move: 18 },
-  { at: 306, to: file("found", `${STATIONS}.boxing`), click: true, move: 22 },
-  { at: 374, to: at("source", `box:${STATIONS}.oven`), move: 22 },
+  { at: 306, to: file("found", `${CHECKOUT}.receipt`), click: true, move: 22 },
+  { at: 374, to: at("source", `box:${CHECKOUT}.shipping`), move: 22 },
   { at: 424, to: at("card", "view"), click: true, move: 18 },
   { at: 440, to: at("menu", "colour:zone"), click: true, move: 12 },
   { at: 470, to: at("zone", "metrics"), click: true, move: 14 },
   // Down the table, worst first, without clicking: a row's click opens that box instead.
-  ...rows.map((id, i) => ({ at: 506 + 12 * i, to: row(id), move: i ? 10 : 20 })),
+  ...rows.map((id, i) => ({ at: 506 + 9 * i, to: row(id), move: i ? 8 : 20 })),
 ];
 
 // Find opens on "/" and takes its first result on Enter; the keys show beside its box.
-const finder = place("find0", "finder"), result = place("find6", "found:0");
+const finder = place("find0", "finder"), result = place(`find${WORD.length}`, "found:0");
 const KEYS: Key[] = [
   { at: 229, label: "/", to: { x: result.x + result.w + 16, y: finder.y + finder.h / 2 } },
   { at: 256, label: "Enter", to: { x: result.x + result.w + 16, y: result.y + result.h / 2 } },
 ];
 
-const card = around("card", ["card", `box:${STATIONS}.oven`], 30);
+const card = around("card", ["card", `box:${CHECKOUT}.shipping`], 30);
 // The side panel from its title down to the bottom of `key`, so a push-in keeps the title.
 const panel = (name: string, key: string): Place => {
   const p = place(name, "panel"), k = place(name, key);
@@ -103,14 +104,14 @@ const WIDE: Move[] = [
 // toolbar takes all of it, never half.
 const toolbar = place("top", "tree").y;
 const whole = (p: Place): Place => (p.y > 0 && p.y < toolbar ? { ...p, y: 0, h: p.h + p.y } : p);
-// The up arrow, Find, and the kitchen's and the stations' graphs all sit in this part.
-const STAGE: Place = { x: 270, y: 0, w: 700, h: WHOLE.h };
+// The up arrow, Find, and the business rules' and the checkout's graphs all sit in this part.
+const STAGE: Place = { x: 268, y: 0, w: 800, h: WHOLE.h };
 const TREE: Place = { x: 0, y: toolbar, w: 330, h: 300 }; // close on the files, for the click
-const MENU: Place = { x: 455, y: 0, w: 690, h: WHOLE.h }; // the View menu, and the graph beside it
-const ZONE: Place = { x: 400, y: 0, w: 690, h: WHOLE.h }; // the graph in its zone colours, and the menu
+const MENU: Place = { x: 357, y: 0, w: 790, h: WHOLE.h }; // the View menu, and the graph beside it
+const ZONE: Place = MENU; // the graph in its zone colours sits beside the menu, so the camera holds
 const TALL: Move[] = [
   { at: 0, to: whole(around("top", boxes("top"), 30)) },
-  { at: 78, to: whole(around("kitchen", boxes("kitchen"), 40)) },
+  { at: 78, to: whole(around("orders", boxes("orders"), 40)) },
   { at: 148, to: STAGE, ease: 24 },
   { at: 274, to: TREE, ease: 22 },
   { at: 308, to: panel("source", "source"), ease: 1 },
@@ -133,7 +134,7 @@ export const App = () => {
         <Screen shots={SHOTS} moves={l.wide ? WIDE : TALL} mouse={MOUSE} keys={KEYS} start={{ x: WHOLE.w - 200, y: WHOLE.h - 40 }} size={l.screen} />
         <div style={{ position: "absolute", inset: 0, background: colour.page, opacity: 0.55 * ramp(frame, RULES, RULES + 12) }} />
       </Window>
-      <RulesFile show={ramp(frame, RULES, RULES + 12)} mark={ramp(frame, RULES + 22, RULES + 30)} keyName="boxing" />
+      <RulesFile show={ramp(frame, RULES, RULES + 12)} mark={ramp(frame, RULES + 22, RULES + 30)} keyName="receipt" />
     </AbsoluteFill>
   );
 };

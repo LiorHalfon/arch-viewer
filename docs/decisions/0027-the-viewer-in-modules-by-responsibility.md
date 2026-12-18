@@ -2,6 +2,8 @@
 
 Date: 2026-12-13
 
+The pizzeria this names became `examples/shop` (ADR 0030).
+
 ## Status
 
 Accepted. No requirement changes; the viewer behaves as before.

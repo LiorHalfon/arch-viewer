@@ -2,6 +2,8 @@
 
 Date: 2026-10-28
 
+The pizzeria this names became `examples/shop` (ADR 0030).
+
 ## Status
 
 Accepted. Adds V21.
