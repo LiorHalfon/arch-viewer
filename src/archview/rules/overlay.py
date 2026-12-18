@@ -2,22 +2,48 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
+
 from archview.model.view import View
 from archview.rules.check import Report
 
 ImportKey = tuple[str, str, int]
+BrokenRule = tuple[str, str | None]  # the rule's name and why it exists (ADR 0030)
+RULE_KINDS = ("not_allowed", "forbidden", "undeclared")
 
 
 def failing_imports(report: Report) -> frozenset[ImportKey]:
     """Every import behind a failing rule problem, in the nested scopes too (cycles and
     zones are drawn elsewhere)."""
-    own = frozenset(
-        (i.importer, i.imported, i.line)
-        for p in report.problems
-        if p.fails and p.kind in ("not_allowed", "forbidden", "undeclared")
-        for i in p.imports
-    )
-    return own.union(*(failing_imports(scope) for _, scope in report.scopes))
+    return frozenset(broken_rules(report))
+
+
+def broken_rules(report: Report) -> dict[ImportKey, frozenset[BrokenRule]]:
+    """The rules each import in `failing_imports` breaks, each with its reason, so a
+    line in the viewer can say which rule it breaks and why the rule exists."""
+    found: dict[ImportKey, set[BrokenRule]] = defaultdict(set)
+    _collect(report, found)
+    return {key: frozenset(rules) for key, rules in found.items()}
+
+
+def _collect(report: Report, found: dict[ImportKey, set[BrokenRule]]) -> None:
+    for p in report.problems:
+        if p.fails and p.kind in RULE_KINDS:
+            for i in p.imports:
+                found[(i.importer, i.imported, i.line)].add((p.rule, p.reason))
+    for _, scope in report.scopes:
+        _collect(scope, found)
+
+
+def line_rules(imports, broken: dict[ImportKey, frozenset[BrokenRule]]) -> list[dict]:
+    """The rules the `imports` behind one line break, once each and sorted, as the
+    view's JSON gives them: `[{"rule": ..., "reason": ...}]`."""
+    rules = {
+        rule for i in imports for rule in broken.get((i["importer"], i["imported"], i["line"]), ())
+    }
+    return [
+        {"rule": r, "reason": why} for r, why in sorted(rules, key=lambda r: (r[0], r[1] or ""))
+    ]
 
 
 def violating_edges(view: View, failing: frozenset[ImportKey]) -> set[tuple[str, str]]:

@@ -135,6 +135,7 @@
         }
       ],
       "violation": false,
+      "rules": [],
       "removing": true
     },
     {
@@ -157,7 +158,8 @@
           "violation": false
         }
       ],
-      "violation": false
+      "violation": false,
+      "rules": []
     },
     {
       "source": "pizzeria.kitchen.stations.boxing",
@@ -181,6 +183,12 @@
         }
       ],
       "violation": true,
+      "rules": [
+        {
+          "rule": "archview.allowed.boxing",
+          "reason": null
+        }
+      ],
       "planned": true
     },
     {
@@ -203,7 +211,8 @@
           "violation": false
         }
       ],
-      "violation": false
+      "violation": false,
+      "rules": []
     },
     {
       "source": "pizzeria.kitchen.stations.sauce",
@@ -225,7 +234,8 @@
           "violation": false
         }
       ],
-      "violation": false
+      "violation": false,
+      "rules": []
     },
     {
       "source": "pizzeria.kitchen.stations.slicer",
@@ -249,6 +259,12 @@
         }
       ],
       "violation": true,
+      "rules": [
+        {
+          "rule": "archview.allowed",
+          "reason": null
+        }
+      ],
       "planned": true
     },
     {
@@ -271,7 +287,8 @@
           "violation": false
         }
       ],
-      "violation": false
+      "violation": false,
+      "rules": []
     },
     {
       "source": "pizzeria.kitchen.stations.toppings",
@@ -293,7 +310,8 @@
           "violation": false
         }
       ],
-      "violation": false
+      "violation": false,
+      "rules": []
     }
   ],
   "cycles": [
