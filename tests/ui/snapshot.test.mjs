@@ -24,4 +24,6 @@ test("a link to a view the demo doesn't have opens its top", () => {
     const old = { root: "pizzeria.kitchen.stations", package: pkg, plan: null };
     assert.deepEqual(bakedPlace(old, answers, "shop"), { root: "shop", package: null, plan: null });
   }
+  const member = { root: "shop.orders.checkout", package: "web", plan: null };
+  assert.deepEqual(bakedPlace(member, answers, "shop"), { root: "shop", package: null, plan: null });
 });

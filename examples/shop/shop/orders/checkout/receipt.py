@@ -9,9 +9,12 @@ def dollars(cents: int) -> str:
 
 
 def receipt(paid: Paid, cart: Cart) -> list[str]:
-    # Quick fix: the paid order has no product names, so take them from the cart,
-    # which may have changed since the customer paid.
-    items = [f"{n.quantity} x {n.name}  {dollars(n.price * n.quantity)}" for n in cart.lines()]
+    # Quick fix: the paid order has no product names, so
+    # take them from the cart. It may have changed since.
+    items = []
+    for line in cart.lines():
+        cost = dollars(line.price * line.quantity)
+        items.append(f"{line.quantity} x {line.name}  {cost}")
     p = paid.priced
     return [
         *items,

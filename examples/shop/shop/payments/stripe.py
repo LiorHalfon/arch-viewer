@@ -22,4 +22,6 @@ class StripeGateway(PaymentGateway):
             )
         except stripe.CardError as declined:
             raise PaymentDeclined(declined.user_message or "Your card was declined") from declined
+        if intent.status != "succeeded":  # such as a card that needs 3-D Secure
+            raise PaymentDeclined("The card needs you to confirm the payment")
         return intent.id

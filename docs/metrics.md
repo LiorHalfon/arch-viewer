@@ -90,7 +90,7 @@ business rules, they import nothing, and only 2 of their 13 modules are interfac
 (A = 0.15). That is expected of business rules, which change rarely; the two interfaces
 are where the database and the payment provider plug in. `analytics` is there too, at
 D = 1.00, and that one is a warning: 5 modules import it directly and it offers no
-interface to import instead, so moving off PostHog touches all 5. `db`, `payments` and
+interface to import instead, so a change to it can reach all 5. `db`, `payments` and
 `reports` sit just inside the zone, at D = 0.33 to 0.50: each is imported once and offers
 no abstraction to import instead. `api` and `main` are on the main sequence: unstable
 and concrete, the top of the app, where change belongs. Nothing here is in the zone of

@@ -1,8 +1,10 @@
 """The demo in examples/shop: business rules in the middle, frameworks at the edge, and one
 cycle and one broken rule two levels down, in the checkout (ADR 0030)."""
 
+import sys
 from datetime import datetime
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -130,6 +132,9 @@ def test_the_business_rules_run(monkeypatch):
     assert price(cart("tshirt", 2), None) == Priced(5000, 0, 0, 400, 5400)
     assert price(cart("tshirt", 2), "WELCOME10") == Priced(5000, 500, 499, 400, 5399)
     assert price(cart("mug", 2), FREESHIP) == Priced(2400, 499, 499, 192, 2592)
+    big = cart("tshirt", 2)
+    big.add("mug")
+    assert price(big, FREESHIP) == Priced(6200, 0, 0, 496, 6696)  # it ships free anyway
 
     store, gateway, placed = MemoryStore(), FakeGateway(), datetime(2026, 11, 3)
     order, receipt = place_order(cart("mug", 2), None, "tok_visa", store, gateway, placed)
@@ -142,6 +147,26 @@ def test_the_business_rules_run(monkeypatch):
     with pytest.raises(PaymentDeclined):
         place_order(cart("mug", 1), None, FakeGateway.DECLINED, declined, gateway, placed)
     assert declined.placed_in(2026, 11) == []
+
+
+def test_a_card_that_needs_the_customer_to_confirm_is_not_paid(monkeypatch):
+    """Stripe answers a card that needs 3-D Secure with a payment waiting on the customer,
+    not an error, so the gateway must not hand back a charge for it."""
+    monkeypatch.syspath_prepend(str(SHOP))
+    waiting = SimpleNamespace(id="pi_1", status="requires_action")
+    client = SimpleNamespace(
+        v1=SimpleNamespace(payment_intents=SimpleNamespace(create=lambda params: waiting))
+    )
+    stripe = ModuleType("stripe")  # not installed: the example is never run
+    stripe.StripeClient = lambda api_key: client  # type: ignore[attr-defined]
+    stripe.CardError = type("CardError", (Exception,), {})  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "stripe", stripe)
+    monkeypatch.delitem(sys.modules, "shop.payments.stripe", raising=False)
+    from shop.orders.gateway import PaymentDeclined
+    from shop.payments.stripe import StripeGateway
+
+    with pytest.raises(PaymentDeclined):
+        StripeGateway("sk_test").charge(2592, "pm_card_visa")
 
 
 def test_check_fails_on_the_demo():
