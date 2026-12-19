@@ -4,6 +4,8 @@
 // the full id follows, so the sentence is both readable and exact. What a plan adds
 // says "planned: ... will be added"; what it takes out, "... will be removed".
 
+import { chainText } from "./text.js";
+
 const ZONES = { pain: "in the zone of pain", useless: "in the zone of uselessness" };
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
@@ -51,6 +53,9 @@ function why(edge) {
   return reasons.length ? `. Why: ${reasons.map((r) => (/[.!?]$/.test(r) ? r : `${r}.`)).join(" ")}` : "";
 }
 
+// Where a line leads when a rule is broken through other code (ADR 0035).
+const leads = (edge, nameOf) => (edge.rules || []).filter((r) => r.chain).map((r) => `. ${chainText(r, nameOf)}`).join("");
+
 // "discounts imports shipping: 1 import, in a cycle
 //  (shop.orders.checkout.discounts → shop.orders.checkout.shipping)"
 // "receipt imports cart: 1 import, breaks a rule (… → …). Why: <the rule's reason>"
@@ -64,8 +69,8 @@ export function describeEdge(edge, nameOf = (id) => id) {
   ].filter(Boolean);
   const head = `${nameOf(edge.source)} imports ${nameOf(edge.target)}: ${plural(edge.count, "import")}`;
   const sentence = `${[head, ...flags].join(", ")} (${edge.source} → ${edge.target})`;
-  if (edge.planned) return `planned: ${sentence} will be added${why(edge)}`;
-  return edge.removing ? `${sentence} will be removed` : `${sentence}${why(edge)}`;
+  if (edge.planned) return `planned: ${sentence} will be added${leads(edge, nameOf)}${why(edge)}`;
+  return edge.removing ? `${sentence} will be removed` : `${sentence}${leads(edge, nameOf)}${why(edge)}`;
 }
 
 // "add" for what a plan adds, "remove" for what it takes out, or null: the value of an

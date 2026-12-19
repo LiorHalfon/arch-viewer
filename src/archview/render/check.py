@@ -6,6 +6,7 @@ from dataclasses import asdict
 from typing import Any
 
 from archview.model.cycles import describe_cycle
+from archview.model.graph import Import
 from archview.rules.check import Problem, Report
 
 EXAMPLES = 5
@@ -29,7 +30,7 @@ PAIRS = ("not_allowed", "forbidden", "outside", "private")
 def report_to_dict(report: Report, planned: dict[str, Any] | None = None) -> dict[str, Any]:
     """The report as JSON; `planned` is what a plan adds that the code does not have
     yet (`archview check --plan`), listed for information and never failing."""
-    found = {
+    found: dict[str, Any] = {
         "project": report.project,
         "ok": not report.failed,
         "components": list(report.components),
@@ -46,7 +47,7 @@ def report_to_dict(report: Report, planned: dict[str, Any] | None = None) -> dic
 
 def _problem_dict(problem: Problem) -> dict[str, Any]:
     pair = problem.kind in PAIRS
-    return {
+    found: dict[str, Any] = {
         "kind": problem.kind,
         "rule": problem.rule,
         "from": problem.components[0] if pair else None,
@@ -59,6 +60,9 @@ def _problem_dict(problem: Problem) -> dict[str, Any]:
         "hint": problem.hint,
         "imports": [asdict(i) for i in problem.imports],
     }
+    if problem.chains:  # only a rule with `indirect = true` has them (ADR 0035)
+        found["chains"] = [[asdict(i) for i in chain] for chain in problem.chains]
+    return found
 
 
 def _plural(count: int, noun: str) -> str:
@@ -76,9 +80,14 @@ def _headline(problem: Problem, report: Report) -> str:
         return f"{label} {c[0]} is not in [{problem.rule}]"
     assert problem.kind in PAIRS
     reason = "forbidden by" if problem.kind == "forbidden" else "not allowed by"
-    return (
-        f"{label} {c[0]} -> {c[1]} ({_plural(problem.count, 'import')}) {reason} [{problem.rule}]"
-    )
+    count = _plural(problem.count, "import")
+    if problem.chains:
+        count = f"indirect, {_lead_there(count, problem.count)}"
+    return f"{label} {c[0]} -> {c[1]} ({count}) {reason} [{problem.rule}]"
+
+
+def _lead_there(imports: str, count: int) -> str:
+    return f"{imports} {'leads' if count == 1 else 'lead'} there"
 
 
 def _problem_lines(problem: Problem, report: Report, paint) -> list[str]:
@@ -90,19 +99,36 @@ def _problem_lines(problem: Problem, report: Report, paint) -> list[str]:
     lines = [paint(RED if problem.fails else YELLOW, headline)]
     if problem.baselined:
         lines.append(f"  (new imports only; {problem.baselined} more are in the baseline)")
-    shown = problem.imports[:EXAMPLES]
-    width = max((len(f"{i.file}:{i.line}") for i in shown), default=0)
-    for i in shown:
-        where = f"{i.file}:{i.line}".ljust(width)
-        target = "" if i.imported in i.text else paint(DIM, f"  [{i.imported}]")
-        lines.append(f"  {where}  {i.text.strip()}{target}")
-    if len(problem.imports) > EXAMPLES:
-        lines.append(f"  ... and {len(problem.imports) - EXAMPLES} more (--format json lists all)")
+    lines += _chain_lines(problem, paint) if problem.chains else _import_lines(problem, paint)
     if problem.reason:
         first, *rest = problem.reason.split("\n")
         lines += [f"  why: {first}", *(f"       {line}" for line in rest)]
     lines.append(f"  hint: {problem.hint}")
     return lines
+
+
+def _import_lines(problem: Problem, paint) -> list[str]:
+    shown = problem.imports[:EXAMPLES]
+    width = max((len(f"{i.file}:{i.line}") for i in shown), default=0)
+    lines = [f"  {_import_line(i, paint, width)}" for i in shown]
+    if len(problem.imports) > EXAMPLES:
+        lines.append(f"  ... and {len(problem.imports) - EXAMPLES} more (--format json lists all)")
+    return lines
+
+
+def _chain_lines(problem: Problem, paint) -> list[str]:
+    """The first chain, each step further in than the import that leads to it."""
+    lines = [f"{'  ' * n}{_import_line(i, paint)}" for n, i in enumerate(problem.chains[0], 1)]
+    more = len(problem.chains) - 1
+    if more:
+        rest = _lead_there(f"{more} more {'import' if more == 1 else 'imports'}", more)
+        lines.append(f"  ... and {rest} (--format json lists all)")
+    return lines
+
+
+def _import_line(i: Import, paint, width: int = 0) -> str:
+    target = "" if i.imported in i.text else paint(DIM, f"  [{i.imported}]")
+    return f"{f'{i.file}:{i.line}'.ljust(width)}  {i.text.strip()}{target}"
 
 
 def _painter(color: bool):

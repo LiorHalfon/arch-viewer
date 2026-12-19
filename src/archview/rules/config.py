@@ -29,11 +29,14 @@ class ConfigError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Forbidden:
-    """`source` must not import `target`. `origin` names the table that said so."""
+    """`source` must not import `target`. `origin` names the table that said so. With
+    `indirect`, no import of `source` may lead to `target` through other code either
+    (ADR 0035)."""
 
     source: str
     target: str
     origin: str = "forbidden"
+    indirect: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -451,11 +454,29 @@ def _tables(
 
 
 def _forbidden(value: Any, where: str, check_stdlib: bool) -> tuple[Forbidden, ...]:
-    items = _tables(value, where, {"from", "to"})
+    items = _tables(value, where, {"from", "to"}, optional=frozenset({"indirect"}))
     if check_stdlib:
         for item in items:
             _reject_stdlib(item["to"], where)
-    return tuple(Forbidden(i["from"], i["to"]) for i in items)
+    return tuple(Forbidden(i["from"], i["to"], indirect=_indirect(i, where)) for i in items)
+
+
+def _indirect(item: dict[str, Any], where: str) -> bool:
+    value = item.get("indirect", False)
+    if not isinstance(value, bool):
+        raise ConfigError(f"[[{where}]] indirect must be true or false")
+    return value
+
+
+def _direct_only(rules: tuple[Forbidden, ...], where: str) -> tuple[Forbidden, ...]:
+    """The rules between a workspace's packages: each package has a model of its own, so
+    no chain can be followed from one into the next (ADR 0012)."""
+    if any(f.indirect for f in rules):
+        raise ConfigError(
+            f"[[{where}]] indirect has no effect here: the rules between packages see only "
+            "direct imports. Set it in a package's own rules file instead"
+        )
+    return rules
 
 
 def _exceptions(value: Any, where: str) -> tuple[Exemption, ...]:
@@ -514,7 +535,10 @@ def _workspace(value: Any, where: str) -> WorkspaceRules | None:
         fail_on_cycles=_bool(value, "fail_on_cycles", where),
         allowed=_allowed(value.get("allowed"), f"{where}.allowed"),
         # Targets here are sibling package names, never stdlib modules.
-        forbidden=_forbidden(value.get("forbidden", []), f"{where}.forbidden", check_stdlib=False),
+        forbidden=_direct_only(
+            _forbidden(value.get("forbidden", []), f"{where}.forbidden", check_stdlib=False),
+            f"{where}.forbidden",
+        ),
         exceptions=_exceptions(value.get("exceptions", []), f"{where}.exceptions"),
         baseline=_optional_str(value, "baseline", where),
         change_reason=_change_reason(value.get("change_reason", {}), where),

@@ -75,11 +75,13 @@ def _apply(problem: Problem, baseline: Baseline) -> tuple[Problem, set[tuple[str
         return (replace(problem, fails=False, baselined=1) if used else problem), used
     fingerprints = _fingerprints(problem)
     used = {fp for fp in fingerprints if fp in baseline.entries}
-    new = tuple(i for i, fp in zip(problem.imports, fingerprints, strict=True) if fp not in used)
+    kept = [n for n, fp in enumerate(fingerprints) if fp not in used]
+    new = tuple(problem.imports[n] for n in kept)
     if not new:
         return replace(problem, fails=False, baselined=len(problem.imports)), used
     baselined = len(problem.imports) - len(new)
-    return replace(problem, imports=new, count=len(new), baselined=baselined), used
+    chains = tuple(problem.chains[n] for n in kept) if problem.chains else ()
+    return replace(problem, imports=new, chains=chains, count=len(new), baselined=baselined), used
 
 
 def apply_baseline(report: Report, baseline: Baseline, name: str = BASELINE_FILE) -> Report:

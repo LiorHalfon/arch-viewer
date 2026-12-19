@@ -18,6 +18,13 @@ export function cycleText(cycle, short) {
   return names.length === 2 ? `${names[0]} → ${names[1]} → ${names[0]}` : `tangle of ${names.length}: ${names.join(", ")}`;
 }
 
+// "indirect, 7 imports lead there", for a rule broken through other code (ADR 0035).
+export const leadThere = (n, word = "import") => `${plural(n, word)} ${n === 1 ? "leads" : "lead"} there`;
+
+// "api leads to db: routes → invoice → session", for the rule a line starts a chain to
+// break, or "" for one its imports break themselves.
+export const chainText = (rule, short) => (rule.chain ? `${rule.from} leads to ${rule.to}: ${rule.chain.map(short).join(" → ")}` : "");
+
 export const WARNING_LABELS = { dynamic_import: "dynamic import", unresolved_import: "unresolved import", unreadable_file: "unreadable file" };
 
 // "2 dynamic imports · 1 unresolved import", kinds in name order.

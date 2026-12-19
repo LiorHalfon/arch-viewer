@@ -88,3 +88,11 @@ test("a why of several lines reads as one sentence after Why:", () => {
     "oven imports toppings: 1 import, breaks a rule (shop.oven → shop.toppings). Why: oven changes when A. toppings changes when B. With this import, oven may have to change when B.",
   );
 });
+
+test("a line that starts a chain to a forbidden place says where it leads (ADR 0035)", () => {
+  const rules = [{ rule: "archview.forbidden", reason: "db changes when the storage changes.", from: "oven", to: "db", chain: ["shop.oven.heat", "shop.toppings.list", "shop.db.session"] }];
+  assert.equal(
+    describeEdge(edge({ violation: true, rules }), (id) => id.split(".").pop()),
+    "oven imports toppings: 1 import, breaks a rule (shop.oven → shop.toppings). oven leads to db: heat → list → session. Why: db changes when the storage changes.",
+  );
+});

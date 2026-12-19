@@ -12,6 +12,7 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
+from archview.model.chains import Chain, Place, on_the_way, runtime_first
 from archview.model.cycles import find_cycles
 from archview.model.graph import UNREADABLE_FILE, ExtractionWarning, Import, Model
 from archview.model.metrics import Metrics, metrics
@@ -72,6 +73,9 @@ class Problem:
     baselined: int = 0
     # Why the rule matters: each end's reason to change, composed (ADR 0031).
     reason: str | None = None
+    # For a rule with `indirect = true`: the chain each of `imports` starts, in the same
+    # order (ADR 0035). Empty for a problem with direct imports.
+    chains: tuple[Chain, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,7 +169,7 @@ def component_edges(model: Model, components: ComponentMap, config: Config | Non
     can be reported.
     """
     exemptions = config.exceptions if config else ()
-    external = {n.id for n in model.nodes if n.kind == "external"}
+    external = _external(model)
     internal: dict[Pair, list[Import]] = defaultdict(list)
     outside: dict[Pair, list[Import]] = defaultdict(list)
     used: set[int] = set()
@@ -173,7 +177,7 @@ def component_edges(model: Model, components: ComponentMap, config: Config | Non
         pair = _pair(imp, components, external)
         if pair is None:
             continue
-        hit = _exemption(imp, exemptions, model.separator, components.base)
+        hit = _exemption(imp, exemptions, model.separator)
         if hit is not None:
             used.add(hit)
             continue
@@ -194,13 +198,36 @@ def _pair(imp: Import, components: ComponentMap, external: set[str]) -> Pair | N
     return None if target is None or target == source else (source, target)
 
 
-def _exemption(imp: Import, exemptions, sep: str, base: str | None = None) -> int | None:
-    """The index of the first exception that exempts `imp`; a nested rules file's
-    patterns are read below its scope, `base` (issue #22)."""
+def _external(model: Model) -> set[str]:
+    return {n.id for n in model.nodes if n.kind == "external"}
+
+
+def _in_full(
+    exceptions: tuple[Exemption, ...], whole: Model, scope: str | None
+) -> tuple[Exemption, ...]:
+    """A nested rules file's exceptions, each pattern read below its `scope` (issue #22),
+    or in full when it matches no module there: an import may be of a package outside the
+    project, and a step of a chain may lie anywhere in the project (ADR 0035)."""
+    if scope is None:
+        return exceptions
+    sep = whole.separator
+    nodes = [n.id for n in whole.nodes]
+
+    def full(pattern: str) -> str:
+        inside = below(pattern, scope, sep)
+        return inside if any(matches_name(inside, n, sep) for n in nodes) else pattern
+
+    return tuple(
+        replace(e, importer=full(e.importer), imported=full(e.imported)) for e in exceptions
+    )
+
+
+def _exemption(imp: Import, exemptions, sep: str) -> int | None:
+    """The index of the first exception that exempts `imp`."""
     for index, e in enumerate(exemptions):
         if (
-            matches_name(below(e.importer, base, sep), imp.importer, sep)
-            and matches_name(below(e.imported, base, sep), imp.imported, sep)
+            matches_name(e.importer, imp.importer, sep)
+            and matches_name(e.imported, imp.imported, sep)
             and (e.kind is None or EXCEPTION_KINDS[e.kind](imp))
         ):
             return index
@@ -267,7 +294,12 @@ def checked_imports(model: Model, config: Config) -> Model:
     return replace(model, imports=tuple(i for i in model.imports if not i.type_checking))
 
 
-def check(model: Model, config: Config, in_workspace: bool = False) -> Report:
+def check(
+    model: Model, config: Config, in_workspace: bool = False, whole: Model | None = None
+) -> Report:
+    """`model` against `config`. A nested scope passes the `whole` project too, since a
+    chain between its children may run through the rest of it (ADR 0035)."""
+    whole = checked_imports(whole or model, config)
     model = checked_imports(model, config)
     components = component_map(config, model)
     present = present_components(model, components)
@@ -275,7 +307,8 @@ def check(model: Model, config: Config, in_workspace: bool = False) -> Report:
     _reject_outside_sources(model, config)
     names = names_of(config, model, components, present)
     _reject_part_keys(config, names)
-    edges = component_edges(model, components, config)
+    read = replace(config, exceptions=_in_full(config.exceptions, whole, config.scope))
+    edges = component_edges(model, components, read)
     table = config.table
     measured = component_metrics(
         model, components, edges.internal, present, config.metrics.threshold
@@ -283,15 +316,20 @@ def check(model: Model, config: Config, in_workspace: bool = False) -> Report:
 
     problems = explained(
         [
-            *_rule_problems(edges, present, config, table, names, left),
+            *_by_name(
+                [
+                    *_rule_problems(edges, present, config, table, names, left),
+                    *_chain_problems(whole, read, components, names, edges.exceptions_used),
+                ]
+            ),
             *_cycle_problems(edges.internal, present, config, table),
             *_zone_problems(measured, config, table),
         ],
         config.change_reason,
-        whole={*present, *(n.id for n in model.nodes if n.kind == "external")},
+        whole={*present, *_ends_of_chains(whole, config, components), *_external(model)},
     )
     warnings = _warnings(
-        model, config, components, present, edges, table, in_workspace, names, left
+        model, config, components, present, edges, table, in_workspace, names, left, whole
     )
     return Report(
         model.project,
@@ -442,7 +480,140 @@ def _rule_problems(
             problems += _allowed_problems(source, target, rest, config, names)
     problems += _outside_problems(edges.outside, forbidden, parts, config, names)
     problems += _undeclared_externals_problems(edges.outside, config, table)
+    return _by_name(problems)
+
+
+def _by_name(problems: list[Problem]) -> list[Problem]:
     return sorted(problems, key=lambda p: (p.components, p.kind))
+
+
+def _chain_problems(
+    whole: Model, config: Config, components: ComponentMap, names: Names, used: set[int]
+) -> list[Problem]:
+    """The `forbidden` rules with `indirect = true` that a chain of imports breaks: one
+    problem per pair, with the imports that leave `from` and lead to `to` through other
+    code (ADR 0035). An import with an exception is no step of a chain; `used` gets the
+    index of each exception that cuts one."""
+    pairs = _indirect_pairs(whole, config, components, names)
+    if not pairs:
+        return []
+    exempt = {
+        i: hit
+        for i in whole.imports
+        if (hit := _exemption(i, config.exceptions, whole.separator)) is not None
+    }
+    imports = [i for i in whole.imports if i not in exempt]
+    placed = _Placed(whole, components, names)
+    rule = f"{config.table}.forbidden"
+    problems = []
+    for source, target in pairs:
+        ends = placed.ends(source, target)
+        if exempt:
+            used |= {exempt[i] for i in on_the_way(whole.imports, *ends) if i in exempt}
+        if found := runtime_first(imports, *ends):
+            problems.append(_leads(source, target, found, rule, config.fail_on_violations))
+    return problems
+
+
+def _indirect_pairs(
+    whole: Model, config: Config, components: ComponentMap, names: Names
+) -> tuple[Pair, ...]:
+    """The two ends of each rule with `indirect = true`; `from = "*"` is every component
+    that imports something, but for the one `to` is in."""
+    external = _external(whole)
+    importing = sorted({c for i in whole.imports if (c := components.of(i.importer))})
+    pairs: dict[Pair, None] = {}
+    for f in config.forbidden:
+        if not f.indirect:
+            continue
+        if f.source != ALL_COMPONENTS:
+            if f.target not in external:
+                _reject_one_component(f.source, f.target, config, names)
+            pairs[(f.source, f.target)] = None
+            continue
+        own = None if f.target in external else _component_in(f.target, names)
+        pairs |= {(source, f.target): None for source in importing if source != own}
+    return tuple(pairs)
+
+
+def _component_in(name: str, names: Names) -> str:
+    """The component a rule's `name` is, or is a part of."""
+    return owner(name) if names.qualified(name) else name
+
+
+class _Placed:
+    """Where each module of the whole project is, as the names in a rule see it."""
+
+    def __init__(self, whole: Model, components: ComponentMap, names: Names) -> None:
+        self._names = names
+        external = _external(whole)
+        self._component = {
+            n.id: components.outside(n.id) if n.id in external else components.of(n.id)
+            for n in whole.nodes
+        }
+        self._inside = {m for m, c in self._component.items() if c and m not in external}
+
+    def ends(self, source: str, target: str) -> tuple[Place, Place]:
+        """Where a rule's chains start and where they end. `target` is also a package
+        outside the project of that name, and only that package when the component of that
+        name is the one `source` is in: a wrapper named after what it wraps."""
+        own, to = self._own(source), self._own(target)
+        if _component_in(source, self._names) == _component_in(target, self._names):
+            return own, lambda m: self._outside(m, target)
+        if not self._names.qualified(source):
+            return own, lambda m: to(m) or self._outside(m, target)
+        # `[components]` can make a component of modules below the part `source` names.
+        return lambda m: own(m) and not to(m), lambda m: to(m) or self._outside(m, target)
+
+    def _own(self, name: str) -> Place:
+        """Whether a module of the project is in the component, or the part of one, `name`."""
+        if self._names.qualified(name):
+            return lambda m: m in self._inside and admitted(self._names.relative(m), (name,))
+        return lambda m: m in self._inside and self._component[m] == name
+
+    def _outside(self, module: str, name: str) -> bool:
+        return module not in self._inside and self._component.get(module) == name
+
+
+def _ends_of_chains(whole: Model, config: Config, components: ComponentMap) -> set[str]:
+    """What the indirect rules of `config` name and only the whole project has: to the
+    model of a nested scope, a package that other code imports is unknown."""
+    rules = [f for f in config.forbidden if f.indirect]
+    own = {components.of(n.id) for n in whole.nodes if n.kind != "external"}
+    return {name for f in rules for name in (f.source, f.target) if name in own} | (
+        {f.target for f in rules} & _external(whole)
+    )
+
+
+def _reject_one_component(source: str, target: str, config: Config, names: Names) -> None:
+    """Rules see the imports between components, so one with both ends in the same
+    component would check the chains and miss the direct imports."""
+    ends = {_component_in(n, names) for n in (source, target)}
+    if len(ends) == 1:
+        [component] = ends
+        prefix = f"{config.path}: " if config.path else ""
+        raise ConfigError(
+            f"{prefix}[[{config.table}.forbidden]] from = {source!r}, to = {target!r} with "
+            f"indirect = true: both ends are in {component}, and a rule checks the imports "
+            f"between components. Put it in a rules file inside {component}"
+        )
+
+
+def _leads(source: str, target: str, found: tuple[Chain, ...], rule: str, fails: bool) -> Problem:
+    return Problem(
+        kind="forbidden",
+        rule=rule,
+        components=(source, target),
+        count=len(found),
+        imports=tuple(c[0] for c in found),
+        hint=(
+            f"{source} must never reach {target}, not even through other code: drop the "
+            "import that starts each chain, or invert one further along (declare the "
+            "interface on the importing side, implement it on the other)."
+        ),
+        fails=fails,
+        chains=found,
+    )
 
 
 def _qualified_rule(f: Forbidden, names: Names | None) -> bool:
@@ -870,8 +1041,10 @@ def _warnings(
     in_workspace: bool = False,
     names: Names | None = None,
     left: Mapping[str, Leftover] | None = None,
+    whole: Model | None = None,
 ) -> list[Notice]:
-    external = {n.id for n in model.nodes if n.kind == "external"}
+    external = _external(model)
+    chained = _ends_of_chains(whole or model, config, components)
     left = left or {}
     known_components = set(present)
     # `allowed` is consulted only for `edges.internal` pairs (`_rule_problems`), where
@@ -920,7 +1093,7 @@ def _warnings(
                     )
                 )
     warnings += _partial_externals_warnings(edges, config, table)
-    warnings += _stray_reasons(config, model, components, present, names)
+    warnings += _stray_reasons(config, model, components, {*present, *external, *chained}, names)
     missing = [c for c in present if c not in config.change_reason]
     if config.change_reason and missing:
         warnings.append(no_change_reason(missing, len(present)))
@@ -932,7 +1105,7 @@ def _warnings(
         # from `layers`/`independent` name components on both sides, so both still warn.
         checked = (f.source,) if f.origin == "forbidden" else (f.source, f.target)
         for name in checked:
-            if name not in known and not placed(name):
+            if name not in known | (chained - _external(whole or model)) and not placed(name):
                 warnings.append(
                     Notice(
                         "unknown_component",
@@ -976,16 +1149,15 @@ def _stray_reasons(
     config: Config,
     model: Model,
     components: ComponentMap,
-    present: tuple[str, ...],
+    known: Collection[str],
     names: Names | None,
 ) -> list[Notice]:
     """`[change_reason]` keys no problem of this rules file can name: a typo, or a part
     deeper than a problem shows one, such as the root file explaining a nested scope."""
-    external = {n.id for n in model.nodes if n.kind == "external"}
     used = rule_names(config)
     notices = []
     for name in sorted(config.change_reason):
-        if name in present or name in external:
+        if name in known:
             continue
         said = f"[{config.table}.change_reason] names {name!r}, which"
         if names is None or not places(name, names, model, components):

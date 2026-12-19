@@ -42,3 +42,10 @@ test("a why of several lines keeps its line breaks in the card", () => {
   const html = lineCardHtml(edge({ violation: true, rules: [{ rule: "r", reason }] }), short);
   assert.ok(html.includes(`<div class="why">${reason}</div>`));
 });
+
+const leads = { rule: "archview.forbidden", reason: null, from: "api", to: "db", chain: ["shop.api.routes", "shop.billing.invoice", "shop.db.session"] };
+
+test("a line that starts a chain to a forbidden place says where it leads (ADR 0035)", () => {
+  const html = lineCardHtml(edge({ violation: true, rules: [leads] }), short);
+  assert.ok(html.includes('<div class="rule">[archview.forbidden]</div><div class="chain">api leads to db: routes → invoice → session</div>'));
+});

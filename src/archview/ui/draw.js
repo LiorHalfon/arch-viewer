@@ -5,6 +5,7 @@
 import { classOf, fillToken, inkFor, legendRows, LIGHT } from "./colour.js";
 import { describeEdge, describeNode, edgeStatus, planMark } from "./describe.js";
 import { edgeKey } from "./layout.js";
+import { shortName } from "./text.js";
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const n = (v) => Number(v.toFixed(2));
@@ -188,7 +189,7 @@ export function drawSvg(view, layout, opts = {}) {
   const exporting = opts.mode === "export";
   const parts = clusters.map((c) => drawCluster(c, exporting));
   const names = new Map(view.nodes.map((node) => [node.id, node.name]));
-  const nameOf = (id) => names.get(id) ?? id;
+  const nameOf = (id) => names.get(id) ?? shortName(id, view.project, view.separator);
   for (const e of view.edges) {
     const route = routes[edgeKey(e.source, e.target)];
     if (route) parts.push(drawEdge(e, route, opts.weighted, exporting, nameOf));

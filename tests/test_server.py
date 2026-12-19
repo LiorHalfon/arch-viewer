@@ -639,3 +639,68 @@ def test_a_line_that_breaks_an_externals_rule_is_drawn_broken_with_its_why(repo,
             "With this import, api may have to change when we replace the import graph library.",
         }
     ]
+
+
+# A rule that follows indirect imports (ADR 0035)
+
+
+@pytest.fixture
+def chained_repo(tmp_path):
+    """api imports billing twice over, and billing imports db, which api must not reach."""
+    files = {
+        "api/__init__.py": "",
+        "api/routes.py": "from app.web import forms\n",
+        "api/users.py": "from app.billing import invoice\n",
+        "billing/__init__.py": "",
+        "billing/invoice.py": "from app.db import session\n",
+        "db/__init__.py": "",
+        "db/session.py": "",
+        "web/__init__.py": "",
+        "web/forms.py": "from app.billing import invoice\n",
+        "api/orders.py": "from app.web import forms\nfrom app.billing import invoice\n",
+    }
+    for name, text in {"__init__.py": "", **files}.items():
+        path = tmp_path / "app" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    (tmp_path / "archview.toml").write_text(
+        '[archview]\n[[archview.forbidden]]\nfrom = "api"\nto = "db"\nindirect = true\n'
+        '[archview.change_reason]\ndb = "when the storage changes"\n'
+    )
+    return tmp_path
+
+
+def test_the_line_that_starts_a_chain_is_broken_and_gives_the_shortest_chain(chained_repo):
+    view = client_for(chained_repo).get("/api/view").json()
+
+    broken = {(e["source"], e["target"]): e["rules"] for e in view["edges"] if e["violation"]}
+    assert set(broken) == {("app.api", "app.billing"), ("app.api", "app.web")}
+    [rule] = broken[("app.api", "app.web")]
+    assert (rule["rule"], rule["from"], rule["to"]) == ("archview.forbidden", "api", "db")
+    assert rule["chain"] == [
+        "app.api.orders",
+        "app.web.forms",
+        "app.billing.invoice",
+        "app.db.session",
+    ]
+    assert rule["reason"].startswith("db changes when the storage changes.")
+
+
+def test_the_check_the_viewer_reads_lists_every_chain(chained_repo):
+    [problem] = client_for(chained_repo).get("/api/check").json()["problems"]
+
+    assert (problem["count"], len(problem["chains"])) == (4, 4)
+    assert [c[0] for c in problem["chains"]] == problem["imports"]
+
+
+def test_a_line_shows_a_chain_at_runtime_before_a_shorter_type_only_one(chained_repo):
+    (chained_repo / "app" / "api" / "orders.py").write_text(
+        "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n    from app.web import store\n"
+    )
+    (chained_repo / "app" / "web" / "store.py").write_text("from app.db import session\n")
+
+    view = client_for(chained_repo).get("/api/view").json()
+
+    [edge] = [e for e in view["edges"] if (e["source"], e["target"]) == ("app.api", "app.web")]
+    assert edge["rules"][0]["chain"][0] == "app.api.routes"
+    assert len(edge["rules"][0]["chain"]) == 4

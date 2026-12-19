@@ -384,6 +384,7 @@ button.icon:hover { border-color: var(--accent); }
 .hovercard .tip { color: var(--muted); font-size: 11.5px; border-top: 1px solid var(--border); padding-top: 6px; }
 .hovercard .rule { color: var(--violation); font-size: 11.5px; font-weight: 600; margin-top: 6px; word-break: break-all; }
 .hovercard .why { margin: 2px 0 4px; white-space: pre-line; }
+.hovercard .chain, .line-rule .chain { font-size: 12px; margin: 2px 0 4px; overflow-wrap: anywhere; }
 
 /* quick find */
 .finder { position: absolute; z-index: 7; top: 10px; left: 10px; width: min(380px, calc(100% - 20px)); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / .18); overflow: hidden; }
