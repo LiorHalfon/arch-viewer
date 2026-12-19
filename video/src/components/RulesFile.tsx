@@ -6,7 +6,9 @@ import { Window } from "./Window";
 
 // The rules file the check reads, as an editor shows it, without its comments: the
 // video says in its caption what the file is for.
-const LINES = rules.text.split("\n").filter((l) => !l.trim().startsWith("#"))
+// Its reasons to change are left out too: the Check scene shows them under the broken
+// rule, where they matter.
+const LINES = rules.text.split("[archview.change_reason]")[0].split("\n").filter((l) => !l.trim().startsWith("#"))
   .filter((l, i, all) => l.trim() || (i > 0 && all[i - 1].trim()))
   .join("\n").trim().split("\n");
 

@@ -17,3 +17,12 @@ payment = ["tax"]
 receipt = ["payment"]
 shipping = ["cart", "discounts"]
 tax = ["cart", "discounts", "shipping"]
+
+# Each step's one reason to change (ADR 0031).
+[archview.change_reason]
+cart = "when how customers pick items changes"
+discounts = "when promotions and coupons change"
+shipping = "when delivery prices or carriers change"
+tax = "when tax rules change"
+payment = "when how we charge an order changes"
+receipt = "when what we show after payment changes"

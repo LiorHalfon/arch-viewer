@@ -10,9 +10,18 @@ import { FADE, lengthOf } from "../timeline";
 const CLICK = 34;
 const CHECKOUT = "shop.orders.checkout";
 const TEXT = 34; // the sentence's size: 44 characters to a line in every format
-const LINES = 3;
+const LINES = 5;
 
 // A selection in an agent's browser hands over the line's own sentence (card 1, ADR 0023).
+// Its why runs to three sentences (ADR 0031), more than the scene has time to type: the
+// panel keeps the last, what the import ties the line's start to, and the Check scene
+// before it shows the whole why.
+const shortened = (label: string) => {
+  const [head, why] = label.split(" Why: ");
+  if (!why) return label;
+  const sentences = why.split(/(?<=[.!?]) /);
+  return sentences.length > 1 ? `${head} Why: … ${sentences[sentences.length - 1]}` : label;
+};
 export const Select = () => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
@@ -21,7 +30,7 @@ export const Select = () => {
   const drawing = views[CHECKOUT];
   const line = drawing.lines.find((e) => e.label.includes("breaks a rule"));
   if (!line) throw new Error("the checkout view has no broken rule to select");
-  // Where the viewer scene's window was: the panel is sized to hold the whole sentence,
+  // Where the viewer scene's window was: the panel is sized to hold the sentence shown,
   // and the graph keeps clear of it, beside it in wide and above it in tall.
   const box = 24 + 44 + 10 + LINES * TEXT * 1.4 + 24 + 6;
   const panel = l.wide
@@ -36,7 +45,8 @@ export const Select = () => {
   const pointer = { x: interpolate(go, [0, 1], [start.x, at.x]), y: interpolate(go, [0, 1], [start.y, at.y]) };
   const press = ramp(frame, CLICK - 3, CLICK) * (1 - ramp(frame, CLICK + 2, CLICK + 6));
   const picked = ramp(frame, CLICK, CLICK + 6);
-  const sentence = line.label.slice(0, Math.round(ramp(frame, CLICK + 8, CLICK + 56) * line.label.length));
+  const said = shortened(line.label);
+  const sentence = said.slice(0, Math.round(ramp(frame, CLICK + 8, CLICK + 72) * said.length));
   const css = `g.edge:not(.violation),g.node{opacity:${1 - 0.55 * picked}}`
     + `g.node[data-id="${line.source}"],g.node[data-id="${line.target}"]{opacity:1}`
     + `g.edge.violation path.line{stroke-width:${2 + 4 * picked}}`;
