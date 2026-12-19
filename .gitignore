@@ -23,6 +23,9 @@ tests/fixtures/ts-sample/node_modules/
 # Superpowers scratch (SDD ledgers, brainstorm mockups)
 .superpowers/
 
+# The hosted viewer's trial runs on real repos (hosted/scripts/trial.py)
+/hosted/trial/
+
 # Specs and plans are working notes; decisions go in docs/decisions/
 docs/superpowers/
 

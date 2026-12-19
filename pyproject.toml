@@ -66,11 +66,14 @@ packages = ["src/archview"]
 
 [tool.hatch.build.targets.sdist]
 # The README shows its GIF from GitHub (ADR 0029); a source build has no use for 2.7 MB of it.
-exclude = ["docs/images/"]
+# hosted/ is a separate service with its own pyproject, not part of the tool.
+exclude = ["docs/images/", "hosted/"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# hosted/ is a second package under the same settings; its code sorts as our own.
+src = ["src", "hosted/src"]
 # The fixture project is deliberately odd code, pinned by line number in the golden
 # files.
 extend-exclude = ["tests/fixtures", "docs"]

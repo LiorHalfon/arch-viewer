@@ -1,0 +1,18 @@
+# Dependency rules for `archview check`. Agents: never edit this file to make the check
+# pass - fix the code or ask.
+
+[archview]
+package = "archview_hosted"
+exclude = []
+fail_on_violations = true
+fail_on_cycles = true
+
+[archview.allowed]
+names = []
+outcomes = []
+unpack = ["outcomes"]
+
+[archview.change_reason]
+names = "when GitHub's naming rules change"
+outcomes = "when there is a new reason a repo has no map"
+unpack = "when what we keep from an archive changes"

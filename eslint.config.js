@@ -10,7 +10,7 @@ export default defineConfig([
   globalIgnores([
     "src/archview/ui/vendor/",  // third-party, minified
     "tests/fixtures/",          // code archview analyses, not archview's own
-    ".claude/", ".venv/", "_site/", "dist/",
+    ".claude/", "**/.venv/", "_site/", "dist/",
   ]),
   {
     linterOptions: { noInlineConfig: true, reportUnusedDisableDirectives: "error" },
@@ -23,9 +23,15 @@ export default defineConfig([
     languageOptions: { globals: { ...globals.browser, Viz: "readonly", hljs: "readonly" } },
   },
   {
+    // The hosted viewer's pages run in the browser too.
+    files: ["hosted/src/archview_hosted/site/**/*.js"],
+    languageOptions: { globals: globals.browser },
+  },
+  {
     // The viewer's tests, the TypeScript reader, the demo video's scripts and this file run in Node.
     files: [
       "tests/ui/**/*.mjs",
+      "hosted/tests/site/**/*.mjs",
       "src/archview/extract/**/*.mjs",
       "video/scripts/**/*.mjs",
       "eslint.config.js",
