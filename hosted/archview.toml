@@ -10,10 +10,14 @@ fail_on_cycles = true
 [archview.allowed]
 names = []
 outcomes = []
+bake = ["names", "outcomes"]
+worker = []
 packages = ["outcomes"]
 unpack = ["outcomes"]
 
 [archview.change_reason]
+bake = "when the analysis process's limits change"
+worker = "when what a saved map holds changes"
 names = "when GitHub's naming rules change"
 outcomes = "when there is a new reason a repo has no map"
 packages = "when how a repo's packages are found or chosen changes"
