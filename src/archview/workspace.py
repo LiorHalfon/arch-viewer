@@ -15,12 +15,13 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 from archview.extract.siblings import resolve_targets
 from archview.model.cycles import components, find_cycles
-from archview.model.graph import Import, Model
+from archview.model.graph import ExtractionWarning, Import, Model
 from archview.model.layers import assign_layers
 from archview.model.metrics import DEFAULT_THRESHOLD
 from archview.model.query import Cycle, _cycle
@@ -44,6 +45,7 @@ from archview.rules.check import (
     explained,
     no_change_reason,
     not_allowed_part,
+    unchecked,
 )
 from archview.rules.config import (
     ALL,
@@ -356,13 +358,26 @@ def _outside_imports(package: Package) -> dict[str, list[Import]]:
 
 def check_workspace(ws: Workspace) -> WorkspaceReport:
     """Each package's own check, where it has rules, plus the rules between them.
-    `between` also names each nested rules file in a package without rules."""
+    `between` speaks for a package without rules: each nested rules file it has, and each
+    file that could not be read."""
     packages = tuple(
         (p.name, project_report(p.project, in_workspace=True)) for p in ws.packages if p.has_rules
     )
     between = _check_between(ws)
-    warnings = (*between.warnings, *_unchecked_member_rules(ws))
+    unread = unread_files(ws, [p for p in ws.packages if not p.has_rules])
+    warnings = (*between.warnings, *_unchecked_member_rules(ws), *map(unchecked, unread))
     return WorkspaceReport(ws.name, packages, replace(between, warnings=warnings))
+
+
+def unread_files(
+    ws: Workspace, packages: Iterable[Package] | None = None
+) -> tuple[ExtractionWarning, ...]:
+    """`Model.unread` of these packages, or of all, each file as seen from the workspace root."""
+    return tuple(
+        replace(w, file=_shown(ws, p.project.repo / w.file))
+        for p in (ws.packages if packages is None else packages)
+        for w in p.project.model.unread
+    )
 
 
 def _unchecked_member_rules(ws: Workspace) -> list[Notice]:

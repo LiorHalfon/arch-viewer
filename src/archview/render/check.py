@@ -165,4 +165,9 @@ def _total(report: Report, paint) -> str:
         components += f", {known} known in the baseline"
     if report.failing:
         return paint(RED, f"{_plural(report.failing, 'problem')} in {components}. exit 1")
-    return f"ok: {report.project}, {components}, no failing problems"
+    return f"ok: {report.project}, {components}, no failing problems{but_unread(report.unread)}"
+
+
+def but_unread(files: int) -> str:
+    """A pass that did not see every file says so in its last line, the one people read."""
+    return f", but {_plural(files, 'file')} could not be read" if files else ""

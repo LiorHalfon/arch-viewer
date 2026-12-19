@@ -55,6 +55,7 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 | A13 | Language-agnostic model: nothing in the JSON schema or the viewer is Python-specific; a second extractor (TypeScript for the frontend repo) must be pluggable later. | MVP (design), V2 (built, ADR 0010) | LH |
 | A14 | Speed: full analysis of a few thousand modules in seconds; per-view aggregation instantaneous. Optional on-disk cache. | MVP | 16:18 (checks must not make agents slower than humans) |
 | A15 | TypeScript extractor: tsc's own resolution (paths, extends, references), ids that keep file extensions split by '/', type-only and lazy flags, unresolved-import warnings. Needs Node and the project's installed typescript. | V2 | LH |
+| A16 | Read the package the user pointed at and no other, whatever else on the machine has its name. A file that cannot be read (not valid Python 3, or not decodable) costs only its own imports: the module stays, a warning names the file, the line and the reason, and `check` does not end like a clean pass. Anything else that stops the analysis is one sentence and exit 2, never a traceback. | MVP | first-run trials; ADR 0034 |
 
 ## 5. Functional requirements — viewer
 
@@ -72,7 +73,7 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 | V10 | Filters and focus: hide tests/externals, focus a node and its neighbours, "what reaches X" (impact), collapse/expand packages in place. | V2 | dependency-cruiser `--focus/--reaches`; Nx graph |
 | V11 | Metrics panel per node (A10), with zone colouring (one of V16's schemes), and a panel that explains I, A, D and the zones with the view's boxes plotted by instability and abstractness. | V2 | DC; ADR 0017 |
 | V12 | Export the current view as SVG/PNG (for PRs and docs) and as Mermaid/DOT (for markdown). | V2 | AV V2 "export and CI" |
-| V13 | Launch with one command from the project root (`archview .` / `uv run archview`), opens in the browser, works offline, no accounts, no telemetry. | MVP | LH (Claude Code workflow) |
+| V13 | Launch with one command from the project root (`archview .` / `uv run archview`), or from a package's folder or any folder inside one (ADR 0034), opens in the browser, works offline, no accounts, no telemetry. | MVP | LH (Claude Code workflow) |
 | V14 | Handles a view of a few hundred boxes interactively; larger views are automatically collapsed to packages. | MVP | — |
 | V15 | File drawer: a hideable panel on the left lists the packages (folders) and modules (files) under the current root, with a `..` row to go up. Clicking a folder makes it the root, clicking a file opens its source; folders expand in place. Follows Hide tests. | V2 | LH |
 | V16 | Colour by: boxes are coloured by role in the view (entry point, in between, foundation, on its own; the default), instability, zone, or none. The legend chooses the scheme, counts the boxes in each class, and a click on a class picks out its boxes. | V2 | LH; lm17918/archview; ADR 0017 |
@@ -156,7 +157,7 @@ Call graphs and class diagrams (pyan3/pyreverse territory), runtime tracing, git
 
 | Area | Built | Not yet |
 |---|---|---|
-| Analysis | A1–A15. A3 externals are opt-in boxes. A9 "abstract" is defined in ADR 0008 | — |
+| Analysis | A1–A16. A3 externals are opt-in boxes. A9 "abstract" is defined in ADR 0008 | — |
 | Viewer | V1–V9, V11–V13, V15–V24. V10: hide tests, show externals, focus neighbours, what reaches / is reached. A workspace root's top level is the packages, drilling into each (ADR 0012). The UI draws its own SVG from Graphviz's layout (ADR 0017) | V10 collapse/expand in place (now possible on ADR 0017's drawing); V14 auto-collapse of very large views |
 | Checker | C1–C4, C6–C22. C5 text + JSON | C5 GitHub Actions annotations |
 | Agents | G1 `graph`, `why`, `deps`, `rdeps`, `cycles`; G3 (docs/06, `check --stop-hook`); G4 | G2 is optional (ADR 0005); transitive `deps`/`rdeps` |

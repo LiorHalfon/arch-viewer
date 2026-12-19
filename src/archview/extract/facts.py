@@ -15,6 +15,8 @@ import ast
 from dataclasses import dataclass, field
 
 ABSTRACT_BASES = frozenset({"Protocol", "ABC"})
+Context = frozenset[str]  # what a statement sits inside: "type_checking", "lazy"
+LEAVES = (ast.Name, ast.Constant, ast.expr_context, ast.operator)  # nothing below to read
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,58 +72,43 @@ def _is_dynamic_import(call: ast.Call) -> bool:
     return isinstance(func, ast.Attribute) and func.attr == "import_module"
 
 
-class _Scanner(ast.NodeVisitor):
-    def __init__(self, source: str):
-        self.source = source
-        self.facts = FileFacts()
-        self.dynamic: list[DynamicImport] = []
-        self.stack: list[str] = []
-
-    def _import(self, node: ast.Import | ast.ImportFrom) -> None:
-        self.facts.contexts.setdefault(node.lineno, set()).update(self.stack)
-
-    visit_Import = _import
-    visit_ImportFrom = _import
-
-    def _function(self, node: ast.AST) -> None:
-        self.stack.append("lazy")
-        self.generic_visit(node)
-        self.stack.pop()
-
-    visit_FunctionDef = _function
-    visit_AsyncFunctionDef = _function
-    visit_Lambda = _function
-
-    def visit_ClassDef(self, node: ast.ClassDef) -> None:
-        if _is_abstract_class(node):
-            self.facts.abstract = True
-        self.generic_visit(node)
-
-    def visit_If(self, node: ast.If) -> None:
-        self.visit(node.test)
-        guarded = _name(node.test) == "TYPE_CHECKING"
-        if guarded:
-            self.stack.append("type_checking")
-        for child in node.body:
-            self.visit(child)
-        if guarded:
-            self.stack.pop()
-        for child in node.orelse:
-            self.visit(child)
-
-    def visit_Call(self, node: ast.Call) -> None:
-        if _is_dynamic_import(node):
-            text = ast.get_source_segment(self.source, node) or ""
-            self.dynamic.append(DynamicImport(node.lineno, text, _dynamic_target(node)))
-        self.generic_visit(node)
+def _guarded(node: ast.If) -> bool:
+    return _name(node.test) == "TYPE_CHECKING"
 
 
 def scan(source: str) -> FileFacts:
+    """The facts of one file. A loop rather than an `ast.NodeVisitor`: a generated
+    `a + b + c ...` nests as deep as it is long, past Python's recursion limit."""
     try:
         tree = ast.parse(source)
-    except (SyntaxError, ValueError):
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
         return FileFacts()
-    scanner = _Scanner(source)
-    scanner.visit(tree)
-    scanner.facts.dynamic = tuple(sorted(scanner.dynamic, key=lambda d: d.line))
-    return scanner.facts
+    facts = FileFacts()
+    dynamic: list[tuple[int, int, ast.Call]] = []
+    todo: list[tuple[ast.AST, Context]] = [(tree, frozenset())]
+    while todo:
+        node, inside = todo.pop()
+        if isinstance(node, ast.Import | ast.ImportFrom):
+            facts.contexts.setdefault(node.lineno, set()).update(inside)
+            continue
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
+            inside = inside | {"lazy"}
+        elif isinstance(node, ast.ClassDef) and _is_abstract_class(node):
+            facts.abstract = True
+        elif isinstance(node, ast.Call) and _is_dynamic_import(node):
+            dynamic.append((node.lineno, node.col_offset, node))
+        elif isinstance(node, ast.If) and _guarded(node):
+            todo += [(child, inside | {"type_checking"}) for child in node.body]
+            todo += [(child, inside) for child in node.orelse]
+            continue
+        for name in node._fields:
+            value = getattr(node, name, None)
+            if isinstance(value, list):
+                todo += [(child, inside) for child in value if isinstance(child, ast.AST)]
+            elif isinstance(value, ast.AST) and not isinstance(value, LEAVES):
+                todo.append((value, inside))
+    facts.dynamic = tuple(
+        DynamicImport(line, ast.get_source_segment(source, call) or "", _dynamic_target(call))
+        for line, _, call in sorted(dynamic, key=lambda found: found[:2])
+    )
+    return facts

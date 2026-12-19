@@ -22,7 +22,7 @@ from pathlib import Path
 
 from archview.model.cycles import describe_cycle
 from archview.model.filter import without_tests
-from archview.model.graph import Model
+from archview.model.graph import ExtractionWarning, Model
 from archview.model.plan import PlanError, apply_plan, load_plan
 from archview.model.query import (
     UnknownName,
@@ -35,10 +35,13 @@ from archview.model.query import (
 from archview.model.serialize import view_to_dict
 from archview.model.view import View, build_view
 from archview.project import (
+    Location,
     Project,
     ProjectError,
     SeveralPackages,
     fresh_baselines,
+    locate,
+    neighbours_rules,
     open_project,
     project_cycles,
     project_report,
@@ -75,6 +78,7 @@ from archview.workspace import (
     between_baseline,
     check_workspace,
     open_workspace,
+    unread_files,
     workspace_cycles,
     workspace_view,
 )
@@ -141,6 +145,7 @@ def _graph(args: argparse.Namespace) -> int:
     ws = _workspace_root(args)
     if ws is not None:
         _reject_workspace_flags(args, ("root", "hide_tests", "externals", "fold_root_modules"))
+        _note_unread(unread_files(ws))
         view = workspace_view(ws)
         fmt = _output_format(args)
         violations = set()
@@ -149,14 +154,18 @@ def _graph(args: argparse.Namespace) -> int:
         _write_view(fmt, view, violations)
         return 0
     project = _workspace_member(args) or _open(args, [args.root] if args.root else None)
+    _note_folder(project, None if args.root else _SHOWN)
     model = without_tests(project.model) if args.hide_tests else project.model
-    where = _resolved(model, args.root) if args.root else model.project
+    _note_unread(model.unread)
+    where = _resolved(model, args.root) if args.root else project.opened or model.project
 
     report = _graph_report(project) if project.config_path else None
     keep = outside_targets(report) if report is not None else frozenset()
     view = build_view(
         model, where, externals=args.externals, keep=keep, fold=args.fold_root_modules
     )
+    if not view.nodes and where == model.project:
+        raise UsageError(f"{where} is a single file, so there is nothing inside it to draw")
     if not view.nodes:
         raise UsageError(f"{where} has no children to show; drill into a package instead")
 
@@ -247,6 +256,7 @@ def _check(args: argparse.Namespace) -> int:
         return _check_workspace(args, ws)
     project = _rules_project(args)
     if args.update_baseline:
+        _note_unread(project.model.unread)
         written = [_write_baseline(path, b) for path, b in fresh_baselines(project)]
         sys.stdout.write("\n".join(written) + "\n")
         return 0
@@ -279,6 +289,7 @@ def _update_workspace_baseline(ws: Workspace) -> int:
     `--update-baseline` would write them, plus the workspace baseline when
     `[archview.workspace].baseline` names one. All are worked out before any is
     written, so a broken rules file in one package leaves every baseline as it was."""
+    _note_unread(unread_files(ws))
     fresh = [pair for p in ws.packages if p.has_rules for pair in fresh_baselines(p.project)]
     if ws.rules.baseline:
         fresh.append((ws.root / ws.rules.baseline, between_baseline(ws)))
@@ -346,11 +357,54 @@ def _open(args: argparse.Namespace, names: list[str] | None = None) -> Project:
         raise ProjectError(f"several packages in {args.path}; pick one with --package") from None
 
 
+_SHOWN = "{opened} is shown; --root {package} shows the rest"
+
+
+def _note_folder(project: Project, shown: str | None = None) -> None:
+    """Say on stderr, where it stays out of the JSON, that a path inside a package stands
+    for the whole package, and what that changes in the output (ADR 0034)."""
+    if project.opened is None:
+        return
+    note = "this folder is {opened}, inside the package {package}: all of {package} is read"
+    if shown:
+        note += f" and {shown}"
+    note = note.format(opened=project.opened, package=project.package)
+    sys.stderr.write(f"archview: {note}\n")
+
+
+NOTED = 5  # unread files named one by one before the rest are counted
+
+
+def _note_unread(unread: tuple[ExtractionWarning, ...]) -> None:
+    """Say on stderr which files could not be read, beside an output that shows them with no
+    imports. `check` says it in its report (A16)."""
+    for w in unread[:NOTED]:
+        quoted = f": {w.text}" if w.text else ""
+        sys.stderr.write(
+            f"archview: {w.file}:{w.line} could not be read ({w.target}), "
+            f"so its imports are missing{quoted}\n"
+        )
+    if len(unread) > NOTED:
+        more = _plural(len(unread) - NOTED, "more file")
+        sys.stderr.write(f"archview: and {more} could not be read\n")
+
+
+def _refuse_neighbours_rules(at: Location) -> None:
+    rules = neighbours_rules(at)
+    if rules is not None:
+        raise UsageError(
+            f"the rules in {rules} are not about {at.package}; "
+            "keep its own in another file, named with --config"
+        )
+
+
 def _rules_project(args: argparse.Namespace) -> Project:
     """The project `check`/`--stop-hook` run on: `--package`'s own member when
     `args.path` is a workspace root, exactly as `_graph`/`_cycles` already drill in."""
     project = _workspace_member(args) or _open(args)
+    _note_folder(project)
     if project.config_path is None:
+        _refuse_neighbours_rules(Location(project.repo, project.package))
         raise UsageError(
             f"no {RULES_FILE} (or [tool.archview] in pyproject.toml) in {project.repo}; "
             "run `archview init` first"
@@ -368,11 +422,15 @@ def _query_model(args: argparse.Namespace, names: list[str]) -> Model:
     """The model the queries run on; `--package`'s own member at a workspace root
     (mirroring `_graph`/`_cycles`), else the package may be named by the first query
     name."""
-    return _filtered(_query_project(args, names).model, args)
+    model = _filtered(_query_project(args, names).model, args)
+    _note_unread(model.unread)
+    return model
 
 
-def _query_project(args: argparse.Namespace, names: list[str]) -> Project:
-    return _workspace_member(args) or _open(args, names)
+def _query_project(args: argparse.Namespace, names: list[str], shown: str | None = None) -> Project:
+    project = _workspace_member(args) or _open(args, names)
+    _note_folder(project, shown)
+    return project
 
 
 def _write(args: argparse.Namespace, text: str, data: dict) -> None:
@@ -403,12 +461,14 @@ def _cycles(args: argparse.Namespace) -> int:
     ws = _workspace_root(args)
     if ws is not None:
         _reject_workspace_flags(args, ("root", "hide_tests", "runtime_only", "fold_root_modules"))
+        _note_unread(unread_files(ws))
         found = workspace_cycles(ws)
         _write(args, cycles_to_text(found, ws.name), cycles_to_dict(found, ws.name))
         return 0
-    project = _query_project(args, [args.root] if args.root else [])
+    project = _query_project(args, [args.root] if args.root else [], None if args.root else _SHOWN)
     model = _filtered(project.model, args)
-    root = _resolved(model, args.root) if args.root else model.project
+    _note_unread(model.unread)
+    root = _resolved(model, args.root) if args.root else project.opened or model.project
     found = project_cycles(project, model, root, fold=args.fold_root_modules)
     _write(args, cycles_to_text(found, root), cycles_to_dict(found, root))
     return 0
@@ -417,7 +477,11 @@ def _cycles(args: argparse.Namespace) -> int:
 def _init(args: argparse.Namespace) -> int:
     if args.root:
         return _init_scope(args)
-    repo = args.path.expanduser().resolve()
+    given = args.config if args.config and args.config.is_file() else None
+    at = locate(args.path, args.package, given, None, args.language, args.tsconfig)
+    repo = at.repo
+    if at.folder and not args.config:
+        _refuse_neighbours_rules(at)
     existing = args.config if args.config else find_config(repo)
     if existing and not existing.is_file():
         existing = None
@@ -429,7 +493,8 @@ def _init(args: argparse.Namespace) -> int:
     if args.tsconfig:
         config = replace(config, tsconfig=args.tsconfig)
 
-    project = open_project(repo, args.package, config=config, language=args.language)
+    project = open_project(repo, at.package, config=config, language=at.language)
+    _note_unread(project.model.unread)
     text = infer_rules(project.model, config, externals=args.externals)
     return _write_rules(args, args.config or repo / RULES_FILE, text)
 
@@ -442,6 +507,7 @@ def _init_scope(args: argparse.Namespace) -> int:
         if getattr(args, name):
             raise UsageError(f"--{name} is for the root rules file; leave it out with --root")
     project = _open(args, [args.root])
+    _note_unread(project.model.unread)
     scope = _scope_package(project.model, args.root)
     target = scope_dir(project, scope) / RULES_FILE
     if target.is_file() and not (args.force or args.stdout):
@@ -483,6 +549,8 @@ def _write_rules(args: argparse.Namespace, target: Path, text: str) -> int:
 
 def _metrics(args: argparse.Namespace) -> int:
     project = _workspace_member(args) or _open(args)
+    _note_folder(project)
+    _note_unread(project.model.unread)
     report = check(project.model, project.config)
     if args.format == "json":
         data = {name: asdict(m) for name, m in sorted(report.metrics.items())}
@@ -532,7 +600,9 @@ def _serve(args: argparse.Namespace) -> int:
     # (ADR 0012), so only `--package` at one needs resolving here, exactly as `_graph` does.
     member = _workspace_member(args)
     if member is not None:
-        state = ViewerState(member.repo, config_path=member.config_path, plan_path=args.plan)
+        state = ViewerState(
+            member.repo, member.package, member.config_path, member.model.language, None, args.plan
+        )
     else:
         state = ViewerState(
             args.path, args.package, args.config, args.language, args.tsconfig, args.plan
@@ -541,6 +611,13 @@ def _serve(args: argparse.Namespace) -> int:
         state.watch()
     port = _free_port(args.host, args.port)
     url = f"http://{args.host}:{port}/"
+    if state.project and state.project.opened:
+        _note_folder(state.project, "the viewer opens at {opened}")
+        url += f"#/{state.project.opened}"
+    if state.workspace is not None:
+        _note_unread(unread_files(state.workspace))
+    elif state.project is not None:
+        _note_unread(state.project.model.unread)
     summary = state.summary()
     sys.stdout.write(
         f"archview: {summary['project']} ({summary['modules']} modules) at {url}  (Ctrl+C stops)\n"
@@ -553,7 +630,9 @@ def _serve(args: argparse.Namespace) -> int:
 
 
 def _common(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("path", nargs="?", default=Path("."), type=Path, help="repo to analyse")
+    parser.add_argument(
+        "path", nargs="?", default=Path("."), type=Path, help="repo, or a package's folder"
+    )
     parser.add_argument("--package", help="top-level package (default: the only one found)")
     parser.add_argument("--config", type=Path, help=f"rules file (default: ./{RULES_FILE})")
     parser.add_argument(
