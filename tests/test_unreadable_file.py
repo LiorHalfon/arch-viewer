@@ -254,6 +254,24 @@ def test_serve_says_so_before_the_viewer_opens(python_2, capsys, monkeypatch):
     assert (code, err) == (0, NOTE)
 
 
+def test_serve_says_so_for_every_package_of_a_workspace(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr("uvicorn.run", lambda *args, **options: None)
+    for name in ("core", "plugin"):
+        package = tmp_path / name / name
+        package.mkdir(parents=True)
+        (package / "__init__.py").touch()
+        (package / "old.py").write_text("print 1\n")
+    (tmp_path / "archview.toml").write_text('[archview.workspace]\npackages = ["core", "plugin"]\n')
+
+    code, _, err = run(capsys, "serve", tmp_path, "--no-open")
+
+    assert code == 0
+    assert [line.split()[1] for line in err.splitlines()] == [
+        "core/core/old.py:1",
+        "plugin/plugin/old.py:1",
+    ]
+
+
 def test_a_hidden_test_file_is_not_mentioned(tmp_path, capsys):
     shop(tmp_path, test_old=b"print 1\n")
 

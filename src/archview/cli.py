@@ -614,8 +614,10 @@ def _serve(args: argparse.Namespace) -> int:
     if state.project and state.project.opened:
         _note_folder(state.project, "the viewer opens at {opened}")
         url += f"#/{state.project.opened}"
-    project = state.project
-    _note_unread(project.model.unread if project else unread_files(state.workspace))
+    if state.workspace is not None:
+        _note_unread(unread_files(state.workspace))
+    elif state.project is not None:
+        _note_unread(state.project.model.unread)
     summary = state.summary()
     sys.stdout.write(
         f"archview: {summary['project']} ({summary['modules']} modules) at {url}  (Ctrl+C stops)\n"
