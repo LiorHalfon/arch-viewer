@@ -89,6 +89,7 @@ export function openEdge(edge) {
 }
 
 function warningTooltip(w) {
+  if (w.kind === "unreadable_file") return `unreadable file: ${w.target}`;
   return w.kind === "unresolved_import" ? "unresolved import: not resolved" : "dynamic import: not followed";
 }
 
@@ -153,6 +154,7 @@ export async function openSource(module, line = null) {
 }
 
 function warningTarget(w) {
+  if (w.kind === "unreadable_file") return `${esc(w.target)}; its imports are missing`;
   if (w.kind === "unresolved_import") return `could not resolve ${esc(w.target)}`;
   return w.target ? `target ${esc(w.target)}` : "target not a literal";
 }

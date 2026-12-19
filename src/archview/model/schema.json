@@ -146,7 +146,8 @@
           "kind": {
             "enum": [
               "dynamic_import",
-              "unresolved_import"
+              "unresolved_import",
+              "unreadable_file"
             ]
           },
           "module": {
@@ -167,7 +168,7 @@
               "string",
               "null"
             ],
-            "description": "the imported name or specifier, when it is a string literal"
+            "description": "the imported name or specifier, when it is a string literal; why an unreadable file could not be read"
           }
         }
       }

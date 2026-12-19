@@ -112,3 +112,10 @@ def test_unparseable_source_yields_no_facts():
 
     assert (f.abstract, f.dynamic, f.flags(1)) == (False, (), set())
     assert f.defines  # unknown, so it is not taken for an empty file
+
+
+def test_a_very_long_expression_is_read():
+    """Generated code adds hundreds of strings in one line, nested as deep as it is long."""
+    source = "x = " + " + ".join(["'a'"] * 5000) + "\ndef f():\n    import os\n"
+
+    assert scan(source).flags(3) == {"lazy"}
