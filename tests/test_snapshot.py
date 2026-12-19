@@ -3,6 +3,10 @@
 import json
 import re
 import shutil
+import struct
+import subprocess
+import sys
+from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
@@ -121,6 +125,66 @@ def test_writes_the_page_the_ui_and_the_snapshot(state, tmp_path):
     snapshot = json.loads((out / "snapshot.json").read_text())
     assert snapshot["about"] == "<p>hello</p>"
     assert snapshot["answers"]["project"]["project"] == "shop"
+
+
+class Head(HTMLParser):
+    """What a link preview reads from a page: every <title> and every named <meta>."""
+
+    def __init__(self, page: str):
+        super().__init__()
+        self.titles: list[str] = []
+        self.meta: dict[str, str] = {}
+        self.in_title = False
+        self.feed(page)
+
+    def handle_starttag(self, tag, attrs):
+        found = dict(attrs)
+        self.in_title = tag == "title"
+        if tag == "meta" and (name := found.get("property") or found.get("name")):
+            self.meta[name] = found["content"]
+
+    def handle_data(self, data):
+        if self.in_title:
+            self.titles.append(data)
+
+    def handle_endtag(self, tag):
+        self.in_title = False
+
+
+def test_the_head_given_replaces_the_viewers_title(state, tmp_path):
+    head = '<title>Their repo</title>\n  <meta property="og:title" content="Their repo">'
+    write_site(state, tmp_path / "given", head=head)
+    write_site(state, tmp_path / "plain")
+
+    given = Head((tmp_path / "given" / "index.html").read_text())
+    assert given.titles == ["Their repo"]
+    assert given.meta["og:title"] == "Their repo"
+    assert given.meta["archview-snapshot"] == "snapshot.json"
+    plain = Head((tmp_path / "plain" / "index.html").read_text())
+    assert plain.titles == ["archview"]
+    assert "og:title" not in plain.meta
+
+
+def test_the_public_demo_has_a_link_preview_and_its_image(tmp_path):
+    """Slack, X, LinkedIn, Reddit and Discord read these tags and fetch the image."""
+    out = tmp_path / "site"
+    script = REPO / "scripts" / "build_pages.py"
+    subprocess.run([sys.executable, str(script), str(out)], check=True, capture_output=True)
+
+    head = Head((out / "index.html").read_text())
+    meta = head.meta
+    assert head.titles == [meta["og:title"]] != ["archview"]
+    assert meta["description"] == meta["og:description"] != ""
+    assert meta["og:type"] == "website"
+    assert meta["og:url"] == "https://liorhalfon.github.io/arch-viewer/"
+    assert meta["og:image:alt"]
+    assert meta["twitter:card"] == "summary_large_image"
+
+    assert meta["og:image"].startswith(meta["og:url"])  # crawlers need an absolute URL
+    image = (out / meta["og:image"].removeprefix(meta["og:url"])).read_bytes()
+    assert image.startswith(b"\x89PNG")
+    size = struct.unpack(">II", image[16:24])
+    assert size == (int(meta["og:image:width"]), int(meta["og:image:height"])) == (1200, 630)
 
 
 def test_refuses_a_folder_that_already_exists(state, tmp_path):
