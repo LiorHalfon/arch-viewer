@@ -176,6 +176,7 @@ setup and the checks a pull request has to pass.
 
 - [Using archview in a repo](docs/06-using-archview-in-a-repo.md): adoption, the rules reference, a baseline for legacy code, hooks
 - [Metrics](docs/metrics.md): instability, abstractness, distance and the zones
+- [Comparison](docs/comparison.md): tach, import-linter, Ruff and Grimp, and when to use which
 - [Architecture](docs/05-architecture.md) and [decisions](docs/decisions/): how archview itself is built
 - [Requirements](docs/02-requirements.md)
 
