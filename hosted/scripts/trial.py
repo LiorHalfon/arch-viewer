@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+import archview_hosted.bake as bake_module
 from archview.server.app import UI
 from archview.server.snapshot import page
 from archview_hosted.bake import bake
@@ -43,6 +44,7 @@ from archview_hosted.unpack import unpack
 
 TIMEOUT = 600  # seconds one repo may take, all of it
 LISTED = 30  # paths of packages found that results.json keeps
+ALARM = 70  # seconds, a little over bake's own limit: a worker left behind ends by itself
 Row = dict[str, Any]
 
 
@@ -69,12 +71,50 @@ def folder(repo: Repo) -> str:
 # The child: one repo, in a process of its own
 
 
-def peak_mb(who: int) -> float | None:
-    """The peak memory of this process or of its children, in MB; None for no child."""
-    peak = resource.getrusage(who).ru_maxrss
+def own_peak_mb() -> float | None:
+    """This process's peak memory in MB. ru_maxrss is bytes on macOS and KB on Linux."""
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     if not peak:
         return None
     return round(peak / (1024 * 1024 if sys.platform == "darwin" else 1024), 1)
+
+
+# The worker's own memory. On Linux a child's ru_maxrss starts from its parent's size, so
+# it cannot tell a small analysis from a big one. This wrapper runs the worker as it is and,
+# from inside that process, reads /proc/self/status when it ends, however it ends.
+# It also gives the process an alarm, so that one left behind ends by itself.
+WRAPPER = """
+import json, runpy, signal
+signal.alarm({alarm})
+try:
+    runpy.run_module("archview_hosted.worker", run_name="__main__")
+finally:
+    try:
+        kb = {{}}
+        for line in open("/proc/self/status"):
+            name, _, rest = line.partition(":")
+            if name in ("VmHWM", "VmPeak"):
+                kb[name] = int(rest.split()[0])
+        open({stats!r}, "w").write(json.dumps(kb))
+    except Exception:
+        pass
+"""
+
+
+def watch_worker(stats: Path) -> None:
+    """Have `bake` start the wrapper, which leaves the worker's two numbers in `stats`."""
+    code = WRAPPER.format(alarm=ALARM, stats=str(stats))
+    bake_module.COMMAND = (sys.executable, "-I", "-c", code)
+
+
+def worker_memory(stats: Path, row: Row) -> None:
+    """Memory (VmHWM, used) and Reserved (VmPeak, what RLIMIT_AS counts) in MB; blank without."""
+    try:
+        kb = json.loads(stats.read_text())
+        row["memory_mb"] = round(kb["VmHWM"] / 1024, 1)
+        row["reserved_mb"] = round(kb["VmPeak"] / 1024, 1)
+    except (OSError, ValueError, KeyError):
+        return
 
 
 def pick(found: list[Found], repo: Repo, row: Row) -> Found:
@@ -113,11 +153,14 @@ def make_map(repo: Repo, root: Path, out: Path, row: Row, github: GitHub) -> Non
     row["packages"] = [package.path for package in found[:LISTED]]
     picked = pick(found, facts.repo, row)
     row["chosen"] = picked.path
+    stats = root.parent / "worker-memory.txt"  # outside the folder bake deletes
+    watch_worker(stats)
     started = time.monotonic()
     try:
         made = bake(root, picked.path, facts.repo, facts.commit, oversized=unpacked.oversized)
     finally:
         row["bake_s"] = round(time.monotonic() - started, 1)
+        worker_memory(stats, row)
     snapshot = gzip.decompress(made.data)
     row["boxes"], row["dependencies"] = made.boxes, made.dependencies
     row["cycles"], row["warnings"] = counts(snapshot)
@@ -156,8 +199,7 @@ def child(args: argparse.Namespace) -> None:
     except Exception:
         logging.getLogger("trial").exception("the repo crashed the trial")
         row["status"] = "crash"
-    row["peak_mb"] = peak_mb(resource.RUSAGE_CHILDREN)  # the analysis process
-    row["repo_peak_mb"] = peak_mb(resource.RUSAGE_SELF)
+    row["repo_peak_mb"] = own_peak_mb()
     (work / "row.json").write_text(json.dumps(row))
 
 
@@ -235,7 +277,8 @@ COLUMNS = (
     "Warnings",
     "Download s",
     "Bake s",
-    "Peak MB",
+    "Memory MB",
+    "Reserved MB",
     "Map KB",
 )
 
@@ -286,7 +329,8 @@ def table_row(key: str, row: Row) -> str:
         cell(row.get("warnings")),
         cell(row.get("download_s")),
         cell(row.get("bake_s")),
-        cell(row.get("peak_mb")),
+        cell(row.get("memory_mb")),
+        cell(row.get("reserved_mb")),
         cell(None if size is None else round(size / 1000)),
     ]
     return f"<tr>{''.join(cells)}</tr>"
@@ -300,7 +344,8 @@ def table(rows: dict[str, Row]) -> str:
         f"<title>Hosted viewer trial</title><style>{STYLE}</style></head><body>"
         "<h1>Hosted viewer trial</h1>"
         "<p>Boxes and lines are the top view's; cycles and warnings are what the viewer shows. "
-        "Peak MB is the analysis process's.</p>"
+        "Memory is the analysis process's own peak; Reserved is the address space it asked for, "
+        "which its limit counts. Both are blank on macOS or when it was killed.</p>"
         f"<table><tr>{head}</tr>\n{body}</table></body></html>\n"
     )
 
