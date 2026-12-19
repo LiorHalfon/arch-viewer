@@ -4,6 +4,7 @@
   function (lazy), keyed by the statement's first line;
 - whether the module defines an abstraction (`Protocol`, `ABC`, `ABCMeta`,
   `@abstractmethod`) - requirement A9;
+- whether it defines any class or function at all (ADR 0032);
 - dynamic imports (`importlib.import_module(...)`, `__import__(...)`) - requirement A5.
 
 The source is parsed, never executed (N2).
@@ -15,6 +16,7 @@ import ast
 from dataclasses import dataclass, field
 
 ABSTRACT_BASES = frozenset({"Protocol", "ABC"})
+DEFINITIONS = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +30,7 @@ class DynamicImport:
 class FileFacts:
     contexts: dict[int, set[str]] = field(default_factory=dict)
     abstract: bool = False
+    defines: bool = True
     dynamic: tuple[DynamicImport, ...] = ()
 
     def flags(self, line: int) -> set[str]:
@@ -123,5 +126,6 @@ def scan(source: str) -> FileFacts:
         return FileFacts()
     scanner = _Scanner(source)
     scanner.visit(tree)
+    scanner.facts.defines = any(isinstance(n, DEFINITIONS) for n in ast.walk(tree))
     scanner.facts.dynamic = tuple(sorted(scanner.dynamic, key=lambda d: d.line))
     return scanner.facts

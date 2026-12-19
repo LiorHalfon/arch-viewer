@@ -46,6 +46,12 @@ test("the metrics panel cites the Wikipedia page in a new tab", () => {
   assert.ok(html.includes("docs/metrics.md"));
 });
 
+test("the metrics panel says the zone of pain asks a question", () => {
+  const html = metricsText(sampleView(), 0.3);
+  assert.ok(html.includes("does this code change often?"));
+  assert.ok(html.includes("leave it alone"));
+});
+
 test("the lines key says thicker means more imports", () => {
   assert.ok(legendHtml(sampleView(), "role", {}).includes("thicker: more imports"));
 });

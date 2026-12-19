@@ -130,6 +130,25 @@ def test_computes_instability_abstractness_distance_and_zone_per_node():
     }
 
 
+def test_a_bare_init_counts_as_a_module_but_not_towards_abstractness():
+    m = model(("pkg.core.a", "pkg.ports.store"), ("pkg.core.b", "pkg.ports.store"))
+    bare = replace(
+        m,
+        nodes=tuple(
+            replace(n, file="pkg/ports/__init__.py", bare=True)
+            if n.id == "pkg.ports"
+            else replace(n, abstract=n.id == "pkg.ports.store")
+            for n in m.nodes
+        ),
+    )
+
+    ports = next(n for n in build_view(bare, "pkg").nodes if n.name == "ports")
+
+    assert (ports.abstractness, ports.distance, ports.zone) == (1.0, 0.0, "main_sequence")
+    assert ports.abstract  # every module that holds code is
+    assert ports.module_count == 2
+
+
 def test_marks_edges_to_abstractions_and_edges_only_for_type_checkers():
     m = model(("pkg.api.routes", "pkg.domain.ports"), ("pkg.api.routes", "pkg.infra.db"))
     m = replace(
