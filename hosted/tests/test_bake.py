@@ -1,3 +1,4 @@
+import contextlib
 import gzip
 import json
 import os
@@ -117,9 +118,12 @@ def test_the_worker_sees_no_settings(tmp_path, monkeypatch):
     with pytest.raises(NoMap):  # the stand-in makes no map
         bake(tmp_path, "p", REPO, "c")
     env = json.loads(dump.read_text())
-    assert set(env) >= {"TMPDIR", "RAYON_NUM_THREADS", "MALLOC_ARENA_MAX"}
-    assert not {"GITHUB_TOKEN", "HOME"} & set(env)
-    assert env["RAYON_NUM_THREADS"] == env["MALLOC_ARENA_MAX"] == "2"
+    system = {"LC_CTYPE", "__CF_USER_TEXT_ENCODING"}  # what the system adds on its own
+    assert {k: v for k, v in env.items() if k not in system} == {
+        "TMPDIR": env["TMPDIR"],
+        "RAYON_NUM_THREADS": "2",
+        "MALLOC_ARENA_MAX": "2",
+    }
 
 
 def test_too_slow_kills_the_process_and_leaves_nothing(tmp_path, monkeypatch, scratch):
@@ -157,7 +161,7 @@ def test_an_import_that_climbs_out_is_not_a_failure(tmp_path, scratch):
 
 def test_a_map_over_ten_megabytes(tmp_path, monkeypatch, scratch):
     monkeypatch.setattr(bake_module, "MAX_MAP", 100)
-    package(tmp_path, "p", {"__init__.py": ""})
+    package(tmp_path, "p", {"__init__.py": "", "a.py": ""})
     with pytest.raises(NoMap) as raised:
         bake(tmp_path, "p", REPO, "c")
     assert raised.value.case == "too_large"
@@ -203,3 +207,37 @@ def test_the_worker_script_runs_as_a_module(tmp_path):
     )  # fmt: skip
     done = subprocess.run([*bake_module.COMMAND, str(tmp_path)], capture_output=True)
     assert done.returncode == 0, done.stderr
+
+
+def test_no_line_of_a_file_is_in_the_map(tmp_path):
+    package(
+        tmp_path,
+        "p",
+        {
+            "__init__.py": "",
+            "old.py": "password = 'hunter2' oops\nprint 'hi'\n",
+            "odd.py": b"token = 'hunter3'\nx = '\xe9'\n",
+        },
+    )
+    made = bake(tmp_path, "p", REPO, "c")
+    text = gzip.decompress(made.data).decode()
+    assert "hunter" not in text
+    warnings = saved(made)["answers"]["project"]["warnings"]
+    assert {w["module"] for w in warnings if w["kind"] == "unreadable_file"} == {"p.old", "p.odd"}
+
+
+def test_a_package_with_one_importable_module_is_a_single_file(tmp_path, caplog):
+    package(tmp_path, "p", {"__init__.py": "", "scripts/run.py": "import os\n"})
+    with caplog.at_level("WARNING"), pytest.raises(NoMap) as raised:
+        bake(tmp_path, "p", REPO, "c")
+    assert (raised.value.case, raised.value.files) == ("single_file", 1)
+    assert not caplog.records
+
+
+def test_a_package_named_like_the_standard_library_never_runs(tmp_path):
+    marker = tmp_path / "marker"
+    code = f"open({str(marker)!r}, 'a').write('ran')\n"
+    package(tmp_path, "encodings", {"__init__.py": code, "cp1250.py": code, "aliases.py": code})
+    with contextlib.suppress(NoMap):  # archview may treat it as the standard library
+        bake(tmp_path, "encodings", REPO, "c")
+    assert not marker.exists()

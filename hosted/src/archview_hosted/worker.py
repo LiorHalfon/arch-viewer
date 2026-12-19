@@ -29,6 +29,19 @@ def _prefixed(value: Any, prefix: str) -> Any:
     return value
 
 
+def _unquoted(value: Any) -> Any:
+    """`value` with no text of the repo's files in it: archview quotes up to 80 characters
+    of a line it cannot read, and only the import lines of the other warnings may stay."""
+    if isinstance(value, dict):
+        blank = value.get("kind") == "unreadable_file" and "text" in value
+        return {
+            key: "" if blank and key == "text" else _unquoted(item) for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [_unquoted(item) for item in value]
+    return value
+
+
 def _oversized_warning(module: str, file: str) -> dict[str, Any]:
     """In the shape archview gives its own unreadable files."""
     return {
@@ -46,7 +59,7 @@ def shape(
 ) -> dict[str, Any]:
     """The answers as the saved map holds them: paths from the repo's top, no file text,
     and a warning for each file over the size limit. One outside the package is ignored."""
-    shaped: dict[str, Any] = _prefixed(answers, prefix)
+    shaped: dict[str, Any] = _unquoted(_prefixed(answers, prefix))
     shaped["project"]["repo"] = repo
     sources = [a for key, a in shaped.items() if key.startswith("source?")]
     modules = {a["file"]: a for a in sources if a.get("file")}
@@ -67,6 +80,10 @@ def run(work: Path) -> None:
     request = json.loads((work / "request.json").read_text())
     state = ViewerState(work, package=request["package"], language="python")
     shaped = shape(answers(state), request["prefix"], request["repo"], request["oversized"])
+    root = shaped.get(f"view?root={shaped['project']['project']}")
+    if root is None:  # one importable module: nothing to draw, and the viewer would fail
+        (work / "facts.json").write_text(json.dumps({"single_file": True}))
+        return
     saved = {
         "about": request["about"],
         "about_title": request["about_title"],
@@ -78,10 +95,9 @@ def run(work: Path) -> None:
     text = json.dumps(saved, separators=(",", ":")).encode()
     (work / "map.json.gz").write_bytes(gzip.compress(text, mtime=0))
     # The two numbers the viewer's header shows on opening: the root view's boxes and lines.
-    top = shaped.get(f"view?root={shaped['project']['project']}", {"nodes": [], "edges": []})
     facts = {
-        "boxes": len(top["nodes"]),
-        "dependencies": len(top["edges"]),
+        "boxes": len(root["nodes"]),
+        "dependencies": len(root["edges"]),
         "files": shaped["project"]["modules"],
     }
     (work / "facts.json").write_text(json.dumps(facts))

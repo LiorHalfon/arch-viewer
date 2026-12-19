@@ -108,9 +108,11 @@ def _tail(path: Path) -> str:
 def _read(work: Path) -> Map:
     path = work / "map.json.gz"
     try:
+        facts = json.loads((work / "facts.json").read_text())
+        if facts.get("single_file"):
+            raise NoMap("single_file", files=1)
         if path.stat().st_size > MAX_MAP:
             raise NoMap("too_large")
-        facts = json.loads((work / "facts.json").read_text())
         return Map(
             data=path.read_bytes(),
             boxes=facts["boxes"],
