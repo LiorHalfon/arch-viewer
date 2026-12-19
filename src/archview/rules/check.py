@@ -377,16 +377,16 @@ def component_metrics(
     present: tuple[str, ...],
     threshold: float,
 ) -> dict[str, Metrics]:
-    files: dict[str, list[bool]] = defaultdict(list)
+    coded: dict[str, list[bool]] = defaultdict(list)
     for node in model.nodes:
-        owner = components.of(node.id) if node.file else None
+        owner = components.of(node.id) if node.file and not node.bare else None
         if owner is not None:
-            files[owner].append(node.abstract)
+            coded[owner].append(node.abstract)
     result = {}
     for c in present:
         ca = {i.importer for (_, t), imps in edges.items() if t == c for i in imps}
         ce = {i.imported for (s, _), imps in edges.items() if s == c for i in imps}
-        result[c] = metrics(len(ca), len(ce), sum(files[c]), len(files[c]), threshold)
+        result[c] = metrics(len(ca), len(ce), sum(coded[c]), len(coded[c]), threshold)
     return result
 
 
@@ -436,8 +436,10 @@ def _zone_hint(component: str, m: Metrics) -> str:
     numbers = f"I={m.instability}, A={m.abstractness}, D={m.distance}"
     if m.zone == "pain":
         return (
-            f"{component} is concrete and depended upon ({numbers}): extract interfaces "
-            "others can depend on, or move dependents away from its concrete modules."
+            f"{component} is concrete and depended upon ({numbers}). If it changes often, "
+            "extract interfaces others can depend on, or move dependents away from its "
+            "concrete modules. If it rarely changes, this is fine: ask a human to add it to "
+            "the metrics' ignore list."
         )
     return (
         f"{component} is abstract but nothing depends on it ({numbers}): remove unused "

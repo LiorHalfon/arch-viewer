@@ -31,8 +31,14 @@ npm run assets                 # draw and capture; again after the shop or the v
 npm run studio                 # preview and scrub in the browser
 npm run render                 # every format into video/out/
 npm run render -- --stills     # only PNG stills, two per scene per format, to check
-npm run render -- --readme     # also replaces docs/images/demo.gif
+npm run publish-gif            # put out/demo.gif in the README
+npm run publish-gif -- --dry-run   # only say what that would push
 ```
+
+The README shows the GIF from the `media` branch, which holds that one file in one commit.
+`npm run publish-gif` replaces the commit with a force push, and the README shows the new
+GIF within minutes, so look at `out/demo.gif` first. `docs/images/demo.gif` is an older copy that
+stays as it is, because the README pages already on PyPI link to it (ADR 0024).
 
 | Format | Size | For |
 | --- | --- | --- |

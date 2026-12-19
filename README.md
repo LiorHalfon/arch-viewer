@@ -13,7 +13,7 @@ You write down which parts of your code may import which. `archview check` reads
 real imports and fails, with the file and the line, as soon as a change crosses that
 line. It holds an agent on its fortieth edit to the same rules as you on your first.
 
-![The demo on examples/shop: the viewer goes from the components into the business rules and their checkout, finds a module, opens its source, shows a box's metrics, colours the graph by zone and lists every component's metrics; then the rules file, archview check failing on the rule that breaks, and the sentence the agent gets for the selected line](https://raw.githubusercontent.com/LiorHalfon/arch-viewer/main/docs/images/demo.gif)
+![The demo on examples/shop: the viewer goes from the components into the business rules and their checkout, finds a module, opens its source, shows a box's metrics, colours the graph by zone and lists every component's metrics; then the rules file, archview check failing on the rule that breaks, and the sentence the agent gets for the selected line](https://raw.githubusercontent.com/LiorHalfon/arch-viewer/media/demo.gif)
 
 [Try it in your browser](https://liorhalfon.github.io/arch-viewer/): the same demo, live,
 with nothing to install.

@@ -49,6 +49,7 @@ its spellings `arch_viewer` and `archviewer`. It is also this repository's name.
   They run `uv tool uninstall archview` first, as `docs/06` says.
 - The README's GIF uses an absolute URL so the PyPI page shows it, and the sdist leaves
   `docs/images/` out (3.5 MB down to 0.9 MB). The README's other links are relative to
-  the repository and only work on GitHub.
+  the repository and only work on GitHub. Since 2026-12-19 the URL points at the `media`
+  branch; `docs/images/demo.gif` stays for the pages published before that (ADR 0024).
 - Built files are named `arch_viewer-X.Y.Z-py3-none-any.whl` and
   `arch_viewer-X.Y.Z.tar.gz`.

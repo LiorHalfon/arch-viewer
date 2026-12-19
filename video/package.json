@@ -6,6 +6,7 @@
     "assets": "uv run --project .. python scripts/assets.py",
     "studio": "remotion studio src/index.ts",
     "render": "node scripts/render.mjs",
+    "publish-gif": "node scripts/publish-gif.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

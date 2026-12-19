@@ -16,7 +16,7 @@
   "additionalProperties": false,
   "properties": {
     "schema": {
-      "const": 4
+      "const": 5
     },
     "language": {
       "type": "string",
@@ -39,7 +39,8 @@
           "parent",
           "kind",
           "file",
-          "abstract"
+          "abstract",
+          "bare"
         ],
         "additionalProperties": false,
         "properties": {
@@ -72,6 +73,10 @@
           "abstract": {
             "type": "boolean",
             "description": "defines an abstraction (Protocol, ABC, abstract methods)"
+          },
+          "bare": {
+            "type": "boolean",
+            "description": "an __init__.py that defines no class or function; abstractness leaves it out"
           }
         }
       }

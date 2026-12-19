@@ -176,7 +176,7 @@ def test_metrics_prints_one_row_per_component(repo, capsys):
 
     assert code == 0
     assert out.splitlines()[0].split() == ["component", "Ca", "Ce", "I", "A", "D", "zone"]
-    assert "domain     4   0   0.00  0.33  0.67  pain" in out
+    assert "domain     4   0   0.00  0.50  0.50  pain" in out
 
 
 def test_graph_prints_mermaid_with_violations_marked(repo, capsys):
