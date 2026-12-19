@@ -14,6 +14,7 @@ bake = ["names", "outcomes"]
 worker = []
 packages = ["outcomes"]
 unpack = ["outcomes"]
+github = ["names", "outcomes"]
 
 [archview.change_reason]
 bake = "when the analysis process's limits change"
@@ -22,3 +23,4 @@ names = "when GitHub's naming rules change"
 outcomes = "when there is a new reason a repo has no map"
 packages = "when how a repo's packages are found or chosen changes"
 unpack = "when what we keep from an archive changes"
+github = "when GitHub's API changes"
