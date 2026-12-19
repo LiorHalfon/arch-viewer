@@ -15,8 +15,9 @@ from archview.rules.qualified import owner
 
 def normalize(reason: str) -> str:
     """`"When the business changes."` -> `"the business changes"`: the sentences around it
-    say "when" and end it, so a reason written either way reads once."""
-    text = reason.strip()
+    say "when" and end it, so a reason written either way reads once. A reason written
+    across lines reads as one, since a why is one sentence per line."""
+    text = " ".join(reason.split())
     if text[:5].lower() == "when ":
         text = text[5:].lstrip()
     return text.rstrip(".").rstrip()
@@ -41,18 +42,23 @@ def pair_why(
     """Why `source` importing `target` matters, one sentence per line: each end's reason
     to change, then what the import ties `source` to. None when neither end has one."""
     mine, theirs = reason_of(reasons, source, whole), reason_of(reasons, target, whole)
-    lines = [f"{source} changes when {mine}."] if mine else []
+    lines = [f"{source} changes when {mine}"] if mine else []
     if theirs:
         lines += [
-            f"{target} changes when {theirs}.",
-            f"With this import, {source} may have to change when {theirs}.",
+            f"{target} changes when {theirs}",
+            f"With this import, {source} may have to change when {theirs}",
         ]
-    return "\n".join(lines) or None
+    return "\n".join(map(_ended, lines)) or None
 
 
 def cycle_why(
     reasons: Mapping[str, str], members: tuple[str, ...], whole: Collection[str] = ()
 ) -> str | None:
     """The reason to change of each member of a cycle that has one, in the cycle's order."""
-    lines = [f"{m} changes when {r}." for m in members if (r := reason_of(reasons, m, whole))]
-    return "\n".join(lines) or None
+    lines = [f"{m} changes when {r}" for m in members if (r := reason_of(reasons, m, whole))]
+    return "\n".join(map(_ended, lines)) or None
+
+
+def _ended(sentence: str) -> str:
+    """A full stop, unless the reason already ends the sentence with "!" or "?"."""
+    return sentence if sentence.endswith(("!", "?")) else f"{sentence}."

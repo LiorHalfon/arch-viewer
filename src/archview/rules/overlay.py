@@ -9,12 +9,13 @@ from archview.rules.check import Report
 
 ImportKey = tuple[str, str, int]
 BrokenRule = tuple[str, str | None]  # the rule's name and why it matters (ADR 0031)
-RULE_KINDS = ("not_allowed", "forbidden", "undeclared")
+DRAWN_ELSEWHERE = ("cycle", "zone")
 
 
 def failing_imports(report: Report) -> frozenset[ImportKey]:
-    """Every import behind a failing rule problem, in the nested scopes too (cycles and
-    zones are drawn elsewhere)."""
+    """Every import behind a failing rule problem, in the nested scopes too: a rule
+    towards an outside package or another package's private part breaks as much as one
+    between components. Cycles and zones are drawn elsewhere."""
     return frozenset(broken_rules(report))
 
 
@@ -28,7 +29,7 @@ def broken_rules(report: Report) -> dict[ImportKey, frozenset[BrokenRule]]:
 
 def _collect(report: Report, found: dict[ImportKey, set[BrokenRule]]) -> None:
     for p in report.problems:
-        if p.fails and p.kind in RULE_KINDS:
+        if p.fails and p.kind not in DRAWN_ELSEWHERE:
             for i in p.imports:
                 found[(i.importer, i.imported, i.line)].add((p.rule, p.reason))
     for _, scope in report.scopes:
