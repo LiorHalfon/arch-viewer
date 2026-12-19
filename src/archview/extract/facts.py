@@ -4,6 +4,7 @@
   function (lazy), keyed by the statement's first line;
 - whether the module defines an abstraction (`Protocol`, `ABC`, `ABCMeta`,
   `@abstractmethod`) - requirement A9;
+- whether it defines any class or function at all (ADR 0032);
 - dynamic imports (`importlib.import_module(...)`, `__import__(...)`) - requirement A5.
 
 The source is parsed, never executed (N2).
@@ -15,6 +16,7 @@ import ast
 from dataclasses import dataclass, field
 
 ABSTRACT_BASES = frozenset({"Protocol", "ABC"})
+DEFINITIONS = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 Context = frozenset[str]  # what a statement sits inside: "type_checking", "lazy"
 LEAVES = (ast.Name, ast.Constant, ast.expr_context, ast.operator)  # nothing below to read
 
@@ -30,6 +32,7 @@ class DynamicImport:
 class FileFacts:
     contexts: dict[int, set[str]] = field(default_factory=dict)
     abstract: bool = False
+    defines: bool = True
     dynamic: tuple[DynamicImport, ...] = ()
 
     def flags(self, line: int) -> set[str]:
@@ -83,7 +86,7 @@ def scan(source: str) -> FileFacts:
         tree = ast.parse(source)
     except (SyntaxError, ValueError, RecursionError, MemoryError):
         return FileFacts()
-    facts = FileFacts()
+    facts = FileFacts(defines=False)
     dynamic: list[tuple[int, int, ast.Call]] = []
     todo: list[tuple[ast.AST, Context]] = [(tree, frozenset())]
     while todo:
@@ -91,6 +94,8 @@ def scan(source: str) -> FileFacts:
         if isinstance(node, ast.Import | ast.ImportFrom):
             facts.contexts.setdefault(node.lineno, set()).update(inside)
             continue
+        if isinstance(node, DEFINITIONS):
+            facts.defines = True
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
             inside = inside | {"lazy"}
         elif isinstance(node, ast.ClassDef) and _is_abstract_class(node):

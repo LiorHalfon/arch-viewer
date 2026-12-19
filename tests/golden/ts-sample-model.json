@@ -1,5 +1,5 @@
 {
-  "schema": 4,
+  "schema": 5,
   "language": "typescript",
   "separator": "/",
   "project": "ts-sample",
@@ -9,189 +9,216 @@
       "parent": null,
       "kind": "package",
       "file": null,
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/app",
       "parent": "ts-sample",
       "kind": "package",
       "file": null,
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/app/index.tsx",
       "parent": "ts-sample/app",
       "kind": "module",
       "file": "app/index.tsx",
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/app/screens",
       "parent": "ts-sample/app",
       "kind": "package",
       "file": null,
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/app/screens/Home.tsx",
       "parent": "ts-sample/app/screens",
       "kind": "module",
       "file": "app/screens/Home.tsx",
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/app/screens/Home.web.tsx",
       "parent": "ts-sample/app/screens",
       "kind": "module",
       "file": "app/screens/Home.web.tsx",
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/components",
       "parent": "ts-sample",
       "kind": "package",
       "file": null,
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/components/Button.tsx",
       "parent": "ts-sample/components",
       "kind": "module",
       "file": "components/Button.tsx",
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/components/Transitions",
       "parent": "ts-sample/components",
       "kind": "package",
       "file": null,
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/components/Transitions/Transitions",
       "parent": "ts-sample/components/Transitions",
       "kind": "package",
       "file": null,
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/components/Transitions/Transitions.tsx",
       "parent": "ts-sample/components/Transitions",
       "kind": "module",
       "file": "components/Transitions/Transitions.tsx",
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/components/Transitions/Transitions/Fade.tsx",
       "parent": "ts-sample/components/Transitions/Transitions",
       "kind": "module",
       "file": "components/Transitions/Transitions/Fade.tsx",
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/components/index.ts",
       "parent": "ts-sample/components",
       "kind": "module",
       "file": "components/index.ts",
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/domain",
       "parent": "ts-sample",
       "kind": "package",
       "file": null,
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/domain/Repository.ts",
       "parent": "ts-sample/domain",
       "kind": "module",
       "file": "domain/Repository.ts",
-      "abstract": true
+      "abstract": true,
+      "bare": false
     },
     {
       "id": "ts-sample/domain/order.ts",
       "parent": "ts-sample/domain",
       "kind": "module",
       "file": "domain/order.ts",
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/domain/types.ts",
       "parent": "ts-sample/domain",
       "kind": "module",
       "file": "domain/types.ts",
-      "abstract": true
+      "abstract": true,
+      "bare": false
     },
     {
       "id": "ts-sample/services",
       "parent": "ts-sample",
       "kind": "package",
       "file": null,
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/services/__mocks__",
       "parent": "ts-sample/services",
       "kind": "package",
       "file": null,
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/services/__mocks__/pricing.ts",
       "parent": "ts-sample/services/__mocks__",
       "kind": "module",
       "file": "services/__mocks__/pricing.ts",
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/services/pricing.test.ts",
       "parent": "ts-sample/services",
       "kind": "module",
       "file": "services/pricing.test.ts",
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/services/pricing.ts",
       "parent": "ts-sample/services",
       "kind": "module",
       "file": "services/pricing.ts",
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/utils",
       "parent": "ts-sample",
       "kind": "package",
       "file": null,
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/utils/format.ts",
       "parent": "ts-sample/utils",
       "kind": "module",
       "file": "utils/format.ts",
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "ts-sample/utils/legacy.js",
       "parent": "ts-sample/utils",
       "kind": "module",
       "file": "utils/legacy.js",
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "@tanstack/react-query",
       "parent": null,
       "kind": "external",
       "file": null,
-      "abstract": false
+      "abstract": false,
+      "bare": false
     },
     {
       "id": "react",
       "parent": null,
       "kind": "external",
       "file": null,
-      "abstract": false
+      "abstract": false,
+      "bare": false
     }
   ],
   "imports": [
