@@ -36,28 +36,39 @@ reach `openai`" passes there today, and 7 imports lead to it through another pac
   needs no change to see the break. `imports` holds the imports that start the chains and
   `chains` the chains, in the same order: `chains[i][0]` is `imports[i]`. A problem with
   direct imports has no `chains` key, so a report without an indirect rule is what it was.
-  The text report draws one chain, one that exists at runtime before one that only a type
-  checker sees, and counts the rest.
+  The text report draws one chain and counts the rest.
 
-- **A chain is made of modules, not components**, with no step inside either end, exactly as
-  `why` shows it. `api` importing `billing.prices` is not a chain because
-  `billing.invoice` imports `db`. Both now use `model/chains.py`.
+- **The chain that runs comes first.** An import that leads to `to` at runtime shows that
+  chain, even when one that only a type checker sees is shorter. `why` shows the shortest of
+  all.
+
+- **A chain is made of modules, not components**, with no step inside either end, as in
+  `why`. `api` importing `billing.prices` is not a chain because `billing.invoice` imports
+  `db`. Both now use `model/chains.py`.
+
+- **`from = "*"` is every component by itself**, except the one `to` is in. It finds more
+  than the plain rule when the last import of a chain is one no rule looks at: inside the
+  component that `to` names a part of, in an ignored component, or outside the package of a
+  nested rules file.
 
 - **The baseline records the import that starts the chain.** A new import that leads to the
   same place fails. A known one that gets another way there does not.
 
 - **An exception cuts a chain**, on any step, since an excepted import is exempt from
-  everything (ADR 0006). It counts as used even when it lies inside one component, where no
-  other rule would look at it.
+  everything (ADR 0006). One that lies on a way from `from` to `to` counts as used, even
+  inside one component, where no other rule would look at it. Any other is still reported as
+  unused.
 
 - **A nested rules file follows chains through the whole project.** Its package is cut out
   of the model for every other rule, and a chain that leaves the package and comes back
-  would pass unseen. Its exceptions may need to name a module outside the package, so for
-  these chains a pattern that starts with the project's name is read in full.
+  would pass unseen.
+
+- **Its exceptions can name what lies outside the package.** A pattern is read below the
+  package first, as before (issue #22), and in full when it matches no module there. This
+  holds for direct imports too, so a nested file can now except an import of an outside
+  package, which no pattern could name until now.
 
 - **Refused, with a `ConfigError`, where it could not do what it says:**
-  - with `from = "*"`: any chain ends in a direct import by some component, which the rule
-    already forbids;
   - with both ends in one component: rules see imports between components, so the chains
     would be checked and the direct imports not;
   - in `[[archview.workspace.forbidden]]`: each package is a model of its own (ADR 0012), so

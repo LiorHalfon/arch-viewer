@@ -465,12 +465,6 @@ def _indirect(item: dict[str, Any], where: str) -> bool:
     value = item.get("indirect", False)
     if not isinstance(value, bool):
         raise ConfigError(f"[[{where}]] indirect must be true or false")
-    if value and item["from"] == ALL_COMPONENTS:
-        raise ConfigError(
-            f'[[{where}]] indirect adds nothing to from = "*": whatever leads to '
-            f"{item['to']!r} ends in a component that imports it, which the rule already "
-            "forbids. Remove indirect, or name one component in from"
-        )
     return value
 
 

@@ -18,8 +18,9 @@ a declared dependency structure.
 - `rules/` is the checker (ADR 0006), with layers, zones and a baseline. Rules can name a
   package outside the project (0011) and reach test code, exceptions can cover type-only
   imports (0015), rules files can sit inside sub-packages (0016, 0021), and a rule can
-  name part of a component (0018, 0020) or follow indirect imports (0035). `check` says what it is not checking (0014),
-  and each component's one reason to change explains a broken rule (0031).
+  name part of a component (0018, 0020) or follow indirect imports (0035). `check` says
+  what it is not checking (0014), and each component's one reason to change explains a
+  broken rule (0031).
 - `workspace.py` checks and draws several packages as one architecture, each with its
   public surface (ADRs 0012, 0013).
 - `server/` and `ui/` are the viewer. The UI draws its own SVG from Graphviz's layout,

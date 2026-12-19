@@ -59,11 +59,6 @@ def test_a_typo_in_indirect_is_caught():
         parse_config({"forbidden": [{"from": "api", "to": "db", "indirekt": True}]})
 
 
-def test_indirect_from_every_component_is_refused_because_it_adds_nothing():
-    with pytest.raises(ConfigError, match=r'from = "\*".*already'):
-        parse_config({"forbidden": [{"from": "*", "to": "db", "indirect": True}]})
-
-
 def test_indirect_between_the_packages_of_a_workspace_is_refused():
     rule = {"from": "plugin", "to": "core", "indirect": True}
 
@@ -343,3 +338,168 @@ def test_a_planned_import_of_a_whole_package_can_start_or_end_a_chain():
     [problem] = check(m, rules(NO_DB)).problems
 
     assert steps(problem.chains[0]) == ["app.api", "app.billing.invoice", "app.db"]
+
+
+# ---------- from = "*": every component ----------
+
+
+def test_from_every_component_follows_chains_to_a_part():
+    """The last step lies inside `db`, where no rule between components looks."""
+    m = model(("app.api.routes", "app.db.facade"), ("app.db.facade", "app.db.session"))
+
+    assert check(m, rules(Forbidden("*", "db.session"))).problems == ()
+    assert seen(check(m, rules(Forbidden("*", "db.session", indirect=True)))) == [
+        (
+            "forbidden",
+            ("api", "db.session"),
+            [["app.api.routes", "app.db.facade", "app.db.session"]],
+        )
+    ]
+
+
+def test_from_every_component_reports_each_one_that_leads_there():
+    report = check(CHAINED, rules(Forbidden("*", "db", indirect=True)))
+
+    assert [(p.components, len(p.chains)) for p in report.problems] == [
+        (("api", "db"), 1),
+        (("billing", "db"), 0),
+    ]
+
+
+def test_from_every_component_of_a_nested_file_follows_chains_outside_it():
+    m = outside(
+        model(
+            ("app.web.services.stories", "app.stories.make"),
+            ("app.stories.make", "openai"),
+            ("app.web.services.stories", "app.web.models"),
+        ),
+        "openai",
+    )
+    config = rules(Forbidden("*", "openai", indirect=True), scope="app.web")
+
+    assert [p.components for p in check_scope(m, "app.web", config).problems] == [
+        ("services", "openai")
+    ]
+
+
+# ---------- a component made of modules below a part ----------
+
+INSIDE = {"adapters": ("app.core.ports.adapters",)}
+
+
+def test_a_component_below_the_part_a_rule_starts_from_is_still_its_target():
+    m = model(("app.core.ports.x", "app.util.y"), ("app.util.y", "app.core.ports.adapters.z"))
+    rule = Forbidden("core.ports", "adapters", indirect=True)
+
+    assert [p.components for p in check(m, rules(rule, components=INSIDE)).problems] == [
+        ("core.ports", "adapters")
+    ]
+
+
+def test_a_component_below_the_part_a_rule_names_as_target_is_still_its_source():
+    m = model(("app.core.ports.adapters.z", "app.util.y"), ("app.util.y", "app.core.ports.x"))
+    rule = Forbidden("adapters", "core.ports", indirect=True)
+
+    assert [p.components for p in check(m, rules(rule, components=INSIDE)).problems] == [
+        ("adapters", "core.ports")
+    ]
+
+
+# ---------- the runtime chain of one import ----------
+
+
+def test_an_import_with_a_type_only_and_a_longer_runtime_chain_shows_the_runtime_one():
+    m = model(
+        ("app.api.routes", "app.billing.invoice"),
+        ("app.billing.invoice", "app.db.session"),
+        ("app.billing.invoice", "app.billing.store"),
+        ("app.billing.store", "app.db.session"),
+    )
+    typed = replace(m.imports[1], type_checking=True)
+    m = replace(m, imports=(m.imports[0], typed, *m.imports[2:]))
+
+    [problem] = check(m, rules(NO_DB)).problems
+
+    assert [steps(c) for c in problem.chains] == [
+        ["app.api.routes", "app.billing.invoice", "app.billing.store", "app.db.session"]
+    ]
+
+
+# ---------- what a report says about names and exceptions ----------
+
+
+def test_an_exception_that_cuts_no_chain_is_still_unused():
+    m = model(
+        *((i.importer, i.imported) for i in CHAINED.imports),
+        ("app.text.words", "app.text.letters"),
+        ("app.billing.old", "app.billing.store"),
+        ("app.db.session", "app.db.models"),
+    )
+    stale = [
+        Exemption("app.text.words", "app.text.letters", "leads nowhere"),
+        Exemption("app.billing.old", "app.billing.store", "api never gets to it"),
+        Exemption("app.db.session", "app.db.models", "already there"),
+    ]
+
+    report = check(m, rules(NO_DB, exceptions=tuple(stale)))
+
+    assert len([w for w in report.warnings if w.kind == "unused_exception"]) == 3
+
+
+def test_a_nested_exception_can_name_an_outside_package():
+    m = outside(model(("app.web.services.x", "app.make"), ("app.make", "openai")), "openai")
+    rule = Forbidden("services", "openai", indirect=True)
+    cut = Exemption("app.make", "openai", "legacy")
+
+    report = check_scope(m, "app.web", rules(rule, exceptions=(cut,), scope="app.web"))
+
+    assert report.problems == ()
+    assert not [w for w in report.warnings if w.kind == "unused_exception"]
+
+
+def test_a_nested_exception_covers_a_direct_import_of_an_outside_package():
+    m = outside(model(("app.web.services.x", "openai"), ("app.web.a", "app.web.b")), "openai")
+    allow = Exemption("services.x", "openai", "legacy")
+    config = rules(Forbidden("services", "openai"), exceptions=(allow,), scope="app.web")
+
+    assert check_scope(m, "app.web", config).problems == ()
+
+
+def test_a_nested_exception_means_its_own_module_before_a_package_of_the_same_name():
+    m = outside(model(("app.web.services.x", "redis"), ("app.web.a", "app.web.redis")), "redis")
+    allow = Exemption("services.x", "redis", "our own redis module")
+    config = rules(Forbidden("services", "redis"), exceptions=(allow,), scope="app.web")
+
+    assert [p.components for p in check_scope(m, "app.web", config).problems] == [
+        ("services", "redis")
+    ]
+
+
+def test_a_nested_file_knows_the_names_its_chains_lead_to():
+    m = outside(
+        model(
+            ("app.web", "app.make"),
+            ("app.make", "openai"),
+            ("app.web.services.x", "app.web.models"),
+        ),
+        "openai",
+    )
+    config = rules(
+        Forbidden("app.web", "openai", indirect=True),
+        change_reason={"openai": "when we replace the provider"},
+        scope="app.web",
+    )
+
+    report = check_scope(m, "app.web", config)
+
+    assert [p.components for p in report.problems] == [("app.web", "openai")]
+    assert not [w for w in report.warnings if w.kind == "unknown_component"]
+
+
+def test_a_nested_rule_from_an_outside_package_is_still_named():
+    m = outside(model(("app.web.a", "app.web.b"), ("app.make", "openai")), "openai")
+    config = rules(Forbidden("openai", "a", indirect=True), scope="app.web")
+
+    report = check_scope(m, "app.web", config)
+
+    assert [w.kind for w in report.warnings if "openai" in w.message] == ["unknown_component"]

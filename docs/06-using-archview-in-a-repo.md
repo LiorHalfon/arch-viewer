@@ -280,11 +280,14 @@ FORBIDDEN api -> db (indirect, 2 imports lead there) forbidden by [archview.forb
 - `--format json` has `chains`: one chain of imports for each entry in `imports`, in the
   same order.
 - An exception on any step cuts the chain. A baseline records the import that starts it.
+- When an import leads there at runtime, you see that chain, even if one through
+  type-checking-only imports is shorter.
 - `to` may be a package outside the project, and either end may be
   [part of a component](#naming-part-of-a-component).
-- `from = "*"` with `indirect` is a `ConfigError`: the plain rule already forbids the
-  import every chain would end in. So is a rule with both ends in one component, and
-  `indirect` between the packages of a workspace, which archview cannot follow.
+- `from = "*"` checks every component except the one `to` is in, so one chain can fail
+  for each component along it.
+- A rule with both ends in one component is a `ConfigError`. So is `indirect` between the
+  packages of a workspace, which archview cannot follow.
 - `allowed`, `externals`, `layers` and `independent` look at direct imports only.
 
 `archview why api db` shows the chain without any rule ([ADR 0035](decisions/0035-a-forbidden-rule-can-follow-indirect-imports.md)).
@@ -623,8 +626,10 @@ How it works:
   To say which parts of a scope another package may reach, write it in the root file
   with qualified names: `plugin = ["core.ports", "core.types"]`.
 - A `forbidden` rule with `indirect = true` follows chains through the whole project, so
-  one that leaves the scope and comes back is found. An exception for a step outside the
-  scope names it in full, starting with the project's name.
+  one that leaves the scope and comes back is found.
+- An exception's pattern that matches no module below the scope is read in full. That is
+  how to name a package outside the project (`openai`), or a step of a chain elsewhere in
+  it (`shop.billing.invoice`).
 - A nested file may hold a `baseline`, resolved against that file, or sit next to an
   `archview-baseline.json`. `check --update-baseline` writes one per scope.
 - A nested file may contain further nested files. In a workspace, a member's scopes are

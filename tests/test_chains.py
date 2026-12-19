@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from archview.model.chains import chains
+from archview.model.chains import chains, on_the_way
 from archview.model.graph import Import
 from archview.model.names import within
 from tests.builders import model
@@ -129,3 +129,41 @@ def test_no_imports_no_chains():
     none: tuple[Import, ...] = ()
 
     assert chains(none, below("a"), below("b")) == ()
+
+
+def ways(m, source, target):
+    got = on_the_way(m.imports, below(source), below(target))
+    return sorted((i.importer, i.imported) for i in got)
+
+
+def test_every_way_there_counts_and_what_no_way_runs_over_does_not():
+    m = model(
+        ("app.api.routes", "app.billing.invoice"),
+        ("app.billing.invoice", "app.db.session"),
+        ("app.billing.invoice", "app.web.forms"),
+        ("app.web.forms", "app.db.session"),
+        ("app.billing.old", "app.billing.invoice"),  # nothing in api gets to it
+        ("app.billing.invoice", "app.text.words"),  # leads nowhere
+        ("app.db.session", "app.db.models"),  # already there
+        ("app.api.users", "app.api.routes"),  # has not left yet
+        ("app.api.users", "app.db.session"),  # direct
+    )
+
+    assert ways(m, "app.api", "app.db") == [
+        ("app.api.routes", "app.billing.invoice"),
+        ("app.billing.invoice", "app.db.session"),
+        ("app.billing.invoice", "app.web.forms"),
+        ("app.web.forms", "app.db.session"),
+    ]
+
+
+def test_every_step_of_every_chain_is_on_the_way():
+    m = model(
+        ("app.api.routes", "app.billing.invoice"),
+        ("app.billing.invoice", "app.web.forms"),
+        ("app.web.forms", "app.billing.invoice"),
+        ("app.web.forms", "app.db.session"),
+    )
+    steps = {i for c in chains(m.imports, below("app.api"), below("app.db")) for i in c}
+
+    assert steps <= on_the_way(m.imports, below("app.api"), below("app.db"))
