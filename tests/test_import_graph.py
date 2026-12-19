@@ -92,8 +92,19 @@ def test_a_file_that_is_not_valid_python_is_left_out(tmp_path):
         (b'x = 1\r\n\r\ny = "\xe9"\r\n', 3, 'y = "\N{REPLACEMENT CHARACTER}"'),
         (b"\n# -*- coding: nonsense -*-\n", 2, "# -*- coding: nonsense -*-"),
         (b'# coding: ascii\nx = "\xc3\xa9"\n', 1, "# coding: ascii"),
+        (b"# coding: zlib\nx = 1\n", 1, "# coding: zlib"),
+        (b"\n# coding: undefined\n", 2, "# coding: undefined"),
+        (b'# coding: unicode_escape\nx = "\\ud800"\n', 1, "# coding: unicode_escape"),
     ],
-    ids=["comment", "string", "no such encoding", "wrong encoding"],
+    ids=[
+        "comment",
+        "string",
+        "no such encoding",
+        "wrong encoding",
+        "not a text encoding",
+        "an encoding that always fails",
+        "text that UTF-8 cannot hold",
+    ],
 )
 def test_a_file_nobody_can_decode_is_left_out(tmp_path, capfd, text, line, quoted):
     """grimp panics on one, in Rust, which prints its own report straight to stderr."""

@@ -80,23 +80,21 @@ class Sources:
         self._replace(name, path, b"")
 
     def _decode(self, name: str, path: Path) -> None:
-        """Leave out a file nobody can decode, and turn one in another encoding into UTF-8,
-        since grimp knows fewer encodings, by fewer names, than Python does."""
+        """Leave out a file nobody can decode, and turn one in another encoding into UTF-8."""
         try:
             data = (self._real[name] / path).read_bytes()
         except OSError as error:
             self._leave_out(name, path, 1, "", error.strerror or type(error).__name__)
             return
         try:
-            encoding, _ = tokenize.detect_encoding(BytesIO(data).readline)
-            text = data.decode(encoding)
-        except (SyntaxError, UnicodeDecodeError):
+            converted = _converted(data)
+        except (SyntaxError, LookupError, UnicodeError):  # unknown, not for text, does not fit
             line, quoted = _undecodable(data)
             why = "not UTF-8, and names no encoding that fits"
             self._leave_out(name, path, line, quoted, why)
             return
-        if any(found[1].lower() not in UTF_8 for _, found in _codings(data)):
-            self._replace(name, path, _in_utf_8(text))
+        if converted != data:
+            self._replace(name, path, converted)
 
     def _replace(self, name: str, path: Path, content: bytes) -> None:
         try:
@@ -154,6 +152,16 @@ def _codings(data: bytes) -> list[tuple[int, re.Match[bytes]]]:
     Python wants nothing but comments above it."""
     lines = enumerate(data.splitlines()[:2])
     return [(n, found) for n, line in lines if (found := CODING.match(line))]
+
+
+def _converted(data: bytes) -> bytes:
+    """A file's bytes in UTF-8, unless they are already, by a name grimp knows: it knows
+    fewer encodings, by fewer names, than Python does."""
+    encoding, _ = tokenize.detect_encoding(BytesIO(data).readline)
+    text = data.decode(encoding)
+    if all(found[1].lower() in UTF_8 for _, found in _codings(data)):
+        return data
+    return _in_utf_8(text)
 
 
 def _in_utf_8(text: str) -> bytes:
