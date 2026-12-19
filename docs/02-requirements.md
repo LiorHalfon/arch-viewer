@@ -6,6 +6,8 @@ Status: draft v1, 2026-08-30. Derived from the video (`01-video-notes.md`, times
 
 A local, deterministic tool that lets a human see the modular structure of a Python code base and the direction of its dependencies at any level of detail, and lets AI coding agents be *held* to a declared dependency structure they cannot argue with. It fits a workflow where agents write most of the code: the human does the strategic work (partitioning, dependency direction) by looking at the picture (26:06–27:31), and the checker keeps the agents inside those lines (27:31–28:06).
 
+The problem it started from (LH): a feature meant for one part of Lior's repo changed files all over it, and the pull request was too hard to review. That spread is a design smell, a sign that the components are split in the wrong places. So the tool has to help a human see the components, regroup them by the component principles, and keep them that way.
+
 Two faces, one model:
 
 - **Viewer** — interactive, drill-down UML-ish diagram of packages/modules and where dependencies run.

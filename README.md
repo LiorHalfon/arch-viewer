@@ -20,21 +20,30 @@ with nothing to install.
 
 ## Why
 
-Agents write most of the code now. They are fast, and they don't care which way a
-dependency points. Ask one to fix a bug in checkout and it will import the payment
-client from your domain model if that is the shortest path. Each change looks fine on
-its own. A few weeks later nothing can be moved without moving everything.
+I built archview because my own pull requests got too hard to review. I would add a
+feature that belonged in one part of my repo, and the PR would change files all over it.
+That is a design smell. When a change to one module spreads across many files, the
+components are split in the wrong places.
 
-Uncle Bob's answer, in
+Agents can add to the problem. They keep getting better, but sometimes one still takes a
+shortcut that breaks your architecture, such as importing the payment client into your
+domain model to fix a bug in checkout. The fix works, so the import is easy to miss in a
+big PR. After enough of those, a change to one part means changing the others too.
+
+While I was struggling with those PRs, I watched Matt Pocock interview Uncle Bob,
 [LIVE: Uncle Bob on Software Fundamentals in the Age of AI](https://www.youtube.com/watch?v=zcLPGC-tvgk&t=1615s)
-(26:55), is to split the work. The human looks at the structure and decides how the
-code is partitioned and which way dependencies run. That decision goes in a file, and a
-fast, deterministic checker keeps the agents inside it. He built
+(26:55). Bob codes with agents and barely reads the code they write. He looks at the
+architecture instead, in a viewer he had them build for him. He decides how the code is
+partitioned and which way dependencies run. That decision goes in a file, and a fast,
+deterministic checker keeps the agents inside it.
+
+I liked the idea, so I looked at his two tools for Clojure,
 [arch-view](https://github.com/unclebob/arch-view) and
-[dependency-checker](https://github.com/unclebob/dependency-checker) for Clojure.
-archview is based on the same idea. Its checks and metrics come from the component
-principles in Bob's book Clean Architecture: no cycles between components, dependencies
-that point toward the stable parts, and stable parts that are abstract.
+[dependency-checker](https://github.com/unclebob/dependency-checker), and built my own.
+I also mapped out the components in my repo and refactored it to follow the component
+principles in Bob's book Clean Architecture. archview's checks and metrics come from the
+same principles: no cycles between components, dependencies that point toward the stable
+parts, and stable parts that are abstract.
 
 ## Quick start
 
