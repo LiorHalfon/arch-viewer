@@ -324,6 +324,20 @@ def test_a_component_may_share_its_name_with_the_outside_package_it_wraps():
     assert kinds(report) == [("forbidden", ("openai.types", "openai"), 1)]
 
 
+def test_a_nested_file_knows_the_outside_packages_the_rest_of_the_project_imports():
+    """Here the wrapper keeps the ban: only code outside the scope imports the package."""
+    m = model(("app.svc.plugin.language", "app.svc.openai.types"), ("app.other.x", "app.svc.core"))
+    m = replace(
+        m,
+        nodes=(*m.nodes, Node("openai", None, "external")),
+        imports=(*m.imports, Import("app.other.x", "openai", "app/other/x.py", 2, "import openai")),
+    )
+
+    report = check_scope(m, "app.svc", Config(forbidden=(Forbidden("openai.types", "openai"),)))
+
+    assert report.problems == ()
+
+
 def test_a_component_granted_a_part_of_itself_is_a_config_error():
     """It reads as a limit on what `core` may import in `core`, and limits nothing."""
     config = Config(allowed={"core": ("core.ports",)}, path="archview.toml")

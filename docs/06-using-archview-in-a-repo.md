@@ -457,7 +457,8 @@ to   = "openai"
 - A rule checks the imports between components, so one with both ends in the same component
   is a `ConfigError` too: `core.desk` to `core.ports` in `forbidden`, `layers` or
   `independent`, or `core = ["core.ports"]` in `allowed`. Put it in a rules file inside
-  `core`, as `desk` to `ports` (*Rules inside a sub-package*, below). See ADR 0037.
+  `core`, as `desk` to `ports` (*Rules inside a sub-package*, below). A `to` that is also a
+  package outside the project means that package, and is fine. See ADR 0037.
 - `from = "*"` is every other component. With `to = "core.desk"`, `core` may still use its
   own `desk`.
 - The same names work in a nested rules file, relative to its own package, and in

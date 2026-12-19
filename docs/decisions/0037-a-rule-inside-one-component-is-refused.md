@@ -33,6 +33,8 @@ The same silence covered `a.x` to `a`, `a` to `a.y` and `a` to `a`, `layers` and
 - **A rule with both ends in one component is a `ConfigError`** (exit 2). The message names
   the file and both ends, and says to put the rule in a rules file inside that component. It
   covers `forbidden`, `layers` and `independent`, in the root file and in a nested one.
+  ADR 0035 already refused such a rule with `indirect = true`; both now share one check and
+  one message.
 
 - **The same holds between workspace packages.** There the rule belongs in the package's own
   rules file.
@@ -46,7 +48,8 @@ The same silence covered `a.x` to `a`, `a` to `a.y` and `a` to `a`, `layers` and
 
 - **A `to` that is also a package outside the project is kept.** A component `openai` may wrap
   the package `openai`, and `openai.types` to `openai` then keeps the SDK out of one part of
-  the wrapper. That rule can fire.
+  the wrapper. That rule can fire. A nested rules file counts the packages that any of the
+  project's code imports, not only its own.
 
 - **A component listed twice in `layers` is no rule against itself.** The other pairs in the
   list carry its meaning, and it passes as before.
