@@ -29,6 +29,10 @@ a declared dependency structure.
 - `cli.py` has `graph`, `check`, `init`, `metrics`, `serve`, `why`, `deps`, `rdeps` and
   `cycles`. Every command reads components the way `check` does (ADR 0019).
 
+Other repos add the check in one step (ADR 0032): `.pre-commit-hooks.yaml`, the GitHub
+Action in `action.yml`, and the Claude Code plugin in `plugins/archview/`, listed by
+`.claude-plugin/marketplace.json`.
+
 The repo commits its own `archview.toml`. `tests/test_self_check.py` enforces it, and
 GitHub Actions (`.github/workflows/ci.yml`) runs tests, lint and `archview check` on
 every push. `examples/shop` is the demo the README's video is made from (ADR 0030);
@@ -104,8 +108,10 @@ uv run scripts/build_pages.py _site                # the public demo as a static
 
 Releasing: bump `version` in `pyproject.toml`, commit, wait for CI, then
 `git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z`. The Release workflow checks that
-the tag matches the version, reruns CI, builds, creates the GitHub release, moves the
-floating `vX.Y` and `latest` tags to it, then publishes the same tag to PyPI as
-`arch-viewer` with trusted publishing (ADR 0029; no token). The README's install line,
+the tag matches the version, reruns CI, builds, creates the GitHub release, publishes the
+same tag to PyPI as `arch-viewer` with trusted publishing (ADR 0029; no token), then moves
+the floating `vX.Y` and `latest` tags to it, for `uses: LiorHalfon/arch-viewer@latest`
+(ADR 0032). Keep the release tag annotated (`-a`): `pre-commit autoupdate` would pick
+`vX.Y` over a lightweight one. The README's install line,
 `uv tool install arch-viewer`, never names a version. Minor bump per feature or breaking change (rules file, JSON,
 flags, exit codes), patch for fixes; no release for docs, tests or CI.

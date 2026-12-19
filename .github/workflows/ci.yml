@@ -37,3 +37,27 @@ jobs:
           ARCHVIEW_REQUIRE_TS: "1"
       - name: The tool passes its own rules
         run: uv run archview check
+
+  # The one-step ways in, used as another repo would (ADR 0032). The plugin's hook is
+  # covered by tests/test_one_step_setup.py.
+  one-step:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # `latest`, because a release's own version reaches PyPI only after this job passes.
+      - name: The action passes a repo that keeps its rules
+        uses: ./
+        with:
+          path: tests/fixtures/workspace/core
+          version: latest
+      - name: The action fails a repo that breaks them
+        id: broken
+        continue-on-error: true
+        uses: ./
+        with:
+          path: examples/shop
+          version: latest
+      - name: It did fail
+        run: test "${{ steps.broken.outcome }}" = failure
+      - name: The pre-commit hook installs and passes here
+        run: uvx pre-commit try-repo . archview --all-files --verbose

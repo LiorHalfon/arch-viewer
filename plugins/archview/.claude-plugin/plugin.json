@@ -1,0 +1,9 @@
+{
+  "name": "archview",
+  "description": "Runs archview check when the agent stops, and hands a broken dependency rule back to it",
+  "author": { "name": "Lior Halfon" },
+  "homepage": "https://github.com/LiorHalfon/arch-viewer",
+  "repository": "https://github.com/LiorHalfon/arch-viewer",
+  "license": "MIT",
+  "keywords": ["architecture", "dependencies", "linter", "python", "typescript"]
+}

@@ -81,6 +81,115 @@ and `archview check <repo> --config /tmp/rules.toml`.
 
 Exit codes: `0` pass, `1` failing problems, `2` the check could not run.
 
+## Run the check in one step
+
+Agents sometimes break the architecture, and so do people, so run the check where nobody
+can skip it. There are three places, and each takes one step. All of them need rules in
+the repo first (above).
+
+### GitHub Actions
+
+Add one line after the checkout:
+
+```yaml
+# .github/workflows/archview.yml
+name: archview
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: LiorHalfon/arch-viewer@latest
+```
+
+TypeScript needs Node and the repo's own packages, so install them between the two:
+
+```yaml
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+```
+
+- The ref picks the version of archview too. `@latest` is the newest release, `@v0.10` the
+  newest 0.10.x, and `@v0.10.0` is always that one. Pin one if a new release should not be
+  able to change the result of a build.
+- `path` checks another directory, such as one package of a monorepo, and `version` runs
+  another release:
+
+  ```yaml
+      - uses: LiorHalfon/arch-viewer@latest
+        with:
+          path: packages/core
+          version: 0.10.0
+  ```
+
+### pre-commit
+
+In `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/LiorHalfon/arch-viewer
+    rev: v0.10.0
+    hooks:
+      - id: archview
+```
+
+- `pre-commit autoupdate` moves `rev` to the newest release. Don't write `latest` there:
+  pre-commit keeps the first copy it fetches of a `rev`, so it would never move.
+- It runs when Python, TypeScript or JavaScript files changed, or the rules, a
+  `tsconfig.json`, a `package.json` or `pyproject.toml`, and it always checks the whole
+  repo. Other commits skip it.
+- archview needs Python 3.12 or newer, and pre-commit builds the hook with the Python it
+  runs on itself. If that one is older, the install fails with `requires a different
+  Python`. Name a newer one under `id`: `language_version: python3.12`.
+- For another directory, add `args: [packages/core]` under `id`.
+- TypeScript needs Node on the PATH and the repo's `npm install`, as everywhere.
+
+### Claude Code plugin
+
+With `arch-viewer` installed ([above](#install-once)), in a Claude Code session:
+
+```
+/plugin install archview --marketplace LiorHalfon/arch-viewer
+```
+
+or from a shell:
+
+```bash
+claude plugin install archview --marketplace LiorHalfon/arch-viewer
+```
+
+The plugin runs the check each time the agent stops, and hands a failure back to it with
+the file, the line and a way to fix it.
+
+- It blocks the stop only when the check fails, and lets the agent stop the second time
+  in a row, so a problem that needs a human cannot trap it.
+- It never blocks when the check cannot run, such as on a broken rules file.
+- It does nothing when archview is not installed, or in a repo without rules, so it is
+  safe to have on everywhere.
+- It checks the root of the repo, even when the agent has changed directory. When the
+  root has no rules, it checks the directory the agent is in.
+- It brings the paragraph [below](#paragraph-for-the-repos-claudemd--agentsmd) as a
+  skill, `architecture-rules`, which the agent loads when the check fails or before it
+  changes the architecture.
+
+To turn it on for everyone who works in a repo, run these two there and commit the
+`.claude/settings.json` they write. Each person then runs the second one once:
+
+```bash
+claude plugin marketplace add LiorHalfon/arch-viewer --scope project
+```
+
+```bash
+claude plugin install archview@arch-viewer --scope project
+```
+
+On Claude Code older than 2.1.292, which has no `--marketplace`, use the same two commands
+without `--scope project`.
+
 ## Rules reference
 
 ```toml
@@ -720,6 +829,9 @@ after the package, at every level.
 
 ## Paragraph for the repo's CLAUDE.md / AGENTS.md
 
+Every agent reads this file, whichever tool it runs in, so add the paragraph even when
+you use the plugin.
+
 ```markdown
 ## Architecture rules
 
@@ -740,9 +852,10 @@ dependencies between them, write the plan to `/tmp/plan-<feature>.toml`, run
 /tmp/plan-<feature>.toml` for the human, and wait for their OK before implementing.
 ```
 
-## Claude Code hook (optional)
+## The hooks by hand
 
-In `.claude/settings.json`, run the check when the agent stops, and feed failures back:
+Without the plugin, this in `.claude/settings.json` runs the same check when the agent
+stops. Use one or the other, or the check runs twice:
 
 ```json
 {
@@ -761,13 +874,11 @@ In `.claude/settings.json`, run the check when the agent stops, and feed failure
 }
 ```
 
-`--stop-hook` blocks the stop only when the check fails, and sends the report back
-to the agent. It lets the agent stop the second time in a row (`stop_hook_active`),
-so a problem that needs a human cannot trap it, and it never blocks when the check
-cannot run (no rules, a broken rules file). Without archview installed, the hook
-does nothing.
+`--stop-hook` is what decides when to block, as [above](#claude-code-plugin). This version
+checks the directory the agent is in, so it checks nothing once the agent has moved into
+a directory without rules.
 
-## pre-commit (optional)
+To have pre-commit run the archview you already installed instead of building its own:
 
 ```yaml
 - repo: local
@@ -777,5 +888,5 @@ does nothing.
       entry: archview check
       language: system
       pass_filenames: false
-      types: [python]
+      files: '\.(py|pyi|ts|tsx|mts|cts|js|jsx|mjs|cjs)$|archview\.toml$'
 ```

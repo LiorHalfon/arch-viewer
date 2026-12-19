@@ -1,0 +1,12 @@
+{
+  "name": "arch-viewer",
+  "description": "archview: hold agents to the dependency rules in your repo",
+  "owner": { "name": "Lior Halfon" },
+  "plugins": [
+    {
+      "name": "archview",
+      "source": "./plugins/archview",
+      "description": "Runs archview check when the agent stops, and hands a broken dependency rule back to it"
+    }
+  ]
+}

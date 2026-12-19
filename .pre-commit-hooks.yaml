@@ -1,0 +1,13 @@
+# `archview check` for pre-commit (ADR 0032). A repo that uses it writes only `repo`,
+# `rev` and `id: archview` in its .pre-commit-config.yaml; see
+# docs/06-using-archview-in-a-repo.md.
+- id: archview
+  name: archview check
+  description: Fail when an import breaks the dependency rules in archview.toml.
+  entry: archview check
+  language: python
+  # One run reads the whole repo, so it takes no file names.
+  pass_filenames: false
+  # What can change the answer: the code, the rules and what resolves the imports. By
+  # name and not `types_or`, because pre-commit has no type for .mts and .cts files.
+  files: '(\.(py|pyi|ts|tsx|mts|cts|js|jsx|mjs|cjs)|(^|/)(archview\.toml|archview-baseline\.json|pyproject\.toml|package\.json|tsconfig[^/]*\.json))$'
