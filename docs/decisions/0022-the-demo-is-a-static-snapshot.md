@@ -49,6 +49,15 @@ about 190 KB of JSON.
   text is `scripts/pages/about.html`. It opens at start, stays open while its links move
   between views, and the header's About button brings it back.
 
+- **A shared link shows a title, a sentence and a picture** (added 2026-12-19).
+  `write_site` takes `head`, HTML that replaces the page's `<title>`, so a site built this
+  way brings its own title and Open Graph tags. Without it the page keeps the viewer's
+  title. The demo's tags are `scripts/pages/head.html`, and their image is
+  `scripts/pages/preview.png`: the real viewer on the shop's checkout, taken by
+  `video/scripts/preview.mjs`. The tags are written into the built page because the sites
+  that draw previews read the HTML and do not run the viewer. They also drop what follows
+  `#`, so a link to any view shows the same preview.
+
 ## Rejected approaches
 
 - **The FastAPI server on a free host** (Render, Hugging Face Spaces). No snapshot to
@@ -67,6 +76,8 @@ about 190 KB of JSON.
   pizzeria and checks that the note's links name baked views.
 - A workspace cannot be baked yet: `answers()` refuses one. The pieces would carry a
   general `archview` command that publishes any repo's viewer, which is not built.
+- `preview.png` is committed and does not follow `main`: when the viewer or the shop changes
+  what it shows, run `video/scripts/preview.mjs` again.
 - The demo follows `main`, so it can show a feature before the release that ships it.
 - Pages has to be switched on once in the repo's settings, with GitHub Actions as the
   source.
