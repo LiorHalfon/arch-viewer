@@ -74,12 +74,41 @@ at the checkout, where the cycle and the broken rule are.
 
 ## Hold agents to it
 
+In Claude Code, install the plugin and ask the agent to "set up archview in this repo":
+
+```
+/plugin install archview --marketplace LiorHalfon/arch-viewer
+```
+
+It opens the viewer, lists the dependencies it doubts and asks which ones to forbid. Then it
+writes your answers into the rules and adds the check to your CI. By hand, it is three steps:
+
 1. `archview init` writes `archview.toml` from the imports as they are today, so the
    check passes straight away.
 2. Delete the dependencies that should not exist. From then on `archview check` fails
    until the code matches.
-3. Run the check where an agent can't skip it: CI, pre-commit, and Claude Code's Stop
-   hook, which hands the failure back to the agent before it can finish.
+3. Run the check where an agent can't skip it. Each of these takes one step:
+
+   **GitHub Actions**, after the checkout:
+
+   ```yaml
+   - uses: LiorHalfon/arch-viewer@latest
+   ```
+
+   **pre-commit**, in `.pre-commit-config.yaml`:
+
+   ```yaml
+   - repo: https://github.com/LiorHalfon/arch-viewer
+     rev: v0.10.0
+     hooks:
+       - id: archview
+   ```
+
+   **Claude Code**, with the plugin above, which hands a failure back to the agent before
+   it can finish.
+
+   TypeScript needs Node and an `npm ci` first, and each has a few options:
+   [docs/06](docs/06-using-archview-in-a-repo.md#run-the-check-in-one-step).
 
 In the demo, the rules for the checkout say the `receipt` takes the order from
 `payment` only, and each step says what makes it change. The code disagrees, and
@@ -108,8 +137,9 @@ agent: fix the code, or ask a human to change the rule. Give each component its 
 reason to change, and `check` tells the agent what a broken rule would tie together.
 A short paragraph in your `CLAUDE.md` or `AGENTS.md` says the same, and points the agent
 at questions it can ask instead of guessing: `archview why A B`, `archview deps X`,
-`archview rdeps X`, `archview cycles`. The paragraph, the hook and the full rules
-reference are in [docs/06-using-archview-in-a-repo.md](docs/06-using-archview-in-a-repo.md).
+`archview rdeps X`, `archview cycles`. The plugin brings that paragraph as a skill. The
+paragraph and the full rules reference are in
+[docs/06-using-archview-in-a-repo.md](docs/06-using-archview-in-a-repo.md).
 
 ## What the viewer shows
 

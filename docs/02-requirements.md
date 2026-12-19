@@ -121,6 +121,7 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 | G2 | Optional: an MCP server exposing the same queries, for agents without a shell or if repeated CLI queries prove too slow. Claude Code uses the G1 CLI. See ADR 0005. | Later | LH (Claude Code workflow) |
 | G3 | A ready-made snippet for `CLAUDE.md` / a hook so that `archview check` must pass before an agent hands off; checker messages are written to be read by an agent with a small context budget (terse, no decoration in `--format json`). | MVP | 12:33–15:14 (deterministic tools beat steering) |
 | G4 | The checker never auto-fixes; it reports. The agent (or human) decides how to restore the dependency direction. | MVP | 27:48–28:06 |
+| G5 | Another repo runs `archview check` in one step: a pre-commit hook (`id: archview`), a GitHub Action (`uses: LiorHalfon/arch-viewer@latest`) and a Claude Code plugin with G3's Stop hook, its paragraph as a skill, and a skill that sets archview up in a repo with the human. All three ship from this repository. | MVP | LH (2026-12-19); ADR 0036 |
 
 ## 8. Non-functional requirements
 
@@ -160,7 +161,7 @@ Call graphs and class diagrams (pyan3/pyreverse territory), runtime tracing, git
 | Analysis | A1–A16. A3 externals are opt-in boxes. A9 "abstract" is defined in ADR 0008 | — |
 | Viewer | V1–V9, V11–V13, V15–V24. V10: hide tests, show externals, focus neighbours, what reaches / is reached. A workspace root's top level is the packages, drilling into each (ADR 0012). The UI draws its own SVG from Graphviz's layout (ADR 0017) | V10 collapse/expand in place (now possible on ADR 0017's drawing); V14 auto-collapse of very large views |
 | Checker | C1–C4, C6–C22. C5 text + JSON | C5 GitHub Actions annotations |
-| Agents | G1 `graph`, `why`, `deps`, `rdeps`, `cycles`; G3 (docs/06, `check --stop-hook`); G4 | G2 is optional (ADR 0005); transitive `deps`/`rdeps` |
+| Agents | G1 `graph`, `why`, `deps`, `rdeps`, `cycles`; G3 (docs/06, `check --stop-hook`); G4; G5 | G2 is optional (ADR 0005); transitive `deps`/`rdeps` |
 
 Clarified with the metrics and the baseline (ADR 0008): `layers` peers listed together are independent of
 each other; TYPE_CHECKING imports are drawn but not checked by default; a baseline

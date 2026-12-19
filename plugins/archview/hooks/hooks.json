@@ -1,0 +1,16 @@
+{
+  "description": "Runs archview check when the agent stops, and hands a failure back to it",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/stop.sh\"",
+            "statusMessage": "archview check"
+          }
+        ]
+      }
+    ]
+  }
+}
