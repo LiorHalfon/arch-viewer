@@ -8,11 +8,14 @@ Runs `archview check` when the agent stops. If a change broke a dependency rule 
 ```
 
 It needs the `arch-viewer` package (`uv tool install arch-viewer`) and a rules file in the
-repo (`archview init` writes one). Without either, the hook does nothing.
+repo. To get one, ask the agent to "set up archview in this repo". Without either, the hook
+does nothing.
 
 - It never traps the agent. The second time in a row, it lets the agent stop.
 - It never blocks when the check cannot run, such as on a broken rules file.
-- Its skill, `architecture-rules`, tells the agent to fix the code rather than the rules,
+- Its skill `set-up-archview` shows you the structure, asks which dependencies should not
+  exist, and writes your answers into the rules.
+- Its skill `architecture-rules` tells the agent to fix the code rather than the rules,
   to ask archview about the structure instead of guessing, and to show you a plan before
   it changes the architecture.
 

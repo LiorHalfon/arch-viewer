@@ -6,7 +6,7 @@
     {
       "name": "archview",
       "source": "./plugins/archview",
-      "description": "Runs archview check when the agent stops, and hands a broken dependency rule back to it"
+      "description": "Sets up archview in a repo with you, then runs its check when the agent stops and hands a broken dependency rule back to it"
     }
   ]
 }

@@ -81,6 +81,21 @@ and `archview check <repo> --config /tmp/rules.toml`.
 
 Exit codes: `0` pass, `1` failing problems, `2` the check could not run.
 
+### Let an agent set it up with you
+
+With the [Claude Code plugin](#claude-code-plugin) installed, ask the agent to "set up
+archview in this repo". Its skill `set-up-archview` takes the agent through the steps above
+and stops for you in the middle:
+
+1. It runs `archview init`, opens the viewer and reads the cycles.
+2. It sends you one message: the dependencies it would forbid, with the line behind each, a
+   draft of each component's reason to change, and where the check could run.
+3. After you answer, it writes the rules, turns `fail_on_cycles` on, records today's
+   problems in a [baseline](#legacy-code-baseline) and adds the check to your CI.
+
+It does not fix the code. If you tell it not to ask anything, it forbids nothing and lists
+what it doubts in its report.
+
 ## Run the check in one step
 
 Agents sometimes break the architecture, and so do people, so run the check where nobody
@@ -172,9 +187,10 @@ the file, the line and a way to fix it.
   safe to have on everywhere.
 - It checks the root of the repo, even when the agent has changed directory. When the
   root has no rules, it checks the directory the agent is in.
-- It brings the paragraph [below](#paragraph-for-the-repos-claudemd--agentsmd) as a
-  skill, `architecture-rules`, which the agent loads when the check fails or before it
-  changes the architecture.
+- It brings two skills. `set-up-archview` adopts archview in a repo
+  [with you](#let-an-agent-set-it-up-with-you). `architecture-rules` is the paragraph
+  [below](#paragraph-for-the-repos-claudemd--agentsmd), which the agent loads when the
+  check fails or before it changes the architecture.
 
 To turn it on for everyone who works in a repo, run these two there and commit the
 `.claude/settings.json` they write. Each person then runs the second one once:

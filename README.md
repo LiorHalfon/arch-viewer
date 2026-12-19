@@ -74,6 +74,15 @@ at the checkout, where the cycle and the broken rule are.
 
 ## Hold agents to it
 
+In Claude Code, install the plugin and ask the agent to "set up archview in this repo":
+
+```
+/plugin install archview --marketplace LiorHalfon/arch-viewer
+```
+
+It opens the viewer, lists the dependencies it doubts and asks which ones to forbid. Then it
+writes your answers into the rules and adds the check to your CI. By hand, it is three steps:
+
 1. `archview init` writes `archview.toml` from the imports as they are today, so the
    check passes straight away.
 2. Delete the dependencies that should not exist. From then on `archview check` fails
@@ -95,12 +104,8 @@ at the checkout, where the cycle and the broken rule are.
        - id: archview
    ```
 
-   **Claude Code**, as a plugin that hands a failure back to the agent before it can
-   finish:
-
-   ```
-   /plugin install archview --marketplace LiorHalfon/arch-viewer
-   ```
+   **Claude Code**, with the plugin above, which hands a failure back to the agent before
+   it can finish.
 
    TypeScript needs Node and an `npm ci` first, and each has a few options:
    [docs/06](docs/06-using-archview-in-a-repo.md#run-the-check-in-one-step).

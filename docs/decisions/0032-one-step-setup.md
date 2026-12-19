@@ -50,7 +50,7 @@ This repository ships three ways in. Each is one step for the repo that wants it
 
 `.claude-plugin/marketplace.json` makes this repository a marketplace called
 `arch-viewer`, with one plugin, `archview`, in `plugins/archview/`. It holds the Stop hook
-and one skill.
+and two skills.
 
 - **The behaviour is `--stop-hook`'s**, unchanged: it blocks only a failing check, lets the
   agent stop the second time in a row, and never blocks when the check cannot run.
@@ -67,6 +67,22 @@ and one skill.
   add to a repo's `CLAUDE.md`. The agent always sees the skill's description, about 60
   tokens, and loads the rest when the check fails or before it changes the architecture.
   `docs/06` still recommends the paragraph itself, which every agent reads.
+- **A second skill, `set-up-archview`, adopts archview in a repo.** Asked to set it up
+  without the skill, three agents out of three ran `archview init`, said it was set up and
+  stopped. Every import was still allowed and `fail_on_cycles` was off. The skill has the
+  agent stop halfway and ask: which dependencies to forbid, each component's reason to
+  change (ADR 0031) and where the check runs.
+- **It is a skill of its own**, because the two disagree about `archview.toml`. During the
+  setup the agent writes the rules the human chose. After it, the agent never edits them to
+  make the check pass.
+- **It sorts the components into business rules, details and wiring first**, and shows the
+  human the groups. Told only which direction to forbid, agents recommended the wrong half of
+  a cycle in 6 runs out of 12. With the groups, and the good direction kept off the list, 5
+  out of 5 got it right. Wiring is a group because the rules need one place that may import
+  everything. In a repo without it, an agent that added a feature later had nowhere to
+  connect the API to the database.
+- **It turns `fail_on_cycles` on before it records the baseline.** The baseline holds only
+  what fails at that moment, so the other way round leaves a check that fails.
 - **No `version`.** With one, users keep their copy until someone remembers to bump it.
   Without one they follow the commits, and `claude plugin validate` gives a warning.
 
@@ -95,6 +111,8 @@ and one skill.
 - CI uses the action and the hook the way another repo would (the `one-step` job). It runs
   the latest release and not the version being built, which is not on PyPI yet.
   `tests/test_one_step_setup.py` runs the plugin's hook on the shop, and the action's steps
-  with a stand-in for `uvx`.
+  with a stand-in for `uvx`. It parses each command the skills name, and follows the setup
+  skill's rules step on the shop. What an agent makes of a skill has no test: after a
+  change to one, try it on a sample repo.
 - Listing the plugin in a directory, or the action in GitHub's Marketplace, is a separate
   decision.

@@ -7,11 +7,14 @@ import re
 import shutil
 import subprocess
 import sys
+import textwrap
 import tomllib
 from pathlib import Path
 
 import pytest
 import yaml
+
+from archview.cli import build_parser, main
 
 ROOT = Path(__file__).parents[1]
 PLUGIN = ROOT / "plugins" / "archview"
@@ -229,9 +232,66 @@ def test_a_repo_without_rules_is_never_read(tmp_path):
     assert stop(tmp_path, path=path) == (0, "")
 
 
-def test_the_skill_says_what_the_documented_paragraph_says():
+# The plugin's skills
+
+SKILLS = {path.parent.name: path.read_text() for path in sorted(PLUGIN.glob("skills/*/SKILL.md"))}
+
+
+@pytest.mark.parametrize("name", SKILLS)
+def test_an_agent_can_find_the_skill(name):
+    _, frontmatter, _ = SKILLS[name].split("---\n", 2)
+    fields = yaml.safe_load(frontmatter)
+
+    assert fields["name"] == name
+    assert "Use when" in fields["description"]
+    assert len(fields["description"]) <= 1024  # the limit of agentskills.io
+
+
+@pytest.mark.parametrize("name", SKILLS)
+def test_the_skill_names_only_commands_that_exist(name):
+    """Each command in backticks. `archview .` is short for `archview serve .`."""
+    commands = re.findall(r"`archview\s+([^`]+)`", SKILLS[name])
+
+    assert commands
+    for command in commands:
+        argv = re.sub(r"[][]", "", command).split()
+        build_parser().parse_args(["serve", *argv] if argv[0] == "." else argv)
+
+
+def test_the_rules_skill_says_what_the_documented_paragraph_says():
     docs = (ROOT / "docs" / "06-using-archview-in-a-repo.md").read_text()
     paragraph = re.search(r"```markdown\n## Architecture rules\n\n(.*?)```", docs, re.DOTALL)
-    skill = (PLUGIN / "skills" / "architecture-rules" / "SKILL.md").read_text()
 
-    assert paragraph and paragraph[1] in skill
+    assert paragraph and paragraph[1] in SKILLS["architecture-rules"]
+
+
+def test_the_setup_skill_adds_the_check_the_way_the_docs_do():
+    docs = (ROOT / "docs" / "06-using-archview-in-a-repo.md").read_text()
+    action, pre_commit = re.findall(r"```yaml\n(.*?)```", SKILLS["set-up-archview"], re.DOTALL)
+
+    assert action in docs
+    assert pre_commit in docs
+
+
+def test_the_setup_skill_ends_with_rules_that_hold(tmp_path):
+    """Step 4, on the shop with a cycle added: today's cycle passes as known, and an import
+    nobody allowed still fails."""
+    repo = tmp_path / "shop"
+    shutil.copytree(ROOT / "examples" / "shop" / "shop", repo / "shop")
+    (repo / "shop" / "orders" / "checkout" / "archview.toml").unlink()
+    with (repo / "shop" / "orders" / "store.py").open("a") as store:
+        store.write("\nimport shop.db.memory\n")
+    assert main(["init", str(repo)]) == 0
+    frozen = (repo / "archview.toml").read_text()
+    comment = r"(?m)^# .*cycle.*\n(#.*\n)*fail_on_cycles = false$"  # "the comment above it"
+    rules, switched = re.subn(comment, "fail_on_cycles = true", frozen)
+    assert switched == 1
+    (example,) = re.findall(r"```toml\n(.*?)```", SKILLS["set-up-archview"], re.DOTALL)
+    (repo / "archview.toml").write_text(f"{rules}\n{textwrap.dedent(example)}")
+
+    assert main(["check", str(repo)]) == 1
+    assert main(["check", str(repo), "--update-baseline"]) == 0
+    assert main(["check", str(repo)]) == 0
+    with (repo / "shop" / "orders" / "store.py").open("a") as store:
+        store.write("import shop.payments.fake\n")
+    assert main(["check", str(repo)]) == 1
