@@ -65,13 +65,15 @@ def test_the_same_input_gives_the_same_bytes(tmp_path):
     assert bake(tmp_path, "p", REPO, "c").data == bake(tmp_path, "p", REPO, "c").data
 
 
-def test_nothing_in_the_repo_runs(tmp_path):
+@pytest.mark.parametrize("name", ["fastapi", "networkx", "grimp", "archview"])
+def test_nothing_in_the_repo_runs(tmp_path, name):
+    """Names of things installed here, or that archview itself uses, still give a map."""
     marker = tmp_path / "marker"
     code = f"open({str(marker)!r}, 'w').write('ran')\n"
-    package(tmp_path, "fastapi", {"__init__.py": code, "applications.py": code})
-    made = bake(tmp_path, "fastapi", REPO, "c")
+    package(tmp_path, name, {"__init__.py": code, "applications.py": code})
+    made = bake(tmp_path, name, REPO, "c")
     assert not marker.exists()
-    assert "source?module=fastapi.applications" in saved(made)["answers"]
+    assert f"source?module={name}.applications" in saved(made)["answers"]
 
 
 def test_no_folder_of_ours_is_in_the_map(tmp_path, scratch):
@@ -216,7 +218,7 @@ def test_no_line_of_a_file_is_in_the_map(tmp_path):
         {
             "__init__.py": "",
             "old.py": "password = 'hunter2' oops\nprint 'hi'\n",
-            "odd.py": b"token = 'hunter3'\nx = '\xe9'\n",
+            "odd.py": b"token = 'hunter3'\nx = 'hunter4\xe9'\n",
         },
     )
     made = bake(tmp_path, "p", REPO, "c")
@@ -235,6 +237,8 @@ def test_a_package_with_one_importable_module_is_a_single_file(tmp_path, caplog)
 
 
 def test_a_package_named_like_the_standard_library_never_runs(tmp_path):
+    # The code could only run while grimp builds the graph, which is before archview gives
+    # up on a standard library name; the bake may end as NoMap, and still must not run it.
     marker = tmp_path / "marker"
     code = f"open({str(marker)!r}, 'a').write('ran')\n"
     package(tmp_path, "encodings", {"__init__.py": code, "cp1250.py": code, "aliases.py": code})
