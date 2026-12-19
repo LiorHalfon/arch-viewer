@@ -8,13 +8,14 @@ Everything works on the model, so exclusions and filters apply as in `check`.
 from __future__ import annotations
 
 import difflib
-from collections import defaultdict, deque
+from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from itertools import pairwise
 
 import networkx as nx
 
+from archview.model.chains import chains, import_key
 from archview.model.cycles import digraph, find_cycles
 from archview.model.graph import Import, Model
 from archview.model.names import truncate, within
@@ -75,10 +76,6 @@ class Cycle:
     rules: str | None = None
 
 
-def _import_key(imp: Import) -> tuple[str, int, str, str]:
-    return (imp.file, imp.line, imp.importer, imp.imported)
-
-
 def resolve(model: Model, name: str) -> str:
     """A full name, a name relative to the project, or an external."""
     ids = sorted(n.id for n in model.nodes)
@@ -109,39 +106,14 @@ def why(model: Model, source: str, target: str) -> Why:
             for i in model.imports
             if within(i.importer, source, sep) and within(i.imported, target, sep)
         ),
-        key=_import_key,
+        key=import_key,
     )
-    chain = () if direct else _shortest_chain(model, source, target)
-    return Why(source, target, tuple(direct), chain)
-
-
-def _shortest_chain(model: Model, source: str, target: str) -> tuple[Import, ...]:
-    """Breadth-first from every module in `source`, never passing through either end."""
-    sep = model.separator
-    first: dict[tuple[str, str], Import] = {}
-    for imp in sorted(model.imports, key=_import_key):
-        first.setdefault((imp.importer, imp.imported), imp)
-    successors: dict[str, list[str]] = defaultdict(list)
-    for importer, imported in sorted(first):
-        successors[importer].append(imported)
-
-    starts = sorted({importer for importer, _ in first if within(importer, source, sep)})
-    previous: dict[str, str | None] = dict.fromkeys(starts)
-    queue = deque(starts)
-    while queue:
-        node = queue.popleft()
-        for nxt in successors[node]:
-            if within(nxt, target, sep):
-                path = [nxt, node]
-                while (before := previous[path[-1]]) is not None:
-                    path.append(before)
-                path.reverse()
-                return tuple(first[pair] for pair in pairwise(path))
-            if nxt in previous or within(nxt, source, sep):
-                continue
-            previous[nxt] = node
-            queue.append(nxt)
-    return ()
+    if direct:
+        return Why(source, target, tuple(direct), ())
+    found = chains(
+        model.imports, lambda m: within(m, source, sep), lambda m: within(m, target, sep)
+    )
+    return Why(source, target, (), found[0] if found else ())
 
 
 def dependencies(model: Model, name: str, externals: bool = False) -> tuple[Dependency, ...]:
@@ -171,7 +143,7 @@ def _neighbours(model: Model, name: str, outgoing: bool) -> tuple[Dependency, ..
         short = there if name in externals or there in externals else truncate(there, depth, sep)
         grouped[short].append(imp)
     return tuple(
-        Dependency(other, tuple(sorted(imports, key=_import_key)))
+        Dependency(other, tuple(sorted(imports, key=import_key)))
         for other, imports in sorted(grouped.items())
     )
 
@@ -208,7 +180,7 @@ def cycles_among(
 
 
 def _step(source: str, target: str, edges: Edges) -> Step:
-    return Step(source, target, tuple(sorted(edges[(source, target)], key=_import_key)))
+    return Step(source, target, tuple(sorted(edges[(source, target)], key=import_key)))
 
 
 def _cycle(level: str, members: tuple[str, ...], edges: Edges, rules: str | None) -> Cycle:

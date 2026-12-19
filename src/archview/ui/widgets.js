@@ -3,6 +3,7 @@
 import { chartSvg } from "./chart.js";
 import { legendRows } from "./colour.js";
 import { rank } from "./find.js";
+import { chainText } from "./text.js";
 
 export const ZONE_NAMES = { main_sequence: "main sequence", pain: "zone of pain", useless: "zone of uselessness", isolated: "no dependencies", external: "third-party" };
 
@@ -43,8 +44,9 @@ function cardHtml(node, view, drag) {
 }
 
 // A line's card: the two boxes, its imports and what is wrong with it, then each rule
-// it breaks with why that matters, when the rules file says (ADR 0031). A line the
-// plan removes will no longer break anything.
+// it breaks with why that matters, when the rules file says (ADR 0031), and the chain
+// of a rule it breaks through other code (ADR 0035). A line the plan removes will no
+// longer break anything.
 export function lineCardHtml(edge, nameOf = (id) => id) {
   const flags = edge.removing ? ["will be removed"] : [
     edge.planned && "planned, will be added",
@@ -54,7 +56,7 @@ export function lineCardHtml(edge, nameOf = (id) => id) {
     edge.type_checking && "for type checking only",
   ].filter(Boolean);
   const rules = edge.removing ? [] : edge.rules || [];
-  const broken = rules.map((r) => `<div class="rule">[${esc(r.rule)}]</div>${r.reason ? `<div class="why">${esc(r.reason)}</div>` : ""}`).join("");
+  const broken = rules.map((r) => `<div class="rule">[${esc(r.rule)}]</div>${r.chain ? `<div class="chain">${esc(chainText(r, nameOf))}</div>` : ""}${r.reason ? `<div class="why">${esc(r.reason)}</div>` : ""}`).join("");
   return `<div class="t">${esc(nameOf(edge.source))} → ${esc(nameOf(edge.target))}</div>
     <div class="k">${[plural(edge.count, "import"), ...flags].join(" · ")}</div>
     ${broken}

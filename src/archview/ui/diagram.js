@@ -9,7 +9,7 @@ import { lit } from "./focus.js";
 import { bounds, clusterFrames, edgeKey, layoutView, routesAfterMove, straightRoute } from "./layout.js";
 import { planSize } from "./plan.js";
 import { drawingAt, frame, handHeld, setZoom } from "./stage.js";
-import { $, centre, nodeById, state } from "./state.js";
+import { $, centre, nodeById, short, state } from "./state.js";
 import { hideCard, showCard, showLineCard } from "./widgets.js";
 
 let on = { details() {}, open() {}, source() {}, line() {}, focus() {} };
@@ -176,7 +176,7 @@ function wire(svg, view) {
     g.onclick = () => on.line(edge);
     g.onmouseenter = (e) => {
       if (svg.classList.contains("dragging")) return;
-      showLineCard($("stage").parentElement, edge, (id) => nodeById(id)?.name ?? id, { x: e.clientX, y: e.clientY });
+      showLineCard($("stage").parentElement, edge, (id) => nodeById(id)?.name ?? short(id), { x: e.clientX, y: e.clientY });
     };
     g.onmouseleave = () => hideCard();
   });
