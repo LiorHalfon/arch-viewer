@@ -1,7 +1,11 @@
+import contextlib
 import gzip
 import io
+import logging
 import random
+import re
 import tarfile
+import tracemalloc
 import zlib
 from pathlib import Path
 
@@ -202,29 +206,286 @@ def test_what_the_archive_hides_in_a_failure_stays_out_of_it(tmp_path):
     assert "s3cret" not in str(caught.value)
 
 
-def test_a_header_that_asks_for_a_huge_buffer_is_refused(tmp_path):
-    # tarfile reads a pax or GNU long-name header whole, however big it says it is.
+def header(name: str, kind: bytes, size: int) -> bytes:
+    """One raw header block; GNU format, so a size can be a number of any length."""
+    info = tarfile.TarInfo(name)
+    info.type = kind
+    info.size = size
+    return info.tobuf(tarfile.GNU_FORMAT, "utf-8", "surrogateescape")
+
+
+def padded(data: bytes) -> bytes:
+    return data + bytes(-len(data) % 512)
+
+
+def record(key: str, value: str) -> bytes:
+    """One pax record: its length counts its own digits."""
+    body = f" {key}={value}\n".encode()
+    length = len(body) + 1
+    while len(str(length)) + len(body) != length:
+        length = len(str(length)) + len(body)
+    return f"{length}".encode() + body
+
+
+def extended(kind: bytes, data: bytes) -> bytes:
+    return header("pax", kind, len(data)) + padded(data)
+
+
+def raw_archive(*parts: bytes, end: bool = True) -> bytes:
+    return gzip.compress(b"".join(parts) + (bytes(1024) if end else b""))
+
+
+def peak_memory(run) -> int:
+    tracemalloc.start()
+    with contextlib.suppress(NoMap):
+        run()
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    return peak
+
+
+def test_a_lying_size_ends_where_the_input_ends(tmp_path):
+    # 73 bytes of gzip that claim a 2**80 byte file.
+    data = raw_archive(header(TOP + "notes.txt", tarfile.REGTYPE, 2**80))
+
+    with pytest.raises(NoMap) as caught:
+        unpack(pieces(data), tmp_path)
+
+    assert caught.value.case == "failed"
+
+
+def test_a_lying_size_is_stopped_by_the_expanded_limit(tmp_path):
+    data = gzip.compress(header(TOP + "notes.txt", tarfile.REGTYPE, 2**80) + bytes(5_000_000))
+
+    with pytest.raises(NoMap) as caught:
+        unpack(pieces(data), tmp_path, Limits(expanded=1_000_000))
+
+    assert caught.value.case == "too_large"
+
+
+def test_a_pax_header_over_the_limit_is_refused(tmp_path):
     for kind in (tarfile.XHDTYPE, tarfile.GNUTYPE_LONGNAME):
-        info = tarfile.TarInfo("x")
-        info.type = kind
-        info.size = 1_500_000_000
-        header = info.tobuf(tarfile.GNU_FORMAT)
+        data = gzip.compress(header("x", kind, 1_500_000_000) + bytes(2000))
 
         with pytest.raises(NoMap) as caught:
-            unpack(pieces(gzip.compress(header + bytes(2000))), tmp_path)
+            unpack(pieces(data), tmp_path)
 
         assert caught.value.case == "failed"
 
 
-def test_sparse_members_are_refused(tmp_path):
-    info = tarfile.TarInfo(TOP + "p/a.py")
-    info.type = tarfile.GNUTYPE_SPARSE
-    header = info.tobuf(tarfile.GNU_FORMAT)
+def test_a_pax_header_that_changes_the_size_or_the_layout_is_refused(tmp_path):
+    # The data that follows would not be what the header says, so nothing after it is read.
+    for key, value in (("size", "5"), ("GNU.sparse.major", "1"), ("GNU.sparse.map", "0,1")):
+        data = raw_archive(
+            extended(tarfile.XHDTYPE, record(key, value)),
+            header(TOP + "p/a.py", tarfile.REGTYPE, 3),
+            padded(b"abc"),
+        )
+
+        with pytest.raises(NoMap) as caught:
+            unpack(pieces(data), tmp_path)
+
+        assert caught.value.case == "failed"
+
+
+@pytest.mark.parametrize(
+    "bad", [b"abc", b"5 x\n", b"99 path=a\n", b"7 path=a", b"3 a=b\n", b"6 abc\n"]
+)
+def test_a_pax_header_that_is_not_made_of_records_is_refused(tmp_path, bad):
+    data = raw_archive(extended(tarfile.XHDTYPE, bad))
 
     with pytest.raises(NoMap) as caught:
-        unpack(pieces(gzip.compress(header + bytes(2000))), tmp_path)
+        unpack(pieces(data), tmp_path)
 
     assert caught.value.case == "failed"
+
+
+def test_a_pax_path_names_the_next_member_only(tmp_path):
+    data = raw_archive(
+        extended(tarfile.XHDTYPE, record("path", TOP + "long/name.py") + record("mtime", "1")),
+        header("short", tarfile.REGTYPE, 1),
+        padded(b"1"),
+        header(TOP + "other.py", tarfile.REGTYPE, 1),
+        padded(b"2"),
+    )
+
+    unpack(pieces(data), tmp_path)
+
+    assert written(tmp_path) == {"long/name.py": b"1", "other.py": b"2"}
+
+
+def test_a_gnu_long_name_names_the_next_member(tmp_path):
+    name = TOP + "d/" * 80 + "mod.py"
+    data = raw_archive(
+        extended(tarfile.GNUTYPE_LONGNAME, name.encode() + b"\0"),
+        header("cut", tarfile.REGTYPE, 1),
+        padded(b"1"),
+    )
+
+    unpack(pieces(data), tmp_path)
+
+    assert list(written(tmp_path)) == ["d/" * 80 + "mod.py"]
+
+
+def test_a_sparse_member_is_skipped_with_its_data(tmp_path):
+    data = raw_archive(
+        header(TOP + "p/sparse.py", tarfile.GNUTYPE_SPARSE, 600),
+        bytes(1024),  # its data, which is not read as headers
+        header(TOP + "p/b.py", tarfile.REGTYPE, 1),
+        padded(b"1"),
+    )
+
+    result = unpack(pieces(data), tmp_path)
+
+    assert result.files == 1
+    assert list(written(tmp_path)) == ["p/b.py"]
+
+
+def test_what_is_not_kept_does_not_count(tmp_path):
+    members = [(file_info(f"{TOP}docs/{n}.md", 1), b"1") for n in range(5)]
+    members += [(file_info(TOP + "../x.py", 1), b"1"), (file_info(TOP + "a.py", 1), b"1")]
+
+    assert unpack(pieces(archive(members)), tmp_path, Limits(files=1)).files == 1
+
+
+def test_a_name_part_that_is_not_printable_is_skipped(tmp_path):
+    names = ["pkg/a\u202eyp.py", "pkg/\u200bz.py", "pkg/ok.py"]
+    members = [(file_info(TOP + name, 1), b"1") for name in names]
+
+    unpack(pieces(archive(members)), tmp_path)
+
+    assert list(written(tmp_path)) == ["pkg/ok.py"]
+
+
+def test_a_very_long_path_is_skipped(tmp_path):
+    members = [(file_info(TOP + "d/" * 600 + "a.py", 1), b"1")]
+
+    assert unpack(pieces(archive(members)), tmp_path).files == 0
+
+
+def test_folders_are_limited_before_they_are_made(tmp_path):
+    members = [(file_info(f"{TOP}{n}/" + "d/" * 400 + "a.py", 1), b"1") for n in range(20)]
+
+    with pytest.raises(NoMap) as caught:
+        unpack(pieces(archive(members)), tmp_path, Limits(files=100))
+
+    assert caught.value.case == "too_large"
+    assert [p for p in tmp_path.rglob("*")] == []
+
+
+def test_folders_shared_by_files_count_once(tmp_path):
+    members = [(file_info(f"{TOP}a/b/{n}.py", 1), b"1") for n in range(4)]
+
+    assert unpack(pieces(archive(members)), tmp_path, Limits(files=6)).files == 4
+
+
+@pytest.mark.parametrize(("size", "body"), [(327_680, 320_000), (655_360, 650_000)])
+def test_an_archive_that_ends_on_a_full_step_is_read(tmp_path, size, body):
+    # A tar is a multiple of 10,240 bytes, so some end exactly on the 64 KiB steps.
+    tar = make_tar([(file_info(TOP + "a.py", body), bytes(body))])
+    assert len(tar) == size
+
+    assert unpack([gzip.compress(tar)], tmp_path).files == 1
+
+
+def test_a_tar_cut_inside_a_file_is_a_failure_even_if_the_gzip_is_whole(tmp_path):
+    tar = make_tar(files({"a.py": b"x" * 3000}))
+
+    with pytest.raises(NoMap) as caught:
+        unpack(pieces(gzip.compress(tar[:1000])), tmp_path)
+
+    assert caught.value.case == "failed"
+
+
+def test_an_empty_chunk_at_the_end_is_fine(tmp_path):
+    data = archive(files({"a.py": b"1"}))
+
+    assert unpack([data, b""], tmp_path).files == 1
+    assert unpack([b"", data[:50], b"", data[50:], b""], tmp_path).files == 1
+
+
+def test_memory_stays_small_for_global_headers(tmp_path):
+    big = extended(tarfile.XGLTYPE, record("comment", "a" * 60_000))
+    data = raw_archive(*[big] * 300, header(TOP + "a.py", tarfile.REGTYPE, 1), padded(b"1"))
+
+    peak = peak_memory(lambda: unpack(pieces(data), tmp_path))
+
+    assert peak < 3_000_000
+    assert list(written(tmp_path)) == ["a.py"]
+
+
+def test_memory_stays_small_for_a_chain_of_pax_headers(tmp_path):
+    big = extended(tarfile.XHDTYPE, record("comment", "a" * 60_000))
+    data = raw_archive(*[big] * 300, header(TOP + "a.py", tarfile.REGTYPE, 1), padded(b"1"))
+
+    peak = peak_memory(lambda: unpack(pieces(data), tmp_path))
+
+    assert peak < 3_000_000
+    assert list(written(tmp_path)) == ["a.py"]
+
+
+def test_memory_stays_small_for_pax_sparse(tmp_path):
+    sparse = extended(
+        tarfile.XHDTYPE, record("GNU.sparse.major", "1") + record("GNU.sparse.minor", "0")
+    )
+    data = raw_archive(
+        sparse, header(TOP + "a.py", tarfile.REGTYPE, 20_000_000), bytes(20_000_000), end=False
+    )
+
+    peak = peak_memory(lambda: unpack(pieces(data), tmp_path))
+
+    assert peak < 3_000_000
+
+
+def test_memory_stays_small_for_a_long_run_of_skipped_members(tmp_path):
+    members = [(file_info(f"{TOP}d/{n}.txt", 100_000), bytes(100_000)) for n in range(100)]
+    data = archive(members)
+
+    assert peak_memory(lambda: unpack(pieces(data), tmp_path)) < 3_000_000
+
+
+def test_a_real_failure_of_the_source_is_not_hidden(tmp_path):
+    def chunks():
+        yield archive(files({"a.py": b"1"}))[:20]
+        raise ConnectionError("the download dropped")
+
+    with pytest.raises(ConnectionError):
+        unpack(chunks(), tmp_path)
+
+
+def test_a_failed_write_is_logged_without_the_name(tmp_path, caplog):
+    members = [(file_info(TOP + "pkg.py", 1), b"1"), (file_info(TOP + "pkg.py/s3cret.py", 1), b"1")]
+
+    with caplog.at_level(logging.WARNING), pytest.raises(NoMap):
+        unpack(pieces(archive(members)), tmp_path)
+
+    assert re.search(r"write failed: \w+Error, errno \d+", caplog.text)
+    assert "s3cret" not in caplog.text
+    assert str(tmp_path) not in caplog.text
+
+
+def test_headers_made_of_noise_fail_cleanly(tmp_path):
+    rng = random.Random(7)
+    for _ in range(300):
+        block = bytearray(rng.randbytes(512))
+        block[148:156] = b"        "
+        block[148:156] = b"%06o\0 " % sum(block)  # a valid checksum, so the rest is read
+        with contextlib.suppress(NoMap):
+            unpack(pieces(gzip.compress(bytes(block) + rng.randbytes(2000))), tmp_path)
+
+
+def test_a_path_over_100_characters_in_ustar_and_pax(tmp_path):
+    long_ustar = "/".join(["u" * 30] * 4) + "/mod.py"  # 126 characters: the prefix field
+    long_pax = "/".join(["p" * 60] * 5) + "/mod.py"  # no split fits: a pax header
+    for name, style in ((long_ustar, tarfile.USTAR_FORMAT), (long_pax, tarfile.PAX_FORMAT)):
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w", format=style) as tar:
+            tar.addfile(file_info(TOP + name, 1), io.BytesIO(b"1"))
+        into = tmp_path / name[:3]
+
+        unpack(pieces(gzip.compress(buffer.getvalue())), into)
+
+        assert list(written(into)) == [name]
 
 
 def test_a_name_the_file_system_refuses_is_a_failure(tmp_path):
@@ -277,4 +538,4 @@ def test_a_link_already_in_the_folder_cannot_lead_out_of_it(tmp_path):
     result = unpack(pieces(archive(files({"pkg/a.py": b"1"}))), into)
 
     assert list(outside.iterdir()) == []
-    assert result.files == 1
+    assert result.files == 0

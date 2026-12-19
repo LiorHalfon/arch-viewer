@@ -40,7 +40,10 @@ def parse_repo(owner: str, name: str) -> Repo | None:
 
 def repo_from_text(text: str, own_host: str) -> Repo | None:
     """The repo in what people paste into the home page, or None."""
-    host, path = _split(text.strip())
+    try:
+        host, path = _split(text.strip())
+    except ValueError:  # urlsplit refuses some addresses, such as an unclosed "["
+        return None
     if host is not None and host not in (*_GITHUB_HOSTS, own_host.lower()):
         return None
     parts = [part for part in path.split("/") if part]

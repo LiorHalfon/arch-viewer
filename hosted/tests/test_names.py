@@ -38,6 +38,9 @@ def test_repo_from_text(text):
         "git@example.com:a/b.git",
         "a/b\nc",
         "a" * 40 + "/b",
+        "https://[abc/x/y",
+        "https://[x]/a/b",
+        "https://github.com\u2100/a/b",
     ],
 )
 def test_refuses_what_github_could_not_name(text):
