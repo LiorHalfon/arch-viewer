@@ -77,3 +77,8 @@ test("a planned line that breaks a rule is keyed as orange, not purple", () => {
   view.edges[1].planned = true;
   assert.ok(legendHtml(view, "role", {}).includes("import will be added"));
 });
+
+test("the line about a broken rule is left out when there are no rules", () => {
+  assert.ok(!legendHtml(sampleView(), "role", { rules: false }).includes("breaks a rule"));
+  assert.ok(legendHtml(sampleView(), "role", {}).includes("breaks a rule"));
+});

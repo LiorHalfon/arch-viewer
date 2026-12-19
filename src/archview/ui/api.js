@@ -27,6 +27,16 @@ export async function loadSnapshot() {
   return response.json();
 }
 
+// A source answer's text. A saved map may leave it out (`text` is null) and name the
+// address its files can be read from instead, so none of a repo's text is stored.
+export async function sourceText(source) {
+  if (source.text !== null) return source.text;
+  const url = state.snapshot.raw + source.file.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.statusText}`);
+  return response.text();
+}
+
 // The query a view is asked for with, and cached under: the root, the workspace member,
 // the two filters and the viewer's own plan, each only when set.
 export function viewQueryFor(root, pkg, { externals, tests }, plan = null) {

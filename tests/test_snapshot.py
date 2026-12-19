@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from archview.server.app import create_app
-from archview.server.snapshot import answers, key, write_site
+from archview.server.snapshot import answers, key, page, write_site
 from archview.server.state import ViewerState
 
 REPO = Path(__file__).parent.parent
@@ -198,3 +198,10 @@ def test_every_link_in_the_demo_note_opens_a_baked_view(baked):
     assert roots
     for root in roots:
         assert key("view", {"root": root}) in baked
+
+
+def test_the_page_can_take_its_files_from_other_addresses():
+    html = page(ui="/-/ui/", snapshot="/-/map/encode/uvicorn")
+    assert '"ui/' not in html
+    assert '<script type="module" src="/-/ui/app.js">' in html
+    assert '<meta name="archview-snapshot" content="/-/map/encode/uvicorn">' in html

@@ -2,13 +2,17 @@
 // what it shows for a line (its imports), a file (its source, import lines marked)
 // and the extraction warnings. report.js fills it with the rest.
 
-import { api } from "./api.js";
+import { api, sourceText } from "./api.js";
 import { saveOptions, sizePanel } from "./options.js";
 import { enableResize, PANEL_DEFAULT } from "./resize.js";
 import { $, short, state, toast } from "./state.js";
 import { chainText, esc, grammarName, plural, WARNING_LABELS } from "./text.js";
 
 let sourceChanged = () => {};
+
+// Counts every opening of the panel, so a file's text that arrives after the visitor
+// opened something else is dropped instead of replacing it.
+let opened = 0;
 
 // `changed()` runs when the file shown in the panel changes, so the file drawer can
 // mark it.
@@ -23,6 +27,7 @@ const grammarOf = (file) => {
 };
 
 export function openPanel(titleHtml, bodyHtml, code = false) {
+  opened += 1;
   if (!code && state.source) { state.source = null; sourceChanged(); }
   state.metricsPanel = null;  // any panel replaces the metrics panel; openMetricsPanel sets it again
   state.aboutOpen = false;    // and the snapshot's note; openAbout sets it again
@@ -38,6 +43,7 @@ export function openPanel(titleHtml, bodyHtml, code = false) {
 }
 
 export function closePanel() {
+  opened += 1;
   state.metricsPanel = null;
   state.aboutOpen = false;
   state.planOpen = false;
@@ -113,9 +119,23 @@ export async function openSource(module, line = null) {
     toast(error.message);
     return;
   }
+  const mine = ++opened;
+  let text;
+  try {
+    text = await sourceText(source);
+  } catch {
+    text = null;
+  }
+  if (mine !== opened) return;
   select(`#graph g.node[data-id="${CSS.escape(module)}"]`);
   state.source = module;
   sourceChanged();
+  if (text === null) {
+    openPanel(`<h2>${esc(short(module))}</h2><div class="sub">${esc(source.file)}</div>`,
+      '<p class="hint">GitHub no longer has this file at this commit.</p>', true);
+    return;
+  }
+  source = { ...source, text };
   const lines = source.text.split("\n");
   if (lines.length && lines[lines.length - 1] === "") lines.pop();
   const imported = byLine(source.imports);

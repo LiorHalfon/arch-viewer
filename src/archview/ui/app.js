@@ -116,7 +116,7 @@ async function start() {
   }
   if (state.project.watching) poll();
   // The note opens before the first view, so that view is fitted beside it.
-  if (state.snapshot?.about && !narrow) openAbout();
+  if (state.snapshot?.about && state.snapshot.about_open !== false && !narrow) openAbout();
   const place = here();
   state.linkPlan = place.plan;
   show(place.root, place.package);

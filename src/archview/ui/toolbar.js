@@ -97,6 +97,7 @@ export function legend() {
   if (!state.view) return;
   renderLegend($("legend"), state.view, state.options.colour, {
     picked: state.sticky?.pick ?? null,
+    rules: !!state.project.rules,
     onScheme: setScheme,
     onPick: pickClass,
     onExplain: openMetricsPanel,
