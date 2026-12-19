@@ -2,12 +2,13 @@
 //
 //   npm run render                # writes video/out/
 //   npm run render -- --stills    # only the stills, two per scene per format, as PNG
-//   npm run render -- --readme    # also replaces docs/images/demo.gif
+//
+// It publishes nothing: look at out/demo.gif, then npm run publish-gif (publish-gif.mjs).
 //
 // Needs ffmpeg on the PATH for the GIF, and Node 22.18 or later (it reads
 // src/timeline.ts directly). Remotion downloads its own headless Chrome the first time.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, statSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { CHECKPOINTS } from "../src/timeline.ts";
 
@@ -36,8 +37,4 @@ run("ffmpeg", [
 ]);
 for (const file of [...Object.values(FORMATS), "demo.gif"]) {
   console.log(`${file}: ${(statSync(out + file).size / 1e6).toFixed(1)} MB`);
-}
-if (process.argv.includes("--readme")) {
-  copyFileSync(`${out}demo.gif`, `${video}../docs/images/demo.gif`);
-  console.log("replaced docs/images/demo.gif");
 }
