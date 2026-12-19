@@ -1,5 +1,7 @@
+import json
 import logging
 from collections.abc import Callable, Iterator
+from contextlib import closing
 
 import httpx2
 import pytest
@@ -139,7 +141,7 @@ def test_the_commit_endpoint_maps_its_own_statuses():
     def handler(status: int) -> Handler:
         return lambda r: httpx2.Response(status) if "commits" in r.url.path else normal(r)
 
-    for status, case in [(404, "not_found"), (422, "github"), (500, "github")]:
+    for status, case in [(404, "not_found"), (451, "not_found"), (422, "github"), (500, "github")]:
         assert case_of(handler(status)) == case
 
 
@@ -226,6 +228,7 @@ def test_a_redirect_to_another_host_is_never_followed():
         "https://api.github.com.evil.example/x",
         "//evil.example/x",
         "https://user:pw@api.github.com/x",  # a login in the address
+        "https://api.github.com:0/x",  # port 0 is not the default port
         "https://api.github.com:99999/x",  # a port that is not one
         "",
     ],
@@ -264,7 +267,6 @@ def test_the_token_goes_to_api_and_is_not_a_client_default():
 
 
 def test_no_token_means_no_authorization_header():
-    _, site = make(normal)
     github, site = make(normal)
     github.facts(REPO)
 
@@ -290,7 +292,7 @@ def test_a_redirect_from_api_to_archives_drops_the_token():
             return httpx2.Response(
                 302, headers={"Location": f"{ARCHIVES}/encode/uvicorn/tar.gz/{SHA}"}
             )
-        return httpx2.Response(200, text=SHA if False else '{"x": 1}')
+        return httpx2.Response(200, text='{"x": 1}')
 
     github, site = make(handler, TOKEN)
     with pytest.raises(NoMap):
@@ -510,3 +512,67 @@ def test_a_timeout_logs_the_exception_type_only(caplog):
 
     assert "ReadTimeout" in caplog.text
     assert TOKEN not in caplog.text
+
+
+def test_archive_asks_for_no_content_encoding():
+    github, site = make(lambda r: httpx2.Response(200, stream=Body([b"x"])))
+    list(github.archive(Facts(REPO, SHA, None)))
+
+    assert site.requests[0].headers["accept-encoding"] == "identity"
+
+
+def test_a_kept_exception_does_not_keep_the_response_open_with_closing():
+    body = Body([b"a", b"b"])
+    kept: list[BaseException] = []
+    try:
+        with closing(serving(body).archive(Facts(REPO, SHA, None))) as chunks:
+            next(chunks)
+            raise RuntimeError("unpack failed")
+    except RuntimeError as error:
+        kept.append(error)  # its traceback still holds the generator
+
+    assert kept
+    assert body.closed
+
+
+@pytest.mark.parametrize("field", ["default_branch", "language"])
+def test_text_that_cannot_be_encoded_is_github(field):
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        if "commits" in request.url.path:
+            return httpx2.Response(200, text=SHA)
+        raw = json.dumps(repo_json(**{field: "\ud800"})).encode("ascii")
+        return httpx2.Response(200, content=raw)
+
+    assert case_of(handler) == "github"
+
+
+@pytest.mark.parametrize("token", ["caf\u00e9", "has space", "line\nbreak", "tab\tx", ""])
+def test_a_token_that_cannot_be_a_header_is_refused_without_showing_it(token):
+    if token == "":
+        assert GitHub(token)._token == ""  # an empty token means none
+        return
+    with pytest.raises(ValueError) as caught:
+        GitHub(token)
+
+    assert token not in str(caught.value) + repr(caught.value)
+
+
+@pytest.mark.parametrize(
+    "kwargs", [{"api": "api.github.com"}, {"archives": "//codeload.github.com"}]
+)
+def test_an_address_without_a_scheme_or_host_is_refused(kwargs):
+    with pytest.raises(ValueError):
+        GitHub(**kwargs)
+
+
+def test_port_zero_is_not_the_default_port():
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        if request.url.port is None:
+            return httpx2.Response(302, headers={"Location": "https://api.github.com:0/x"})
+        return httpx2.Response(200, json=repo_json())
+
+    github, site = make(handler)
+    with pytest.raises(NoMap):
+        github.facts(REPO)
+
+    assert len(site.requests) == 1

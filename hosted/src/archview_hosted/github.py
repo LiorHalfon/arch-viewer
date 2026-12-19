@@ -7,7 +7,7 @@ checked before it is used. The token is a secret: it goes to `api` only, per req
 import json
 import logging
 import re
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
@@ -40,14 +40,22 @@ class Facts:
 def _origin(url: str) -> tuple[str, str, int] | None:
     """Scheme, host and port of an address, or None when it has no host or carries a login."""
     parts = urlsplit(url)
-    if parts.username is not None or parts.password is not None or not parts.hostname:
+    if (
+        parts.username is not None
+        or parts.password is not None
+        or not parts.hostname
+        or parts.scheme not in _DEFAULT_PORTS
+    ):
         return None
-    port = parts.port or _DEFAULT_PORTS.get(parts.scheme, 0)
+    port = _DEFAULT_PORTS[parts.scheme] if parts.port is None else parts.port
     return parts.scheme, parts.hostname.lower(), port
 
 
 class GitHub:
-    """Safe to share between threads: nothing here changes after construction."""
+    """Safe to share between threads: our own state never changes after construction.
+
+    The client keeps cookies, as any client does; none of them reaches another host.
+    """
 
     def __init__(
         self,
@@ -57,6 +65,8 @@ class GitHub:
         archives: str = "https://codeload.github.com",
         client: httpx2.Client | None = None,
     ):
+        if token and not (token.isascii() and token.isprintable() and " " not in token):
+            raise ValueError("the token is not usable in a header")  # never show it
         self._token = token
         self._api = api.rstrip("/")
         self._archives = archives.rstrip("/")
@@ -65,7 +75,10 @@ class GitHub:
         self._client = client or httpx2.Client(
             trust_env=False, follow_redirects=False, timeout=TIMEOUT
         )
-        self._allowed = {_origin(self._api), _origin(self._archives)}
+        origins = {_origin(self._api), _origin(self._archives)}
+        if None in origins:
+            raise ValueError("api and archives need a scheme and a host")
+        self._allowed = origins
 
     def facts(self, repo: Repo) -> Facts:
         """What GitHub says about a public repo, or NoMap."""
@@ -75,24 +88,24 @@ class GitHub:
         found = _repo_of(data)
         branch = data.get("default_branch")
         language = data.get("language")
-        if found is None or not isinstance(branch, str) or not branch:
+        if found is None or not isinstance(branch, str) or not branch or not _encodable(branch):
             raise _fail("repo", "shape")
         if not isinstance(data.get("private"), bool) or not (
-            language is None or isinstance(language, str)
+            language is None or (isinstance(language, str) and _encodable(language))
         ):
             raise _fail("repo", "shape")
         if data["private"]:
             raise NoMap("not_found")
         return Facts(found, self._commit(found, branch), language)
 
-    def archive(self, facts: Facts) -> Iterator[bytes]:
+    def archive(self, facts: Facts) -> Generator[bytes]:
         """The repo's archive as it comes over the wire, still gzipped.
 
-        Stops with `too_large` once it passes the limit. The response is closed when the
-        caller stops early, too.
+        Stops with `too_large` once it passes the limit. The caller must close it, with
+        `contextlib.closing`: a kept exception keeps the generator, and so the response, alive.
         """
         url = f"{self._archives}/{facts.repo}/tar.gz/{facts.commit}"
-        with self._open("archive", url, None) as response:
+        with self._open("archive", url, None, "identity") as response:
             if response.status_code != 200:
                 raise _fail("archive", response.status_code)
             size = 0
@@ -105,7 +118,10 @@ class GitHub:
     def _commit(self, repo: Repo, branch: str) -> str:
         url = f"{self._api}/repos/{repo}/commits/{quote(branch, safe='')}"
         body = self._answer(
-            "commit", url, "application/vnd.github.sha", {404: "not_found", 409: "no_package"}
+            "commit",
+            url,
+            "application/vnd.github.sha",
+            {404: "not_found", 451: "not_found", 409: "no_package"},
         )
         text = body.decode("ascii", errors="replace")
         if not _COMMIT.fullmatch(text):
@@ -134,7 +150,9 @@ class GitHub:
             return body
 
     @contextmanager
-    def _open(self, kind: str, url: str, accept: str | None) -> Iterator[httpx2.Response]:
+    def _open(
+        self, kind: str, url: str, accept: str | None, encoding: str | None = None
+    ) -> Iterator[httpx2.Response]:
         """A streamed response, after redirects followed by hand. Errors become NoMap."""
         current = url
         try:
@@ -142,7 +160,7 @@ class GitHub:
                 with self._client.stream(
                     "GET",
                     current,
-                    headers=self._headers(current, accept),
+                    headers=self._headers(current, accept, encoding),
                     auth=None,
                     follow_redirects=False,
                     timeout=TIMEOUT,
@@ -168,10 +186,12 @@ class GitHub:
             raise _fail(kind, "redirect")
         return target
 
-    def _headers(self, url: str, accept: str | None) -> dict[str, str]:
+    def _headers(self, url: str, accept: str | None, encoding: str | None) -> dict[str, str]:
         headers = {"User-Agent": _USER_AGENT}
         if accept:
             headers["Accept"] = accept
+        if encoding:  # raw bytes are read, so no encoding may be offered that is not undone
+            headers["Accept-Encoding"] = encoding
         if self._token and _origin(url) == _origin(self._api):
             headers["Authorization"] = f"Bearer {self._token}"
         return headers
@@ -184,6 +204,15 @@ def _repo_of(data: dict[str, Any]) -> Repo | None:
         return None
     owner, slash, name = full_name.partition("/")
     return parse_repo(owner, name) if slash and "/" not in name else None
+
+
+def _encodable(text: str) -> bool:
+    """Text that can be sent on: a lone surrogate from a JSON escape cannot be encoded."""
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
 
 
 def _fail(kind: str, what: int | str) -> NoMap:
