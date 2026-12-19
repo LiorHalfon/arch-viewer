@@ -2,17 +2,16 @@
 
 grimp finds a package by asking Python's import system, which searches. This module
 answers for the packages it is given instead, so what is read is the folder the caller
-named, whatever else on the machine has that name (ADR 0034). Whatever grimp cannot read
-comes back as one sentence, an `ExtractionError`.
+named, whatever else on the machine has that name (ADR 0034). A file grimp cannot read is
+left out and reported (`extract/readable.py`); anything else that stops it comes back as one
+sentence, an `ExtractionError`.
 """
 
 from __future__ import annotations
 
 import os
-import re
 import sys
-import tokenize
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from contextlib import contextmanager
 from importlib.machinery import ModuleSpec
 from pathlib import Path
@@ -21,27 +20,27 @@ import grimp
 from grimp.exceptions import SourceSyntaxError
 
 from archview.extract.errors import ExtractionError
-
-CODING = re.compile(rb"^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)")  # PEP 263
-# Names for latin-1 and UTF-8 that Python knows and grimp does not. Other such names exist
-# (`cp437`); a file that uses one is stopped by grimp, less clearly.
-ONLY_PYTHON = re.compile(r"(iso[-_])?latin[-_]1|utf_8|utf[-_]8[-_].+", re.IGNORECASE)
-QUOTED = 80  # characters of a broken line shown in an error
+from archview.extract.readable import Sources, Unread
 
 
-def import_graph(roots: Mapping[str, Path]) -> grimp.ImportGraph:
-    """One graph over every package in `roots`, a `{package name: source root}`."""
-    for name, root in sorted(roots.items()):
-        for file in _source_files(root / name):
-            _require_readable(file)
+def import_graph(roots: Mapping[str, Path]) -> tuple[grimp.ImportGraph, tuple[Unread, ...]]:
+    """One graph over every package in `roots`, a `{package name: source root}`, and the
+    files that had to be left out of it."""
+    with Sources(roots) as sources:
+        while True:
+            try:
+                return _build(sources.roots), sources.unread
+            except SourceSyntaxError as error:
+                line, text = max(error.lineno or 1, 1), error.text or ""
+                sources.leave_out(Path(error.filename), line, text, "not valid Python 3")
+
+
+def _build(roots: Mapping[str, Path]) -> grimp.ImportGraph:
     with _located(roots), _unimported(roots):
         try:
             return grimp.build_graph(*sorted(roots), include_external_packages=True, cache_dir=None)
-        except SourceSyntaxError as error:
-            raise ExtractionError(
-                f"{error.filename}, line {error.lineno or '?'}, is not valid Python 3: "
-                f"{_quoted(error.text)}"
-            ) from error
+        except SourceSyntaxError:
+            raise
         except BaseException as error:
             if not _is_failure(error):
                 raise
@@ -55,54 +54,6 @@ def _is_failure(error: BaseException) -> bool:
     """A panic in grimp's Rust is a `BaseException` that no module exports; Ctrl+C and an
     exit are the ones to let through."""
     return isinstance(error, Exception) or type(error).__name__ == "PanicException"
-
-
-def _source_files(package: Path) -> Iterator[Path]:
-    """The files grimp will read, by its own rules: no folder an import cannot name, and
-    inside a package none without an `__init__.py`. It follows links; a folder reached
-    twice is listed once."""
-    regular: set[Path] = set()
-    seen: set[str] = set()
-    for directory, subdirs, files in os.walk(package, followlinks=True):
-        here, real = Path(directory), os.path.realpath(directory)
-        if real in seen or ("__init__.py" not in files and here.parent in regular):
-            subdirs.clear()
-            continue
-        seen.add(real)
-        if "__init__.py" in files:
-            regular.add(here)
-        subdirs[:] = [name for name in subdirs if name.isidentifier()]
-        yield from (here / name for name in sorted(files) if _is_module(name))
-
-
-def _is_module(name: str) -> bool:
-    return name.endswith(".py") and name.count(".") == 1 and name != ".py"
-
-
-def _require_readable(file: Path) -> None:
-    """Raise for a file grimp would panic on: its Rust prints a report of its own to
-    stderr before Python hears of it, so this looks first."""
-    try:
-        with file.open("rb") as source:
-            encoding, first_lines = tokenize.detect_encoding(source.readline)
-        file.read_text(encoding)
-    except OSError as error:
-        raise ExtractionError(f"cannot read {file}: {error.strerror}") from None
-    except (SyntaxError, UnicodeDecodeError):
-        raise ExtractionError(
-            f"{file} is not UTF-8, and names no other encoding that fits"
-        ) from None
-    named = next((found[1].decode() for line in first_lines if (found := CODING.match(line))), None)
-    if named and ONLY_PYTHON.fullmatch(named):
-        raise ExtractionError(
-            f"{file} calls its encoding {named}, a name archview cannot read; "
-            f"{encoding} is the same one"
-        )
-
-
-def _quoted(line: str | None) -> str:
-    """A line of the analysed code, safe to print: no control characters, not too long."""
-    return "".join(c for c in (line or "").strip() if c.isprintable())[:QUOTED]
 
 
 class _Located:

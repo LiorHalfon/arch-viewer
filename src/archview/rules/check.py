@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from archview.model.cycles import find_cycles
-from archview.model.graph import Import, Model
+from archview.model.graph import UNREADABLE_FILE, ExtractionWarning, Import, Model
 from archview.model.metrics import Metrics, metrics
 from archview.model.names import own_modules, within
 from archview.model.patterns import below, matches_name
@@ -53,7 +53,11 @@ Pair = tuple[str, str]
 # Problem kinds between two names: their why sets the two ends' reasons side by side.
 PAIR_KINDS = ("not_allowed", "forbidden", "outside", "private")
 # How an extractor warning reads in the report; the viewer uses the same words.
-WARNING_LABELS = {"dynamic_import": "dynamic import", "unresolved_import": "unresolved import"}
+WARNING_LABELS = {
+    "dynamic_import": "dynamic import",
+    "unresolved_import": "unresolved import",
+    UNREADABLE_FILE: "unreadable file",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +98,11 @@ class Report:
     @property
     def failed(self) -> bool:
         return self.failing > 0
+
+    @property
+    def unread(self) -> int:
+        """How many files nothing is known of, so that a pass can say what it is worth."""
+        return sum(w.kind == UNREADABLE_FILE for w in self.warnings)
 
 
 @dataclass(frozen=True, slots=True)
@@ -939,12 +948,7 @@ def _warnings(
     for index, e in enumerate(config.exceptions):
         if index not in edges.exceptions_used:
             warnings.append(Notice("unused_exception", _unused_exception_message(e)))
-    for w in model.warnings:
-        target = f" ({w.target})" if w.target else ""
-        label = WARNING_LABELS.get(w.kind, w.kind.replace("_", " "))
-        warnings.append(
-            Notice(w.kind, f"{w.file}:{w.line} {w.text}: {label}{target} is not checked")
-        )
+    warnings += [unchecked(w) for w in model.warnings]
     modules = [n.id for n in model.nodes]
     where = f" below {config.scope}" if config.scope else ""
     for name, pattern in components.unmatched_patterns(modules):
@@ -955,6 +959,15 @@ def _warnings(
             )
         )
     return _dedupe(warnings)
+
+
+def unchecked(w: ExtractionWarning) -> Notice:
+    """What the extractor could not follow or read, as a line of the report."""
+    where = f"{w.file}:{w.line} {w.text}".rstrip()
+    label = WARNING_LABELS.get(w.kind, w.kind.replace("_", " "))
+    target = f" ({w.target})" if w.target else ""
+    what = ", so its imports are" if w.kind == UNREADABLE_FILE else " is"
+    return Notice(w.kind, f"{where}: {label}{target}{what} not checked")
 
 
 def _stray_reasons(

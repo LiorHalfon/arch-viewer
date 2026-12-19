@@ -117,3 +117,10 @@ def test_a_non_path_entry_in_path_does_not_crash_the_guard(tmp_path):
         __path__ = (Weird(),)
 
     assert _elsewhere(FakeModule(), tmp_path, "weird") is True
+
+
+def test_a_file_that_cannot_be_read_costs_only_its_own_imports(tmp_path):
+    roots = two_packages(tmp_path)
+    (roots["plugin"] / "plugin" / "old.py").write_text("print 1\n")
+
+    assert resolve_targets(roots)[("plugin.adapter", 3)] == "core.model"

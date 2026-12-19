@@ -11,7 +11,7 @@ package present at more than one location".
 ## Context
 
 archview is about to meet people who have never run it. Their first command names a
-folder, and two things went wrong with it.
+folder, and three things went wrong with it.
 
 **The folder was often a package, and archview read it as a project.** It looked for
 packages inside `fastapi/` and asked which of `dependencies`, `middleware`, `openapi` and
@@ -26,6 +26,11 @@ one, and grimp refuses a package whose origin is not an `__init__.py`. Deleting 
 file makes it work, so this is the whole cause. The same search had a quieter failure: a
 checkout folder named `click` with no `__init__.py` was answered with the `click` installed
 beside archview, and the viewer drew that instead.
+
+**One file grimp cannot read stopped everything.** A Python 2 script or a template with a
+`.py` name is a `SourceSyntaxError`. A single byte that is not UTF-8 is a panic in grimp's
+Rust, which is no `Exception`, and prints its own report to stderr. grimp 3.17 has no way to
+leave a file out, and `exclude` in the rules applies after it has read everything.
 
 ## Decision
 
@@ -58,12 +63,33 @@ beside archview, and the viewer drew that instead.
   win. The spec has no loader, so nothing there can run the analysed code (N2). It is the
   only module that calls grimp.
 
-- **What cannot be read is one sentence and exit 2.** `ExtractionError`, which the
-  TypeScript extractor already had, now covers Python too: a file that is not valid
-  Python 3, one that cannot be decoded, a link to nowhere, and anything else grimp stops
-  on. The file is named, with its line when there is one. Files are decoded once before
-  grimp sees them, because its Rust code panics on one it cannot decode, and prints its
-  own report to stderr. Pre-reading networkx's 579 files takes 15 ms.
+- **A file that cannot be read is left out, and archview says so.** It stays in the model
+  as a module with no imports, and everything else is read as before. That covers a file
+  that is not valid Python 3, one that cannot be decoded, one we may not open and a link to
+  nowhere. `extract/readable.py` does it by giving grimp a stand-in for the package: a
+  temporary folder of links to the same files, where the bad one is empty. grimp still does
+  all the resolving, and still decides what is valid Python, since Python's own parser
+  refuses some files that grimp reads. Code that can be read is read where it is, with no
+  temporary folder. With 1 broken file among networkx's 579 that costs about 70 ms, and with
+  100 about half a second.
+
+- **Files are decoded before grimp sees them,** to find the ones it would panic on. One in
+  an encoding Python knows is handed over as UTF-8, since grimp knows fewer encodings and
+  fewer names for them: it panics on `latin-1`, and reads `iso-8859-1`.
+
+- **An unread file is a warning of its own kind, `unreadable_file`,** with the file, the
+  line and the reason. It is in the model JSON, the viewer's extraction warnings and the
+  check report. The other commands say it on stderr, since their output shows the module
+  with no imports and cannot say why.
+
+- **`check` still exits 0, but not with a clean last line.** It ends with "no failing
+  problems, but 1 file could not be read". ADR 0006 keeps exit 1 for a broken rule, and
+  ADR 0014 made what is not checked a notice rather than a failure, as a dynamic import is.
+  Failing instead would stop a repo with one old script from adopting the check at all. A
+  file nobody means to fix goes in `exclude`, and is then not mentioned.
+
+- **Anything else grimp stops on is one sentence and exit 2,** never a traceback: an
+  `ExtractionError`, which the TypeScript extractor already had.
 
 - **A package whose name starts with an underscore is still not searched for.** pytest
   keeps its code in `_pytest`, so a checkout draws a near-empty `pytest`. Counting `_pytest`
@@ -82,6 +108,10 @@ beside archview, and the viewer drew that instead.
   find that repo's rules, which are about another package.
 - **Adding a package finder to grimp's settings.** It is the direct way, but the settings
   are not in grimp's public API, and an installed archview takes whatever grimp is newest.
+- **Resolving the imports ourselves when grimp stops.** It would be a second resolver, with
+  its own idea of what an import means.
+- **Finding the broken files with Python's `ast` first.** It would drop files grimp can read,
+  and parse every file once more in the runs that need none of this.
 - **Deciding by what the code imports whether a root `__init__.py` is stray.** It would
   settle the folders that have no project file, at the cost of a rule nobody can predict.
 
@@ -91,11 +121,13 @@ beside archview, and the viewer drew that instead.
 - `init` on a package's folder writes the rules at the project, where `check` reads them.
 - A repo root with a stray `__init__.py`, no project file and a name Python can import is
   now read as a package. `--package app` reads it the old way.
-- One file grimp cannot read still stops the whole analysis. grimp has no way to leave a
-  file out, and `exclude` applies after it has read everything.
-- grimp knows fewer names for encodings than Python. `latin-1` is the common one, and the
-  error says to write `iso-8859-1`. A rare one, such as `cp437`, still ends in a sentence
-  and exit 2, with grimp's own report above it.
+- A rule can be broken by an import in a file that was not read, and `check` passes. The
+  warning and the last line are what is left to see. In the Stop hook, which is silent on a
+  pass, there is nothing to see.
+- `init` and `--update-baseline` write down what they saw, so an import in an unread file is
+  missing from both. They name the file on stderr.
+- A relative import that climbs out of its package (`from .... import x`) still stops
+  archview. grimp panics on it without naming the file.
 - The `ast` pass is a loop now. It recursed, so one expression of a few hundred terms
   stopped archview with a `RecursionError`.
 - A namespace package split over folders (`google/cloud/storage`) is read from the first

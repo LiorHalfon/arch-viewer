@@ -45,8 +45,10 @@ archview ~/git/some-repo/src/shop/orders    # all of shop, opened at shop.orders
 - **A repo with an `__init__.py` at its root** is read as a project when it has a
   `pyproject.toml`, `setup.py`, `setup.cfg` or `.git`. Without one, the folder is taken
   for a package; `--package NAME` names the one inside.
-- **A file that is not valid Python 3, or that cannot be decoded,** stops archview with the
-  file's name and exit code 2.
+- **A file that is not valid Python 3, or that cannot be decoded,** is left out: its module
+  is drawn with no imports, and a warning names the file, the line and the reason. `check`
+  still exits 0 when nothing else is wrong, and its last line says how many files it could
+  not read. For a file you mean to keep as it is, add it to `exclude`.
 
 ## TypeScript
 

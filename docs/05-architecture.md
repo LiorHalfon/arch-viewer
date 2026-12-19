@@ -9,6 +9,7 @@ archview/
   extract/
     discover.py      # which top-level packages a Python repo has, and which one a folder is in (ADR 0034)
     import_graph.py  # the only caller of grimp: tells it where each package is, words its errors
+    readable.py      # leaves out the files grimp cannot read, with a stand-in for their package (ADR 0034)
     python.py        # grimp -> the model: modules, package tree, imports with file:line
     facts.py         # one `ast` pass per file: TYPE_CHECKING, lazy and dynamic imports, abstract flags
     siblings.py      # imports between sibling packages in a workspace (ADR 0013)

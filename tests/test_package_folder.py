@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -310,16 +309,15 @@ def test_a_folder_with_nothing_to_read_says_what_was_looked_for(tmp_path):
 
 
 @pytest.mark.parametrize("command", ["graph", "cycles", "serve", "metrics"])
-def test_code_that_cannot_be_read_is_one_sentence_and_exit_2(flat, capsys, command):
-    (flat / "shop" / "old.py").write_text('print "hi"\n')
+def test_code_that_stops_the_analysis_is_one_sentence_and_exit_2(flat, capsys, command):
+    """A relative import that climbs out of the package: no file is named, so none can be
+    left out."""
+    (flat / "shop" / "app.py").write_text("from .... import x\n")
 
     code, out, err = run(capsys, command, flat, *(["--no-open"] if command == "serve" else []))
 
     assert (code, out) == (2, "")
-    assert err == (
-        f"archview: {flat / 'shop' / 'old.py'}, line 1, is not valid Python 3: "
-        f'print "hi"{os.linesep}'
-    )
+    assert err.startswith("archview: the imports of shop could not be read: ")
 
 
 def test_a_package_of_one_file_says_there_is_nothing_to_draw(tmp_path, capsys):

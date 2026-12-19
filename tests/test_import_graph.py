@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import os
 import sys
+import tempfile
 from importlib.machinery import EXTENSION_SUFFIXES
 from pathlib import Path
 
@@ -10,6 +12,7 @@ import pytest
 
 from archview.extract.errors import ExtractionError
 from archview.extract.import_graph import import_graph
+from archview.extract.readable import Unread
 
 
 def write(root: Path, name: str, text: str | bytes = "") -> Path:
@@ -20,7 +23,12 @@ def write(root: Path, name: str, text: str | bytes = "") -> Path:
 
 
 def modules(root: Path, name: str) -> set[str]:
-    return {m for m in import_graph({name: root}).modules if m.split(".")[0] == name}
+    graph, _ = import_graph({name: root})
+    return {m for m in graph.modules if m.split(".")[0] == name}
+
+
+def unread(root: Path, name: str = "app") -> tuple[Unread, ...]:
+    return import_graph({name: root})[1]
 
 
 def app(root: Path) -> Path:
@@ -64,77 +72,203 @@ def test_the_import_system_is_left_as_it_was(tmp_path):
     assert (sys.path, sys.meta_path, sys.modules["json"]) == before
 
 
-def test_a_file_that_is_not_valid_python_is_named(tmp_path):
+# ---------- files nobody can read ----------
+
+
+def test_a_file_that_is_not_valid_python_is_left_out(tmp_path):
     bad = write(app(tmp_path), "app/old.py", 'import os\nprint "hi"\n')
 
-    with pytest.raises(ExtractionError) as error:
-        import_graph({"app": tmp_path})
+    graph, left_out = import_graph({"app": tmp_path})
 
-    assert str(error.value) == f'{bad}, line 2, is not valid Python 3: print "hi"'
+    assert left_out == (Unread("app.old", bad, 2, 'print "hi"', "not valid Python 3"),)
+    assert graph.find_modules_directly_imported_by("app.old") == set()
+    assert graph.find_modules_directly_imported_by("app.a") == {"app.b"}
 
 
 @pytest.mark.parametrize(
-    "text",
-    [b"# caf\xe9\n", b'x = 1\n\ny = "\xe9"\n', b"# -*- coding: nonsense -*-\n"],
+    ("text", "line", "quoted"),
+    [
+        (b"# caf\xe9\n", 1, "# caf\N{REPLACEMENT CHARACTER}"),
+        (b'x = 1\r\n\r\ny = "\xe9"\r\n', 3, 'y = "\N{REPLACEMENT CHARACTER}"'),
+        (b"\n# -*- coding: nonsense -*-\n", 2, "# -*- coding: nonsense -*-"),
+        (b'# coding: ascii\nx = "\xc3\xa9"\n', 1, "# coding: ascii"),
+    ],
+    ids=["comment", "string", "no such encoding", "wrong encoding"],
 )
-def test_a_file_nobody_can_decode_is_named(tmp_path, capfd, text):
+def test_a_file_nobody_can_decode_is_left_out(tmp_path, capfd, text, line, quoted):
     """grimp panics on one, in Rust, which prints its own report straight to stderr."""
     bad = write(app(tmp_path), "app/old.py", text)
 
-    with pytest.raises(ExtractionError) as error:
-        import_graph({"app": tmp_path})
-
-    assert str(error.value) == f"{bad} is not UTF-8, and names no other encoding that fits"
-    assert capfd.readouterr().err == ""
-
-
-@pytest.mark.parametrize("name", ["cp1252", "cp1255", "iso-8859-1", "iso_8859-1", "latin1"])
-def test_a_file_in_another_encoding_is_read(tmp_path, name):
-    write(app(tmp_path), "app/old.py", f"# -*- coding: {name} -*-\n".encode() + b'x = "\xe9"\n')
-
-    assert "app.old" in modules(tmp_path, "app")
-
-
-def test_utf_8_may_be_spelled_in_capitals(tmp_path):
-    write(app(tmp_path), "app/old.py", "# -*- coding: UTF8 -*-\n")
-
-    assert "app.old" in modules(tmp_path, "app")
-
-
-@pytest.mark.parametrize(
-    ("name", "same"),
-    [("latin-1", "iso-8859-1"), ("Latin-1", "iso-8859-1"), ("utf-8-unix", "utf-8")],
-)
-def test_an_encoding_name_only_python_knows_is_explained(tmp_path, capfd, name, same):
-    bad = write(app(tmp_path), "app/old.py", f"# -*- coding: {name} -*-\n")
-
-    with pytest.raises(ExtractionError) as error:
-        import_graph({"app": tmp_path})
-
-    assert str(error.value) == (
-        f"{bad} calls its encoding {name}, a name archview cannot read; {same} is the same one"
+    assert unread(tmp_path) == (
+        Unread("app.old", bad, line, quoted, "not UTF-8, and names no encoding that fits"),
     )
+    assert modules(tmp_path, "app") == {"app", "app.a", "app.b", "app.old"}
     assert capfd.readouterr().err == ""
+
+
+def test_a_link_to_nowhere_is_left_out(tmp_path):
+    bad = app(tmp_path) / "app" / "gone.py"
+    bad.symlink_to("nowhere.py")
+
+    assert unread(tmp_path) == (Unread("app.gone", bad, 1, "", "No such file or directory"),)
+    assert "app.gone" in modules(tmp_path, "app")
+
+
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs a file it may not read")
+def test_a_file_we_may_not_open_is_left_out(tmp_path):
+    bad = write(app(tmp_path), "app/secret.py")
+    bad.chmod(0)
+
+    assert unread(tmp_path) == (Unread("app.secret", bad, 1, "", "Permission denied"),)
+
+
+def test_several_files_are_left_out_at_once(tmp_path):
+    """One of them an `__init__.py`: what is beside it is still a part of the package."""
+    write(app(tmp_path), "app/old.py", "print 1\n")
+    write(tmp_path, "app/latin.py", b"\xe9\n")
+    write(tmp_path, "app/sub/__init__.py", "x = (\n")
+    write(tmp_path, "app/sub/c.py", "from app.sub import d\n")
+    write(tmp_path, "app/sub/d.py", "print 2\n")
+
+    graph, left_out = import_graph({"app": tmp_path})
+
+    assert [u.module for u in left_out] == ["app.latin", "app.old", "app.sub", "app.sub.d"]
+    assert graph.find_modules_directly_imported_by("app.sub.c") == {"app.sub.d"}
+    assert "app.b" in graph.modules
+
+
+def test_files_are_left_out_of_several_packages(tmp_path):
+    write(app(tmp_path / "one"), "app/old.py", "print 1\n")
+    write(tmp_path / "two", "tests/__init__.py")
+    bad = write(tmp_path / "two", "tests/test_a.py", "from app import a\nprint 1\n")
+    write(tmp_path / "two", "tests/test_b.py", "from app.a import b\n")
+
+    graph, left_out = import_graph({"app": tmp_path / "one", "tests": tmp_path / "two"})
+
+    assert [u.module for u in left_out] == ["app.old", "tests.test_a"]
+    assert left_out[1].file == bad
+    assert graph.find_modules_directly_imported_by("tests.test_b") == {"app.a"}
+
+
+def test_leaving_a_file_out_changes_nothing_else(tmp_path):
+    """Folders grimp draws without an `__init__.py`, or reaches twice through a link."""
+    write(app(tmp_path), "app/real/__init__.py")
+    write(tmp_path, "app/real/m.py", "import app.b\n")
+    (tmp_path / "app" / "link").symlink_to("real")
+    write(tmp_path, "spaces/inner/deep/m.py")
+    before, spaces = modules(tmp_path, "app"), modules(tmp_path, "spaces")
+
+    write(tmp_path, "app/old.py", "print 1\n")
+    write(tmp_path, "spaces/inner/old.py", "print 1\n")
+
+    assert "app.link.m" in before
+    assert modules(tmp_path, "app") == before | {"app.old"}
+    assert modules(tmp_path, "spaces") == spaces | {"spaces.inner.old"}
+
+
+def test_a_broken_file_reached_twice_is_left_out_twice(tmp_path):
+    write(app(tmp_path), "app/real/__init__.py")
+    write(tmp_path, "app/real/m.py", b"\xe9\n")
+    (tmp_path / "app" / "link").symlink_to("real")
+
+    assert [u.module for u in unread(tmp_path)] == ["app.link.m", "app.real.m"]
 
 
 def test_the_quoted_line_is_short_and_printable(tmp_path):
     write(app(tmp_path), "app/old.py", "x = 1\x00\x1b[31m" + "y" * 500 + "\n")
 
-    with pytest.raises(ExtractionError) as error:
+    assert unread(tmp_path)[0].text == "x = 1[31m" + "y" * 71
+
+
+@pytest.fixture
+def temp(tmp_path, monkeypatch):
+    """The folder temporary files go to."""
+    folder = tmp_path / "temp"
+    folder.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(folder))
+    return folder
+
+
+def test_nothing_is_left_behind(tmp_path, temp):
+    write(app(tmp_path / "repo"), "app/old.py", "print 1\n")
+    before = sorted((tmp_path / "repo").rglob("*"))
+
+    assert unread(tmp_path / "repo")
+    assert list(temp.iterdir()) == []
+    assert sorted((tmp_path / "repo").rglob("*")) == before
+
+
+def test_code_that_can_be_read_needs_no_temporary_folder(tmp_path, temp):
+    temp.rmdir()
+
+    assert modules(app(tmp_path), "app") == {"app", "app.a", "app.b"}
+
+
+def test_no_room_for_a_temporary_folder_is_one_sentence(tmp_path, temp):
+    write(app(tmp_path), "app/old.py", "print 1\n")
+    temp.rmdir()
+
+    with pytest.raises(ExtractionError, match=r"^app/old.py cannot be left out: .*No such file"):
         import_graph({"app": tmp_path})
 
-    quoted = str(error.value).partition("Python 3: ")[2]
-    assert quoted == "x = 1[31m" + "y" * 71
+
+def test_files_are_copied_where_links_are_not_allowed(tmp_path, monkeypatch):
+    """Windows lets only administrators and developers make a link."""
+    write(app(tmp_path), "app/old.py", "print 1\n")
+
+    def refuse(*args, **kwargs):
+        raise OSError("A required privilege is not held by the client")
+
+    monkeypatch.setattr(os, "symlink", refuse)
+
+    graph, left_out = import_graph({"app": tmp_path})
+
+    assert [u.module for u in left_out] == ["app.old"]
+    assert graph.find_modules_directly_imported_by("app.a") == {"app.b"}
 
 
-def test_a_link_to_nowhere_is_named(tmp_path):
-    bad = app(tmp_path) / "app" / "gone.py"
-    bad.symlink_to("nowhere.py")
+# ---------- encodings ----------
 
-    with pytest.raises(ExtractionError) as error:
-        import_graph({"app": tmp_path})
 
-    assert str(error.value) == f"cannot read {bad}: No such file or directory"
+@pytest.mark.parametrize(
+    "name",
+    ["cp1252", "cp1255", "iso-8859-1", "iso_8859-1", "latin1", "latin-1", "Latin-1", "cp437"],
+)
+def test_a_file_in_another_encoding_is_read(tmp_path, capfd, name):
+    """grimp knows some of these names and panics on the others."""
+    source = f"# -*- coding: {name} -*-\n".encode() + b'x = "\xe9"\nfrom app import b\n'
+    write(app(tmp_path), "app/old.py", source)
+
+    graph, left_out = import_graph({"app": tmp_path})
+
+    assert left_out == ()
+    (found,) = graph.get_import_details(importer="app.old", imported="app.b")
+    assert (found["line_number"], found["line_contents"]) == (3, "from app import b")
+    assert capfd.readouterr().err == ""
+
+
+@pytest.mark.parametrize("name", ["UTF-8", "UTF8", "utf_8", "utf-8-unix"])
+def test_utf_8_may_be_spelled_in_other_ways(tmp_path, name):
+    source = f"#!/usr/bin/env python\n# -*- coding: {name} -*-\nfrom app import b  # é\n"
+    write(app(tmp_path), "app/old.py", source)
+
+    graph, left_out = import_graph({"app": tmp_path})
+
+    assert left_out == ()
+    assert graph.find_modules_directly_imported_by("app.old") == {"app.b"}
+
+
+def test_a_coding_line_python_does_not_read_as_one_is_read_all_the_same(tmp_path):
+    """Below a line of code it is a comment like any other, though not for grimp."""
+    write(app(tmp_path), "app/old.py", "from app import b\n# coding: latin-1 é\n")
+
+    graph, left_out = import_graph({"app": tmp_path})
+
+    assert left_out == ()
+    assert graph.find_modules_directly_imported_by("app.old") == {"app.b"}
+
+
+# ---------- files that never matter, and everything else ----------
 
 
 def test_files_grimp_never_reads_do_not_matter(tmp_path):

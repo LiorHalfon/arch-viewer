@@ -55,7 +55,7 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 | A13 | Language-agnostic model: nothing in the JSON schema or the viewer is Python-specific; a second extractor (TypeScript for the frontend repo) must be pluggable later. | MVP (design), V2 (built, ADR 0010) | LH |
 | A14 | Speed: full analysis of a few thousand modules in seconds; per-view aggregation instantaneous. Optional on-disk cache. | MVP | 16:18 (checks must not make agents slower than humans) |
 | A15 | TypeScript extractor: tsc's own resolution (paths, extends, references), ids that keep file extensions split by '/', type-only and lazy flags, unresolved-import warnings. Needs Node and the project's installed typescript. | V2 | LH |
-| A16 | Read the package the user pointed at and no other, whatever else on the machine has its name. Code that cannot be read ends in one sentence naming the file and exit 2, never a traceback. | MVP | first-run trials; ADR 0034 |
+| A16 | Read the package the user pointed at and no other, whatever else on the machine has its name. A file that cannot be read (not valid Python 3, or not decodable) costs only its own imports: the module stays, a warning names the file, the line and the reason, and `check` does not end like a clean pass. Anything else that stops the analysis is one sentence and exit 2, never a traceback. | MVP | first-run trials; ADR 0034 |
 
 ## 5. Functional requirements — viewer
 

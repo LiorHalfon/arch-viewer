@@ -44,8 +44,8 @@ def resolve_targets(roots: Mapping[str, Path]) -> dict[Where, str]:
     """
     if len(roots) < 2:
         return {}
-    names = frozenset(roots)
-    return dict(sorted(_cross_imports(import_graph(roots), names).items()))
+    graph, _ = import_graph(roots)  # each package's own model says what was left out
+    return dict(sorted(_cross_imports(graph, frozenset(roots)).items()))
 
 
 def _cross_imports(graph, names: frozenset[str]) -> dict[Where, str]:
