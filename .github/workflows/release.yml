@@ -4,7 +4,7 @@ name: Release
 # created only if the tag matches that version and the CI checks pass. The same tag then
 # goes to PyPI as arch-viewer (ADR 0029). Last, the floating tag v0.2 moves to it, so
 # `@v0.2` always means the latest 0.2.x, and the tag `latest` too, so `@latest` is the
-# newest release for a git install and for the GitHub Action (ADR 0032).
+# newest release for a git install and for the GitHub Action (ADR 0036).
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
@@ -69,7 +69,7 @@ jobs:
           skip-existing: true
 
   # After PyPI, because the GitHub Action at `@v0.2` or `@latest` installs this version
-  # from there (ADR 0032).
+  # from there (ADR 0036).
   floating-tags:
     needs: pypi
     runs-on: ubuntu-latest

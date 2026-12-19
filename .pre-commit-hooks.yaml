@@ -1,4 +1,4 @@
-# `archview check` for pre-commit (ADR 0032). A repo that uses it writes only `repo`,
+# `archview check` for pre-commit (ADR 0036). A repo that uses it writes only `repo`,
 # `rev` and `id: archview` in its .pre-commit-config.yaml; see
 # docs/06-using-archview-in-a-repo.md.
 - id: archview

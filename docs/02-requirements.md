@@ -121,7 +121,7 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 | G2 | Optional: an MCP server exposing the same queries, for agents without a shell or if repeated CLI queries prove too slow. Claude Code uses the G1 CLI. See ADR 0005. | Later | LH (Claude Code workflow) |
 | G3 | A ready-made snippet for `CLAUDE.md` / a hook so that `archview check` must pass before an agent hands off; checker messages are written to be read by an agent with a small context budget (terse, no decoration in `--format json`). | MVP | 12:33–15:14 (deterministic tools beat steering) |
 | G4 | The checker never auto-fixes; it reports. The agent (or human) decides how to restore the dependency direction. | MVP | 27:48–28:06 |
-| G5 | Another repo runs `archview check` in one step: a pre-commit hook (`id: archview`), a GitHub Action (`uses: LiorHalfon/arch-viewer@latest`) and a Claude Code plugin with G3's Stop hook, its paragraph as a skill, and a skill that sets archview up in a repo with the human. All three ship from this repository. | MVP | LH (2026-12-19); ADR 0032 |
+| G5 | Another repo runs `archview check` in one step: a pre-commit hook (`id: archview`), a GitHub Action (`uses: LiorHalfon/arch-viewer@latest`) and a Claude Code plugin with G3's Stop hook, its paragraph as a skill, and a skill that sets archview up in a repo with the human. All three ship from this repository. | MVP | LH (2026-12-19); ADR 0036 |
 
 ## 8. Non-functional requirements
 

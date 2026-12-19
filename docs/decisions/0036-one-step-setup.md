@@ -1,4 +1,4 @@
-# 32. One step to run the check in another repo
+# 36. One step to run the check in another repo
 
 Date: 2026-12-19
 

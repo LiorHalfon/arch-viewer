@@ -1,4 +1,4 @@
-"""The three one-step ways to run `archview check` in another repo (ADR 0032): the
+"""The three one-step ways to run `archview check` in another repo (ADR 0036): the
 pre-commit hook, the GitHub Action and the Claude Code plugin. CI also runs the first two
 for real (`one-step` in .github/workflows/ci.yml)."""
 

@@ -30,7 +30,7 @@ a declared dependency structure.
 - `cli.py` has `graph`, `check`, `init`, `metrics`, `serve`, `why`, `deps`, `rdeps` and
   `cycles`. Every command reads components the way `check` does (ADR 0019).
 
-Other repos add the check in one step (ADR 0032): `.pre-commit-hooks.yaml`, the GitHub
+Other repos add the check in one step (ADR 0036): `.pre-commit-hooks.yaml`, the GitHub
 Action in `action.yml`, and the Claude Code plugin in `plugins/archview/`, listed by
 `.claude-plugin/marketplace.json`.
 
@@ -112,7 +112,7 @@ Releasing: bump `version` in `pyproject.toml`, commit, wait for CI, then
 the tag matches the version, reruns CI, builds, creates the GitHub release, publishes the
 same tag to PyPI as `arch-viewer` with trusted publishing (ADR 0029; no token), then moves
 the floating `vX.Y` and `latest` tags to it, for `uses: LiorHalfon/arch-viewer@latest`
-(ADR 0032). Keep the release tag annotated (`-a`): `pre-commit autoupdate` would pick
+(ADR 0036). Keep the release tag annotated (`-a`): `pre-commit autoupdate` would pick
 `vX.Y` over a lightweight one. The README's install line,
 `uv tool install arch-viewer`, never names a version. Minor bump per feature or breaking change (rules file, JSON,
 flags, exit codes), patch for fixes; no release for docs, tests or CI.

@@ -1,5 +1,5 @@
 # Stop hook: check the repo's dependency rules and hand a failure back to the agent
-# (ADR 0032). `--stop-hook` reads the hook's input from stdin and decides: it blocks only
+# (ADR 0036). `--stop-hook` reads the hook's input from stdin and decides: it blocks only
 # a failing check, and not twice in a row.
 
 # Not `archview`: another package on PyPI installs a command of that name (ADR 0029).

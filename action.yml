@@ -1,4 +1,4 @@
-# `archview check` as one line in a GitHub workflow (ADR 0032):
+# `archview check` as one line in a GitHub workflow (ADR 0036):
 #
 #   - uses: actions/checkout@v7
 #   - uses: LiorHalfon/arch-viewer@latest

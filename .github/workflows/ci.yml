@@ -38,7 +38,7 @@ jobs:
       - name: The tool passes its own rules
         run: uv run archview check
 
-  # The one-step ways in, used as another repo would (ADR 0032). The plugin's hook is
+  # The one-step ways in, used as another repo would (ADR 0036). The plugin's hook is
   # covered by tests/test_one_step_setup.py.
   one-step:
     runs-on: ubuntu-latest
