@@ -3,7 +3,7 @@
 # package and the command stay archview; arch-viewer is a second name for the command,
 # so `uvx arch-viewer` works.
 name = "arch-viewer"
-version = "0.8.0"
+version = "0.9.0"
 description = "Architecture viewer and dependency-rules checker for Python and TypeScript code bases"
 readme = "README.md"
 requires-python = ">=3.12"
