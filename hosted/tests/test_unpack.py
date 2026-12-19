@@ -327,18 +327,75 @@ def test_a_gnu_long_name_names_the_next_member(tmp_path):
     assert list(written(tmp_path)) == ["d/" * 80 + "mod.py"]
 
 
-def test_a_sparse_member_is_skipped_with_its_data(tmp_path):
+def test_an_old_gnu_sparse_member_fails_the_archive(tmp_path):
+    # Its extension blocks are not in its size, so what follows would be read as headers.
     data = raw_archive(
+        header(TOP + "a.py", tarfile.REGTYPE, 1),
+        padded(b"1"),
         header(TOP + "p/sparse.py", tarfile.GNUTYPE_SPARSE, 600),
-        bytes(1024),  # its data, which is not read as headers
-        header(TOP + "p/b.py", tarfile.REGTYPE, 1),
+        bytes(1024),
+        header(TOP + "z.py", tarfile.REGTYPE, 1),
         padded(b"1"),
     )
 
-    result = unpack(pieces(data), tmp_path)
+    with pytest.raises(NoMap) as caught:
+        unpack(pieces(data), tmp_path)
 
-    assert result.files == 1
-    assert list(written(tmp_path)) == ["p/b.py"]
+    assert caught.value.case == "failed"
+
+
+def negative(block: bytes, how: str) -> bytes:
+    """The header with a negative size field, and its checksum made right again."""
+    field = b"\xff" * 12 if how == "byte" else b"-1\0".ljust(12, b"\0")
+    out = bytearray(block)
+    out[124:136] = field
+    out[148:156] = b"        "
+    out[148:156] = b"%06o\0 " % sum(out)
+    return bytes(out)
+
+
+@pytest.mark.parametrize("how", ["byte", "text"])
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        (TOP + "a.py", tarfile.REGTYPE),
+        (TOP + "notes.txt", tarfile.REGTYPE),
+        ("long", tarfile.GNUTYPE_LONGNAME),
+        ("pax", tarfile.XHDTYPE),
+    ],
+)
+def test_a_negative_size_fails_the_archive(tmp_path, how, name, kind):
+    data = raw_archive(
+        negative(header(name, kind, 0), how),
+        header(TOP + "p/z.py", tarfile.REGTYPE, 1),
+        padded(b"1"),
+    )
+
+    with pytest.raises(NoMap) as caught:
+        unpack(pieces(data), tmp_path)
+
+    assert caught.value.case == "failed"
+
+
+def test_a_negative_size_cannot_buy_room_under_the_total(tmp_path):
+    big = [header(f"{TOP}p/{n}.py", tarfile.REGTYPE, 600) + padded(bytes(600)) for n in range(3)]
+    data = raw_archive(negative(header(TOP + "a.py", tarfile.REGTYPE, 0), "text"), *big)
+
+    with pytest.raises(NoMap):
+        unpack(pieces(data), tmp_path, Limits(total=1000))
+
+    assert written(tmp_path) == {}
+
+
+def test_the_reader_is_safe_on_a_negative_size_by_itself():
+    from archview_hosted.unpack import _Inflater
+
+    reader = _Inflater(iter([gzip.compress(b"abc")]), 1000)
+
+    with pytest.raises(NoMap):
+        reader.read_exact(-1)
+    with pytest.raises(NoMap):
+        reader.skip(-1)
 
 
 def test_what_is_not_kept_does_not_count(tmp_path):
@@ -466,12 +523,19 @@ def test_a_failed_write_is_logged_without_the_name(tmp_path, caplog):
 
 def test_headers_made_of_noise_fail_cleanly(tmp_path):
     rng = random.Random(7)
+    into = tmp_path / "into"
+    outcomes = set()
     for _ in range(300):
         block = bytearray(rng.randbytes(512))
         block[148:156] = b"        "
         block[148:156] = b"%06o\0 " % sum(block)  # a valid checksum, so the rest is read
-        with contextlib.suppress(NoMap):
-            unpack(pieces(gzip.compress(bytes(block) + rng.randbytes(2000))), tmp_path)
+        try:  # any exception but NoMap is a failure of the test
+            unpack(pieces(gzip.compress(bytes(block) + rng.randbytes(2000))), into)
+        except NoMap as error:
+            outcomes.add(error.case)
+
+    assert outcomes <= {"failed", "too_large"}
+    assert [p.name for p in tmp_path.iterdir()] in ([], ["into"])  # nothing written beside it
 
 
 def test_a_path_over_100_characters_in_ustar_and_pax(tmp_path):

@@ -80,12 +80,14 @@ class _Inflater:
 
     def read_exact(self, size: int) -> bytes:
         out = self.read(size)
-        if len(out) < size:
+        if size < 0 or len(out) < size:
             raise NoMap("failed")  # the archive ends in the middle of something
         return out
 
     def skip(self, size: int) -> None:
         """Read and drop `size` bytes, in small steps, so a size that lies ends with the input."""
+        if size < 0:
+            raise NoMap("failed")
         while size > 0:
             got = len(self.read(min(size, _STEP)))
             if not got:
@@ -155,6 +157,11 @@ def _unpack(reader: _Inflater, root: Path, limits: Limits) -> Unpacked:
         if block.count(0) == _BLOCK:  # the zero block: the archive ends here, and only here
             break
         info = tarfile.TarInfo.frombuf(block, "utf-8", "surrogateescape")
+        if info.size < 0:  # a size field can hold a negative number; it would undo every count
+            raise NoMap("failed")
+        if info.type == tarfile.GNUTYPE_SPARSE:
+            # Its extension blocks are not in its size, so what follows would be read as headers.
+            raise NoMap("failed")
         size, padding = info.size, -info.size % _BLOCK
         if info.type in (tarfile.XHDTYPE, tarfile.GNUTYPE_LONGNAME):
             named = _long_name(reader, info) or named
