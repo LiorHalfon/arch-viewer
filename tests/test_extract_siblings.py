@@ -108,7 +108,7 @@ def test_a_non_path_entry_in_path_does_not_crash_the_guard(tmp_path):
     `TypeError` on anything else, which would take down an extraction that
     previously worked (Fix 6, review). An unrecognised entry is treated as not a
     match - the safe direction, since it still lets the real collision cases evict."""
-    from archview.extract.siblings import _elsewhere
+    from archview.extract.import_graph import _elsewhere
 
     class Weird:
         """Not a str and not an os.PathLike."""

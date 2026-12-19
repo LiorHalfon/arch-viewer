@@ -14,7 +14,7 @@ from pathlib import Path
 import grimp
 
 from archview.extract.facts import FileFacts, scan
-from archview.extract.siblings import _importable, _unimported
+from archview.extract.import_graph import import_graph
 from archview.model.graph import ExtractionWarning, Import, Kind, Model, Node
 
 STDLIB = frozenset(sys.stdlib_module_names) | {"__future__"}
@@ -68,8 +68,7 @@ def build_model(
     base = Path(relative_to).resolve() if relative_to else source_root
     roots = {package: source_root} | {name: Path(root).resolve() for name, root in extra}
     names = frozenset(roots)
-    with _importable(sorted(roots.values(), key=str)), _unimported(roots):
-        graph = grimp.build_graph(*sorted(names), include_external_packages=True, cache_dir=None)
+    graph = import_graph(roots)
 
     internal_first = lambda m: (not _is_internal(m, names), m)  # noqa: E731
     modules = sorted((m for m in graph.modules if m not in STDLIB), key=internal_first)
