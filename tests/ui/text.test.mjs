@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cycleText, esc, grammarName, inProject, num, parentName, plural, shortName, warningSummary } from "../../src/archview/ui/text.js";
+import { cycleText, esc, grammarName, inProject, num, parentName, plural, shortName, WARNING_LABELS, warningSummary } from "../../src/archview/ui/text.js";
 
 test("escaping covers the five HTML characters", () => {
   assert.equal(esc(`<a href="x">'&'</a>`), "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
@@ -42,6 +42,11 @@ test("warnings are counted by kind, in name order", () => {
   const warnings = [{ kind: "unresolved_import" }, { kind: "dynamic_import" }, { kind: "dynamic_import" }, { kind: "odd_thing" }];
   assert.equal(warningSummary(warnings), "2 dynamic imports · 1 odd thing · 1 unresolved import");
   assert.equal(warningSummary([]), "");
+});
+
+test("a file that could not be read has words of its own", () => {
+  assert.equal(WARNING_LABELS.unreadable_file, "unreadable file");
+  assert.equal(warningSummary([{ kind: "unreadable_file" }, { kind: "unreadable_file" }]), "2 unreadable files");
 });
 
 test("the grammar follows the file's extension, Python by default", () => {

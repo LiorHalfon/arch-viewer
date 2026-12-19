@@ -169,7 +169,8 @@ def _node(
         files = [n for n in model.nodes if n.id in own and n.file is not None]
     else:
         files = [n for n in _in_subtree(node.id, model) if n.file is not None]
-    abstract = sum(1 for n in files if n.abstract)
+    coded = [n for n in files if not n.bare]
+    abstract = sum(1 for n in coded if n.abstract)
     incoming = [i for (_, t), imps in grouped.items() if t == node.id for i in imps]
     outgoing = [i for (s, t), imps in grouped.items() if s == node.id for i in imps]
     internal_out = [
@@ -179,7 +180,7 @@ def _node(
         ca=len({i.importer for i in incoming}),
         ce=len({i.imported for i in internal_out}),
         abstract=abstract,
-        modules=len(files),
+        modules=len(coded),
         threshold=threshold,
     )
     if node.kind == "external":
@@ -196,7 +197,7 @@ def _node(
         in_cycle=in_cycle,
         fan_in=len(incoming),
         fan_out=len(outgoing),
-        abstract=bool(files) and abstract == len(files),
+        abstract=bool(coded) and abstract == len(coded),
         abstractness=m.abstractness,
         instability=m.instability,
         distance=m.distance,

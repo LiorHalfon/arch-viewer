@@ -164,6 +164,29 @@ def test_reports_component_metrics_and_fails_on_configured_zones():
     assert check(m, ignored).problems == ()
 
 
+def test_component_metrics_leave_a_bare_init_out_of_abstractness():
+    m = model(("app.core.a", "app.ports.store"), ("app.core.b", "app.ports.store"))
+    nodes = tuple(
+        replace(n, file="app/ports/__init__.py", bare=True)
+        if n.id == "app.ports"
+        else replace(n, abstract=n.id == "app.ports.store")
+        for n in m.nodes
+    )
+
+    ports = check(replace(m, nodes=nodes), Config()).metrics["ports"]
+
+    assert (ports.abstractness, ports.zone) == (1.0, "main_sequence")
+
+
+def test_the_zone_of_pain_hint_asks_whether_the_code_changes_often():
+    m = model(("app.api.a", "app.domain.x"), ("app.api.b", "app.domain.y"))
+
+    (problem,) = check(m, Config(metrics=MetricRules(fail_on_zones=("pain",)))).problems
+
+    assert "If it changes often" in problem.hint
+    assert "If it rarely changes" in problem.hint
+
+
 def test_lists_allowed_dependencies_that_nothing_uses():
     m = model(("app.api.a", "app.domain.x"))
 

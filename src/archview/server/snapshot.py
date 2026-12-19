@@ -18,6 +18,7 @@ from archview.server.app import UI
 from archview.server.state import NotFound, ViewerState
 
 META = '<meta name="archview-snapshot" content="snapshot.json">'
+TITLE = "<title>archview</title>"
 SETTINGS = [(False, False), (True, False), (False, True), (True, True)]  # externals, hide_tests
 
 
@@ -69,15 +70,19 @@ def answers(state: ViewerState) -> dict[str, Any]:
     return dict(sorted(baked.items()))
 
 
-def write_site(state: ViewerState, out: Path, about: str | None = None) -> None:
+def write_site(state: ViewerState, out: Path, about: str | None = None, head: str = TITLE) -> None:
     """The viewer as a static site in `out`, which must not exist yet: the page, with
     the tag that puts app.js in snapshot mode, the UI beside it, and `snapshot.json`
-    holding the answers and `about`, the note the viewer opens in its side panel."""
+    holding the answers and `about`, the note the viewer opens in its side panel. `head`
+    is HTML that replaces the page's `<title>`: a title of the site's own and whatever
+    tags go with it, such as a link preview's. Escaping what it holds is the caller's."""
     out.mkdir(parents=True)
     shutil.copytree(UI, out / "ui", ignore=shutil.ignore_patterns("index.html"))
     page = (UI / "index.html").read_text()
-    if "</head>" not in page:
-        raise ValueError("the viewer's index.html has no </head>")
-    (out / "index.html").write_text(page.replace("</head>", f"  {META}\n</head>", 1))
+    for old, new in ((TITLE, head.strip()), ("</head>", f"  {META}\n</head>")):
+        if old not in page:
+            raise ValueError(f"the viewer's index.html has no {old}")
+        page = page.replace(old, new, 1)
+    (out / "index.html").write_text(page)
     snapshot = {"about": about, "answers": answers(state)}
     (out / "snapshot.json").write_text(json.dumps(snapshot, separators=(",", ":")))

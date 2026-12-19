@@ -98,3 +98,22 @@ def test_does_not_leave_the_analysed_project_on_the_import_path(sample):
     import sys
 
     assert str(FIXTURES) not in sys.path
+
+
+def test_marks_an_init_that_defines_nothing_as_bare(tmp_path):
+    files = {
+        "app/__init__.py": "",
+        "app/empty/__init__.py": "",
+        "app/reexports/__init__.py": "from app.reexports.a import A\n\n__all__ = ['A']\n",
+        "app/reexports/a.py": "class A: ...\n",
+        "app/defines/__init__.py": "class Port: ...\n",
+        "app/settings.py": "DEBUG = True\n",
+    }
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+
+    bare = {n.id for n in build_model("app", tmp_path).nodes if n.bare}
+
+    # a module that only holds constants is still code others depend on
+    assert bare == {"app", "app.empty", "app.reexports"}

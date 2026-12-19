@@ -7,11 +7,14 @@ How archview is built. It follows Bob's advice (43:52): don't port his Clojure t
 ```
 archview/
   extract/
-    discover.py      # which top-level packages a Python repo has, and from where
+    discover.py      # which top-level packages a Python repo has, and which one a folder is in (ADR 0034)
+    import_graph.py  # the only caller of grimp: tells it where each package is, words its errors
+    readable.py      # leaves out the files grimp cannot read, with a stand-in for their package (ADR 0034)
     python.py        # grimp -> the model: modules, package tree, imports with file:line
     facts.py         # one `ast` pass per file: TYPE_CHECKING, lazy and dynamic imports, abstract flags
     siblings.py      # imports between sibling packages in a workspace (ADR 0013)
     typescript.py    # the TypeScript compiler's report -> the same model (ADR 0010)
+    errors.py        # ExtractionError: one sentence about code that cannot be read
   model/
     graph.py         # language-agnostic: a tree of nodes plus the imports between them
     view.py          # aggregation for one root: boxes, counted edges, layers, cycles
@@ -134,7 +137,7 @@ The viewer took a smaller step instead (ADR 0017). Graphviz still lays out every
 
 ## 3. Risks and how to handle them
 
-- **grimp requires the package to be locatable** (it uses the import system to find files, without executing them). Run the CLI from the project root with `source_roots` on `sys.path`; document the `PYTHONPATH`/`uv run` incantation; test with `src/` layouts.
+- **grimp requires the package to be locatable** (it asks the import system where it is, without executing it). `extract/import_graph.py` answers for the packages being read, so no `PYTHONPATH` is needed and nothing else of the same name is found (ADR 0034).
 - **Re-exports hide dependencies** (`from shop.services import Pricing` where `Pricing` is re-exported from `services.pricing`). Acceptable at component level (edge still lands on the right component); revisit with scip-python only if module-level precision is needed.
 - **Big flat packages** (dozens of modules in one directory) make one view too dense. Mitigate with explicit `[archview.components]` mapping and the auto-collapse rule (V14).
 - **Layout churn** between runs makes diffs noisy. Deterministic ordering everywhere (N1); Graphviz is deterministic for identical DOT.

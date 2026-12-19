@@ -14,8 +14,9 @@ from pathlib import Path
 import grimp
 
 from archview.extract.facts import FileFacts, scan
-from archview.extract.siblings import _importable, _unimported
-from archview.model.graph import ExtractionWarning, Import, Kind, Model, Node
+from archview.extract.import_graph import import_graph
+from archview.extract.readable import Unread
+from archview.model.graph import UNREADABLE_FILE, ExtractionWarning, Import, Kind, Model, Node
 
 STDLIB = frozenset(sys.stdlib_module_names) | {"__future__"}
 
@@ -51,6 +52,11 @@ def _facts(files: dict[str, str | None], base: Path) -> dict[str, FileFacts]:
     return facts
 
 
+def _is_bare(file: str | None, facts: FileFacts) -> bool:
+    """An `__init__.py` that only marks a package or re-exports names (ADR 0032)."""
+    return file is not None and Path(file).name == "__init__.py" and not facts.defines
+
+
 def build_model(
     package: str,
     source_root: Path,
@@ -68,8 +74,7 @@ def build_model(
     base = Path(relative_to).resolve() if relative_to else source_root
     roots = {package: source_root} | {name: Path(root).resolve() for name, root in extra}
     names = frozenset(roots)
-    with _importable(sorted(roots.values(), key=str)), _unimported(roots):
-        graph = grimp.build_graph(*sorted(names), include_external_packages=True, cache_dir=None)
+    graph, unread = import_graph(roots)
 
     internal_first = lambda m: (not _is_internal(m, names), m)  # noqa: E731
     modules = sorted((m for m in graph.modules if m not in STDLIB), key=internal_first)
@@ -77,7 +82,8 @@ def build_model(
         m: _source_file(m, roots[m.split(".")[0]], base) if _is_internal(m, names) else None
         for m in modules
     }
-    facts = _facts(files, base)
+    left_out = {u.module for u in unread}
+    facts = _facts({m: file for m, file in files.items() if m not in left_out}, base)
 
     nodes = tuple(
         Node(
@@ -86,6 +92,7 @@ def build_model(
             kind=_kind(module, names, graph),
             file=files[module],
             abstract=module in facts and facts[module].abstract,
+            bare=module in facts and _is_bare(files[module], facts[module]),
         )
         for module in modules
     )
@@ -93,7 +100,7 @@ def build_model(
         project=package,
         nodes=nodes,
         imports=_imports(graph, names, files, facts),
-        warnings=_warnings(files, facts),
+        warnings=_warnings(files, facts, unread, base),
     )
 
 
@@ -121,10 +128,23 @@ def _imports(graph, roots: frozenset[str], files, facts) -> tuple[Import, ...]:
     return tuple(sorted(found, key=lambda i: (i.importer, i.imported, i.line)))
 
 
-def _warnings(files, facts) -> tuple[ExtractionWarning, ...]:
-    """Dynamic imports whose target is not a stdlib module (A5)."""
-    found = []
-    for module, file_facts in sorted(facts.items()):
+def _warnings(
+    files, facts, unread: tuple[Unread, ...], base: Path
+) -> tuple[ExtractionWarning, ...]:
+    """Dynamic imports whose target is not a stdlib module (A5), and the files that could
+    not be read (A16), by module and line."""
+    found = [
+        ExtractionWarning(
+            kind=UNREADABLE_FILE,
+            module=u.module,
+            file=u.file.relative_to(base).as_posix(),
+            line=u.line,
+            text=u.text,
+            target=u.why,
+        )
+        for u in unread
+    ]
+    for module, file_facts in facts.items():
         for dynamic in file_facts.dynamic:
             if dynamic.target is not None and dynamic.target.split(".")[0] in STDLIB:
                 continue
@@ -138,4 +158,4 @@ def _warnings(files, facts) -> tuple[ExtractionWarning, ...]:
                     target=dynamic.target,
                 )
             )
-    return tuple(found)
+    return tuple(sorted(found, key=lambda w: (w.module, w.line)))

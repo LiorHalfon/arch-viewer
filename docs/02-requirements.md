@@ -49,12 +49,13 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 | A7 | Find cycles at every level (strongly connected components among the children of a root) and mark nodes and edges that take part in them. | MVP | AV legend; 27:54 |
 | A8 | Compute layers: remove a minimal (or good-enough) set of cycle-causing edges, topologically order the rest, high-level importers at the top, most depended-upon at the bottom; peers side by side; removed edges still shown. Deterministic ordering (stable sort by name). | MVP | AV layer rationale |
 | A9 | Mark abstract modules/packages (see glossary) and classify edges as `direct` or `abstract` (target is abstract). | V2 | AV/DC |
-| A10 | Compute Bob's component metrics: fan-in, fan-out, instability `I`, abstractness `A`, distance `D = |A + I − 1|`, zone (healthy / pain / useless) with a configurable threshold (default 0.3). | V2 | DC |
+| A10 | Compute Bob's component metrics: fan-in, fan-out, instability `I`, abstractness `A`, distance `D = |A + I − 1|`, zone (healthy / pain / useless) with a configurable threshold (default 0.3). `A` leaves out an `__init__.py` that defines no class or function (ADR 0032). | V2 | DC |
 | A11 | Exclusions: configurable directories/patterns (tests, migrations, generated code) and ignored components. | MVP | DC `:ignored-components` |
 | A12 | Export the full model as JSON (tree, edges with details, cycles, layers, components, metrics, violations) — the single interchange format the viewer, the checker, exports and agents all consume. | MVP | AV `--out/--in-edn`, `--no-gui` |
 | A13 | Language-agnostic model: nothing in the JSON schema or the viewer is Python-specific; a second extractor (TypeScript for the frontend repo) must be pluggable later. | MVP (design), V2 (built, ADR 0010) | LH |
 | A14 | Speed: full analysis of a few thousand modules in seconds; per-view aggregation instantaneous. Optional on-disk cache. | MVP | 16:18 (checks must not make agents slower than humans) |
 | A15 | TypeScript extractor: tsc's own resolution (paths, extends, references), ids that keep file extensions split by '/', type-only and lazy flags, unresolved-import warnings. Needs Node and the project's installed typescript. | V2 | LH |
+| A16 | Read the package the user pointed at and no other, whatever else on the machine has its name. A file that cannot be read (not valid Python 3, or not decodable) costs only its own imports: the module stays, a warning names the file, the line and the reason, and `check` does not end like a clean pass. Anything else that stops the analysis is one sentence and exit 2, never a traceback. | MVP | first-run trials; ADR 0034 |
 
 ## 5. Functional requirements — viewer
 
@@ -72,7 +73,7 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 | V10 | Filters and focus: hide tests/externals, focus a node and its neighbours, "what reaches X" (impact), collapse/expand packages in place. | V2 | dependency-cruiser `--focus/--reaches`; Nx graph |
 | V11 | Metrics panel per node (A10), with zone colouring (one of V16's schemes), and a panel that explains I, A, D and the zones with the view's boxes plotted by instability and abstractness. | V2 | DC; ADR 0017 |
 | V12 | Export the current view as SVG/PNG (for PRs and docs) and as Mermaid/DOT (for markdown). | V2 | AV V2 "export and CI" |
-| V13 | Launch with one command from the project root (`archview .` / `uv run archview`), opens in the browser, works offline, no accounts, no telemetry. | MVP | LH (Claude Code workflow) |
+| V13 | Launch with one command from the project root (`archview .` / `uv run archview`), or from a package's folder or any folder inside one (ADR 0034), opens in the browser, works offline, no accounts, no telemetry. | MVP | LH (Claude Code workflow) |
 | V14 | Handles a view of a few hundred boxes interactively; larger views are automatically collapsed to packages. | MVP | — |
 | V15 | File drawer: a hideable panel on the left lists the packages (folders) and modules (files) under the current root, with a `..` row to go up. Clicking a folder makes it the root, clicking a file opens its source; folders expand in place. Follows Hide tests. | V2 | LH |
 | V16 | Colour by: boxes are coloured by role in the view (entry point, in between, foundation, on its own; the default), instability, zone, or none. The legend chooses the scheme, counts the boxes in each class, and a click on a class picks out its boxes. | V2 | LH; lm17918/archview; ADR 0017 |
@@ -80,7 +81,7 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 | V18 | A line's width grows with its import count; while a box is focused, what it imports is blue and what imports it violet (cycle and rule-break lines keep their colours); a hover card shows a box's import counts, metrics and zone. | V2 | ADR 0017 |
 | V19 | Quick find: `/` searches every package and module of the project (every member's at a workspace's top level), following Hide tests, and opens the level that draws the match and flashes it. | V2 | ADR 0017 |
 | V20 | Zoom and pan as in Figma and Miro: the wheel and two-finger scrolling pan; Cmd or Ctrl with the wheel, and a trackpad pinch, zoom around the pointer; Cmd/Ctrl +, − and 0 zoom and fit without zooming the page. Dragging the background, dragging with Space held (a hand cursor) or with the middle button pans, as far as leaving one whole box on the stage, in any corner. A "?" card lists the shortcuts, which never fire in a text field. | V2 | LH; ADR 0026 |
-| V21 | The viewer runs from a static snapshot: every answer the UI can ask one project for, baked into JSON beside a copy of the UI, with an optional note in the side panel. The public demo is the shop, built this way on every push to `main` and published to GitHub Pages. | V2 | LH; ADR 0022 |
+| V21 | The viewer runs from a static snapshot: every answer the UI can ask one project for, baked into JSON beside a copy of the UI, with an optional note in the side panel and an optional title and link-preview tags. The public demo is the shop, built this way on every push to `main` and published to GitHub Pages. | V2 | LH; ADR 0022 |
 | V22 | At a phone's width (760px and under) the toolbar is one row with a ⋯ menu for the rest, the file drawer and the legend start closed, and the demo's note waits behind About. | V2 | LH |
 | V23 | Every box and line describes itself in one sentence, readable on its own: the short name first, then what it is with its full id, its lines in the current view, and whether it is in a cycle, breaks a rule or sits in a zone. The sentence is the element's accessible name, so whatever is handed a selected element (a screen reader, or an agent in a browser) reads it as a person would. Lines also carry `data-count` and `data-status`. | V2 | LH; ADR 0023 |
 | V24 | A plan shows on the real graph before it is built: a TOML file outside the repo lists the components and imports an agent will add (`[[component]]`, `[[import]]`) and the imports it will remove (`[[remove]]`). `archview serve --plan PATH` draws code plus plan, planned boxes and lines purple and dashed, removals faded and struck through, each element saying "will be added" or "will be removed" and carrying `data-plan`. Layers, cycles and rules run on code plus plan, so a planned import that breaks a rule shows as broken, and `archview check --plan PATH` exits 1 for it. The Plan panel adds boxes and lines kept only in the URL hash. Two servers on one repo never see each other's plan. | V2 | LH; ADR 0025 |
@@ -157,7 +158,7 @@ Call graphs and class diagrams (pyan3/pyreverse territory), runtime tracing, git
 
 | Area | Built | Not yet |
 |---|---|---|
-| Analysis | A1–A15. A3 externals are opt-in boxes. A9 "abstract" is defined in ADR 0008 | — |
+| Analysis | A1–A16. A3 externals are opt-in boxes. A9 "abstract" is defined in ADR 0008 | — |
 | Viewer | V1–V9, V11–V13, V15–V24. V10: hide tests, show externals, focus neighbours, what reaches / is reached. A workspace root's top level is the packages, drilling into each (ADR 0012). The UI draws its own SVG from Graphviz's layout (ADR 0017) | V10 collapse/expand in place (now possible on ADR 0017's drawing); V14 auto-collapse of very large views |
 | Checker | C1–C4, C6–C22. C5 text + JSON | C5 GitHub Actions annotations |
 | Agents | G1 `graph`, `why`, `deps`, `rdeps`, `cycles`; G3 (docs/06, `check --stop-hook`); G4; G5 | G2 is optional (ADR 0005); transitive `deps`/`rdeps` |
@@ -184,7 +185,7 @@ A sub-package's own rules file may say what its children import from outside the
 project (C21, ADR 0021).
 
 Public surface (2026-09-22): a package publishes a contract its siblings are checked against
-(C14, ADR 0013); the model JSON is schema 4, carrying the resolved target of an
+(C14, ADR 0013); the model JSON became schema 4 (5 since ADR 0032), carrying the resolved target of an
 import so TypeScript can say which component a cross-package import reaches.
 
 Saying what is not checked (2026-09-22): archview says what it is not checking (C15, ADR 0014), closing three

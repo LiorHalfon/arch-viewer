@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from archview.extract.errors import ExtractionError
 from archview.model.graph import ExtractionWarning, Import, Model, Node
 from archview.model.names import ancestors, parent
 
@@ -33,10 +34,6 @@ ROOT_CONFIG = re.compile(r"^[^/]*\.config\.[^/]+$")  # vite.config.ts, next.conf
 OUTSIDE = "../"  # a `references` sibling package: an external, never a module of this repo
 SCRIPT = Path(__file__).with_name("typescript.mjs")
 TIMEOUT = 120  # seconds; a wedged toolchain must not hang `check` in CI or the watcher
-
-
-class ExtractionError(Exception):
-    """The TypeScript project cannot be read: no Node, no `typescript`, a broken tsconfig."""
 
 
 def read_facts(repo: Path, tsconfig: Path) -> dict[str, Any]:

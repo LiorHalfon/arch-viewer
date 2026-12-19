@@ -23,7 +23,8 @@ a baseline records. The choices below are the ones the code relies on.
 - **Abstract module**: defines at least one class that subclasses `Protocol` or `ABC`
   (including `typing.Protocol[T]`), uses `metaclass=ABCMeta`, or has an
   `@abstractmethod`. A package is drawn abstract only if *all* its modules are;
-  its abstractness `A` is the ratio.
+  its abstractness `A` is the ratio. Amendment (ADR 0032): an `__init__.py` that
+  defines no class or function is left out of both.
 - **Dynamic imports** (`importlib.import_module`, `import_module`, `__import__`) are
   model `warnings`, with the target when it is a string literal. Stdlib targets are
   dropped.

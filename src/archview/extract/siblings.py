@@ -17,74 +17,13 @@ same source, not a merged model (ADR 0012).
 
 from __future__ import annotations
 
-import os
-import sys
 from collections.abc import Mapping
-from contextlib import contextmanager, suppress
 from pathlib import Path
 
-import grimp
+from archview.extract.import_graph import import_graph
 
 Where = tuple[str, int]
 """One import line: the importing module, and the line it sits on."""
-
-
-@contextmanager
-def _importable(roots: list[Path]):
-    """Put every source root on sys.path for the resolution only."""
-    entries = [str(root) for root in roots]
-    sys.path[:0] = entries
-    try:
-        yield
-    finally:
-        for entry in entries:
-            with suppress(ValueError):
-                sys.path.remove(entry)
-
-
-@contextmanager
-def _unimported(roots: Mapping[str, Path]):
-    """Evict a name from `sys.modules` for the resolution only, when it is already
-    imported from somewhere other than the root about to be graphed.
-
-    Grimp locates each top-level package with `importlib.util.find_spec`, which
-    returns an already-imported module's cached spec without consulting `sys.path`
-    at all. A process that has ever imported a same-named module from elsewhere -
-    this project's own test suite is itself a package called `tests`, so analysing
-    a project with a member or extra root also named `tests` (issue #10's own
-    example) hits this in this very process - would otherwise silently resolve
-    against the wrong package. Checking for a mismatch first, rather than evicting
-    every graphed name unconditionally, means a name already imported from exactly
-    the root we are about to graph it from - this project's own `archview` package,
-    self-checking itself - is never touched at all.
-    """
-    saved = {
-        name: sys.modules[name]
-        for name, root in roots.items()
-        if name in sys.modules and _elsewhere(sys.modules[name], root, name)
-    }
-    for name in saved:
-        del sys.modules[name]
-    try:
-        yield
-    finally:
-        sys.modules.update(saved)
-
-
-def _elsewhere(module, root: Path, name: str) -> bool:
-    """True if `module` (already imported as `name`) was not loaded from `root`.
-
-    `__path__` is a foreign package's own data - nothing enforces that every entry
-    is a `str` or `os.PathLike`, so `Path()` is not safe to call on all of them
-    unguarded. An entry of neither type is treated as not a match, the safe
-    direction here: it still lets a real collision evict, and simply cannot rule
-    the entry in as the expected root either.
-    """
-    paths = getattr(module, "__path__", None)
-    if not paths:
-        return True
-    expected = (root / name).resolve()
-    return not any(Path(p).resolve() == expected for p in paths if isinstance(p, str | os.PathLike))
 
 
 def _owner(module: str, packages: frozenset[str]) -> str | None:
@@ -105,11 +44,8 @@ def resolve_targets(roots: Mapping[str, Path]) -> dict[Where, str]:
     """
     if len(roots) < 2:
         return {}
-    names = frozenset(roots)
-    with _importable(sorted(roots.values(), key=str)), _unimported(roots):
-        graph = grimp.build_graph(*sorted(names), include_external_packages=True, cache_dir=None)
-        found = _cross_imports(graph, names)
-    return dict(sorted(found.items()))
+    graph, _ = import_graph(roots)  # each package's own model says what was left out
+    return dict(sorted(_cross_imports(graph, frozenset(roots)).items()))
 
 
 def _cross_imports(graph, names: frozenset[str]) -> dict[Where, str]:

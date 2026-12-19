@@ -72,6 +72,23 @@ def test_a_plain_module_is_not_abstract():
     assert not facts("class Order:\n    amount: int\n").abstract
 
 
+def test_knows_whether_a_file_defines_a_class_or_a_function():
+    for source in (
+        "class Order: ...\n",
+        "def price(): ...\n",
+        "async def fetch(): ...\n",
+        "try:\n    import x\nexcept ImportError:\n    def x(): ...\n",
+    ):
+        assert scan(source).defines, source
+    for source in (
+        "",
+        '"""Only a docstring."""\n',
+        "from a.b import C\n\n__all__ = ['C']\n",
+        "try:\n    from a import b\nexcept ImportError:\n    b = None\n",
+    ):
+        assert not scan(source).defines, source
+
+
 def test_reports_dynamic_imports_with_their_literal_target():
     f = facts("""
         import importlib
@@ -94,3 +111,11 @@ def test_unparseable_source_yields_no_facts():
     f = scan("def broken(:\n")
 
     assert (f.abstract, f.dynamic, f.flags(1)) == (False, (), set())
+    assert f.defines  # unknown, so it is not taken for an empty file
+
+
+def test_a_very_long_expression_is_read():
+    """Generated code adds hundreds of strings in one line, nested as deep as it is long."""
+    source = "x = " + " + ".join(["'a'"] * 5000) + "\ndef f():\n    import os\n"
+
+    assert scan(source).flags(3) == {"lazy"}

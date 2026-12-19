@@ -17,7 +17,9 @@ class Node:
     """One package or module, or an external package squashed into one node.
 
     `parent` is None for the project root and for externals. `abstract` means the
-    module defines an abstraction for other code to depend on (A9).
+    module defines an abstraction for other code to depend on (A9). `bare` means the
+    file only marks a package or re-exports names, as most `__init__.py` files do, so
+    abstractness leaves it out (ADR 0032).
     """
 
     id: str
@@ -25,6 +27,7 @@ class Node:
     kind: Kind
     file: str | None = None
     abstract: bool = False
+    bare: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,9 +48,13 @@ class Import:
     resolves its cross-package imports separately (ADR 0013)."""
 
 
+UNREADABLE_FILE = "unreadable_file"
+
+
 @dataclass(frozen=True, slots=True)
 class ExtractionWarning:
-    """Something the extractor saw but could not turn into an import (A5)."""
+    """Something the extractor saw but could not turn into an import (A5), or a whole file
+    it could not read (A16): `target` then says why."""
 
     kind: str
     module: str
@@ -70,3 +77,8 @@ class Model:
     language: str = "python"
     warnings: tuple[ExtractionWarning, ...] = ()
     separator: str = "."
+
+    @property
+    def unread(self) -> tuple[ExtractionWarning, ...]:
+        """The files that could not be read: in the model, with none of their imports."""
+        return tuple(w for w in self.warnings if w.kind == UNREADABLE_FILE)
