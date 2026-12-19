@@ -11,7 +11,7 @@ a declared dependency structure.
 `src/archview/` holds:
 
 - `extract/` reads the imports: grimp plus an `ast` pass for Python, the TypeScript
-  compiler API for TypeScript (ADR 0010).
+  compiler API for TypeScript (ADR 0010). A path inside a package opens that package (0034).
 - `model/` builds views, cycles, layers, metrics and the agent queries (ADRs 0003, 0008,
   0009), and applies a plan of components and imports not built yet (ADR 0025).
 - `rules/` is the checker (ADR 0006), with layers, zones and a baseline. Rules can name a
