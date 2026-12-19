@@ -3,7 +3,8 @@
 Checked on 19 December 2026 with archview 0.9.0, tach 0.35.3, import-linter 2.18, Ruff
 0.17.8 and Grimp 3.21. The first four ran on the same small Python package, which has an
 import in the wrong direction, a cycle, a third-party import and a package no rule
-mentions.
+mentions. One thing here is newer than archview 0.9.0 and not on PyPI yet: its rule for
+indirect imports.
 
 The archview project wrote this page, so claims about the other tools link to their own
 docs. If one is wrong or out of date, please
@@ -13,9 +14,10 @@ docs. If one is wrong or out of date, please
 
 - **Ruff**, to ban an import everywhere: "never import `requests`". It takes a few
   lines of config, and you may already run Ruff.
-- **import-linter**, for Python rules that must also hold through other modules: "`api`
-  must not reach `db`, even through `billing`". archview does not catch that. It is also
-  the oldest of these checkers, first released in 2019.
+- **import-linter**, for Python when your rules must also hold through other modules: "`api`
+  must not reach `db`, even through `billing`". Three of its contract types check that by
+  default. archview checks it only in a `forbidden` rule that asks for it. import-linter is
+  also the oldest of these checkers, first released in 2019.
 - **tach**, for Python when a module should expose only certain functions and classes.
   archview's rules stop at the module.
 - **archview**, for TypeScript or a mix of Python and TypeScript, for a diagram that shows
@@ -32,7 +34,7 @@ too.
 | | archview | tach | import-linter | Ruff |
 |---|---|---|---|---|
 | Who may import what, and in which direction | Yes: [`allowed`](06-using-archview-in-a-repo.md#rules-reference) lists what each component may import | Yes: [`depends_on` and `cannot_depend_on`](https://docs.gauge.sh/usage/configuration/#modules) per module | Yes: [`forbidden`](https://import-linter.readthedocs.io/en/stable/contract_types/forbidden/) names both sides, [`protected`](https://import-linter.readthedocs.io/en/stable/contract_types/protected/) lists who may import a module | Partly: [`TID251`](https://docs.astral.sh/ruff/rules/banned-api/) names only the banned module. Scope it by folder with a [nested `ruff.toml`](https://docs.astral.sh/ruff/configuration/#config-file-discovery) or [`per-file-ignores`](https://docs.astral.sh/ruff/settings/#lint_per-file-ignores) |
-| Indirect imports (A imports B, B imports C) | Not checked; `archview why A C` shows the chain | Not checked | Checked by default in [`forbidden`](https://import-linter.readthedocs.io/en/stable/contract_types/forbidden/), [`layers`](https://import-linter.readthedocs.io/en/stable/contract_types/layers/) and [`independence`](https://import-linter.readthedocs.io/en/stable/contract_types/independence/) | Not checked |
+| Indirect imports (A imports B, B imports C) | Checked in a [`forbidden` rule with `indirect = true`](06-using-archview-in-a-repo.md#forbidding-indirect-imports-too), not in `layers` (newer than 0.9.0) | Not checked | Checked by default in [`forbidden`](https://import-linter.readthedocs.io/en/stable/contract_types/forbidden/), [`layers`](https://import-linter.readthedocs.io/en/stable/contract_types/layers/) and [`independence`](https://import-linter.readthedocs.io/en/stable/contract_types/independence/) | Not checked |
 | Cycles | Fail by default, between components; `archview init` switches this off if there are cycles already | Fail with [`forbid_circular_dependencies`](https://docs.gauge.sh/usage/configuration/#tachtoml), off by default | Fail with an [`acyclic_siblings`](https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/) contract, which also checks inside each package | No rule ([open request](https://github.com/astral-sh/ruff/issues/2914)) |
 | A new package nobody declared | Fails, once the rules file has an `allowed` table | Passes by default; with [`root_module = "forbid"`](https://docs.gauge.sh/usage/configuration/#the-root-module), imports to and from it fail | Fails in a `layers` contract marked [`exhaustive`](https://import-linter.readthedocs.io/en/stable/contract_types/layers/#exhaustive-contracts); contracts that list modules by name skip it | Bans cover every file, new ones included |
 | Third-party packages | An allow list per component, or a ban | [`tach check-external`](https://docs.gauge.sh/usage/commands/#tach-check-external) checks that each one is declared in `pyproject.toml` or `requirements.txt`; module rules do not cover them | `forbidden` and `protected` can name them | `TID251` bans a package, or one function or class in it |
@@ -53,8 +55,9 @@ You declare what each component may import, and `archview check` fails on anythi
 Each failure gives the file, the line and a hint on how to fix it. The viewer draws the
 same rules on the real imports.
 
-Its limits today: rules see direct imports only, a public interface stops at the module,
-and there is no editor extension.
+Its limits today: only a `forbidden` rule can follow indirect imports, and not from one
+workspace package into another. A public interface stops at the module, and there is no
+editor extension.
 
 ## tach
 

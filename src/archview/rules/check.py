@@ -8,10 +8,11 @@ an agent with a small context budget.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
+from archview.model.chains import Chain, chains, type_only
 from archview.model.cycles import find_cycles
 from archview.model.graph import UNREADABLE_FILE, ExtractionWarning, Import, Model
 from archview.model.metrics import Metrics, metrics
@@ -72,6 +73,9 @@ class Problem:
     baselined: int = 0
     # Why the rule matters: each end's reason to change, composed (ADR 0031).
     reason: str | None = None
+    # For a rule with `indirect = true`: the chain each of `imports` starts, in the same
+    # order (ADR 0035). Empty for a problem with direct imports.
+    chains: tuple[Chain, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -267,7 +271,12 @@ def checked_imports(model: Model, config: Config) -> Model:
     return replace(model, imports=tuple(i for i in model.imports if not i.type_checking))
 
 
-def check(model: Model, config: Config, in_workspace: bool = False) -> Report:
+def check(
+    model: Model, config: Config, in_workspace: bool = False, whole: Model | None = None
+) -> Report:
+    """`model` against `config`. A nested scope passes the `whole` project too, since a
+    chain between its children may run through the rest of it (ADR 0035)."""
+    whole = checked_imports(whole or model, config)
     model = checked_imports(model, config)
     components = component_map(config, model)
     present = present_components(model, components)
@@ -283,7 +292,12 @@ def check(model: Model, config: Config, in_workspace: bool = False) -> Report:
 
     problems = explained(
         [
-            *_rule_problems(edges, present, config, table, names, left),
+            *_by_name(
+                [
+                    *_rule_problems(edges, present, config, table, names, left),
+                    *_chain_problems(whole, config, components, names, edges.exceptions_used),
+                ]
+            ),
             *_cycle_problems(edges.internal, present, config, table),
             *_zone_problems(measured, config, table),
         ],
@@ -440,7 +454,99 @@ def _rule_problems(
             problems += _allowed_problems(source, target, rest, config, names)
     problems += _outside_problems(edges.outside, forbidden, parts, config, names)
     problems += _undeclared_externals_problems(edges.outside, config, table)
+    return _by_name(problems)
+
+
+def _by_name(problems: list[Problem]) -> list[Problem]:
     return sorted(problems, key=lambda p: (p.components, p.kind))
+
+
+def _chain_problems(
+    model: Model, config: Config, components: ComponentMap, names: Names, used: set[int]
+) -> list[Problem]:
+    """The `forbidden` rules with `indirect = true` that a chain of imports breaks: one
+    problem per rule, with the imports that leave `from` and lead to `to` through other
+    code (ADR 0035). `model` is the whole project. An import with an exception is no step
+    of a chain, so it cuts the chains through it; `used` gets that exception's index."""
+    rules = dict.fromkeys((f.source, f.target) for f in config.forbidden if f.indirect)
+    if not rules:
+        return []
+    exemptions = [_in_full(e, model, components.base) for e in config.exceptions]
+    imports = []
+    for imp in model.imports:
+        hit = _exemption(imp, exemptions, model.separator)
+        if hit is None:
+            imports.append(imp)
+        else:
+            used.add(hit)
+    external = {n.id for n in model.nodes if n.kind == "external"}
+    problems = []
+    for source, target in rules:
+        _reject_one_component(source, target, config, names)
+        found = chains(
+            imports,
+            _covers(source, components, names, external),
+            _covers(target, components, names, external),
+        )
+        if found:
+            rule = f"{config.table}.forbidden"
+            problems.append(_leads(source, target, found, rule, config.fail_on_violations))
+    return problems
+
+
+def _in_full(e: Exemption, model: Model, base: str | None) -> Exemption:
+    """A nested rules file's exception with its patterns read below its scope, `base`,
+    except one that starts with the project's name: a step of a chain may lie outside
+    the scope, and only a full name can say where."""
+    sep = model.separator
+
+    def full(pattern: str) -> str:
+        return pattern if within(pattern, model.project, sep) else below(pattern, base, sep)
+
+    return replace(e, importer=full(e.importer), imported=full(e.imported))
+
+
+def _covers(
+    name: str, components: ComponentMap, names: Names, external: set[str]
+) -> Callable[[str], bool]:
+    """Whether a module is in what a rule calls `name`: a component, a part of one, or a
+    package outside the project."""
+    if names.qualified(name):
+        return lambda m: components.of(m) is not None and admitted(names.relative(m), (name,))
+    return lambda m: (components.outside(m) if m in external else components.of(m)) == name
+
+
+def _reject_one_component(source: str, target: str, config: Config, names: Names) -> None:
+    """Rules see the imports between components, so one with both ends in the same
+    component would check the chains and miss the direct imports."""
+    ends = {owner(n) if names.qualified(n) else n for n in (source, target)}
+    if len(ends) == 1:
+        [component] = ends
+        prefix = f"{config.path}: " if config.path else ""
+        raise ConfigError(
+            f"{prefix}[[{config.table}.forbidden]] from = {source!r}, to = {target!r} with "
+            f"indirect = true: both ends are in {component}, and a rule checks the imports "
+            f"between components. Put it in a rules file inside {component}"
+        )
+
+
+def _leads(source: str, target: str, found: tuple[Chain, ...], rule: str, fails: bool) -> Problem:
+    """A chain that exists at runtime goes before one that only a type checker sees."""
+    ordered = tuple(sorted(found, key=type_only))
+    return Problem(
+        kind="forbidden",
+        rule=rule,
+        components=(source, target),
+        count=len(ordered),
+        imports=tuple(c[0] for c in ordered),
+        hint=(
+            f"{source} must never reach {target}, not even through other code: drop the "
+            "import that starts each chain, or invert one further along (declare the "
+            "interface on the importing side, implement it on the other)."
+        ),
+        fails=fails,
+        chains=ordered,
+    )
 
 
 def _qualified_rule(f: Forbidden, names: Names | None) -> bool:

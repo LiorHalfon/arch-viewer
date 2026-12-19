@@ -21,6 +21,7 @@ archview/
     cycles.py        # SCCs, cycle listing
     layers.py        # topological layering of the condensation DAG (stable, name-sorted)
     metrics.py       # Ca, Ce, I, A, D, zones (dependency-checker formulas)
+    chains.py        # the shortest chains of imports from one place to another (ADR 0035)
     plan.py          # a plan (ADR 0025): read, validate, apply to the model as code plus plan
     filter.py, names.py, patterns.py, query.py, serialize.py
   rules/
@@ -97,6 +98,7 @@ tests    = "all"
 [[archview.forbidden]]                    # optional, checked even if implied by allowed
 from = "domain"
 to = "infra"
+# indirect = true                         # also when domain leads to infra through other code (ADR 0035)
 
 [[archview.exceptions]]                   # module-level exemptions, always with a reason
 importer = "shop.services.legacy_export"

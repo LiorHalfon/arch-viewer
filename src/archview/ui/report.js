@@ -10,7 +10,7 @@ import { edgeKey } from "./layout.js";
 import { enterOrOpen } from "./navigation.js";
 import { importItems, openEdge, openPanel, openSource, select } from "./panel.js";
 import { $, nodeById, short, state, toast } from "./state.js";
-import { cycleText, esc, num, plural } from "./text.js";
+import { cycleText, esc, leadThere, num, plural } from "./text.js";
 import { renderMetricsPanel, ZONE_NAMES } from "./widgets.js";
 
 function linkList(edges, pick) {
@@ -138,20 +138,25 @@ export async function openRules() {
   const order = (r) => [...r.problems.filter((p) => p.fails), ...r.problems.filter((p) => !p.fails)];
   const failingIn = (r) => r.problems.filter((p) => p.fails).length
     + (r.scopes || []).reduce((n, s) => n + failingIn(s), 0);
-  const shown = [];  // every problem shown, in order: data-p indexes into it across all sections
+  const lists = [];  // every list of imports shown, in order: data-p indexes into it across all sections
   const failing = (workspace ? [report.between, ...report.packages] : [report])
     .reduce((n, r) => n + failingIn(r), 0);
+  const listed = (imports) => (imports.length
+    ? `<ul class="imports" data-p="${lists.push(imports) - 1}">${importItems(imports.slice(0, 20), true)}</ul>` : "");
+  // A rule broken through other code (ADR 0035): the first chain step by step, then the
+  // imports that start the others.
+  const chained = ([first, ...others]) => listed(first) + (others.length
+    ? `<div class="sub">${esc(leadThere(others.length, "more import"))}</div>${listed(others.map((c) => c[0]))}` : "");
   const card = (p) => {
-    const i = shown.push(p) - 1;
     const what = p.kind === "cycle" ? cycleText(p.components, short) : p.components.join(" → ");
     const known = p.baselined ? ` · ${p.baselined} in the baseline` : "";
     const status = p.fails ? "" : p.baselined ? " (known)" : " (reported only)";
     return `<div class="problem ${p.fails ? "" : "known"}">
       <div class="head">${esc(p.kind.replace("_", " "))}: ${esc(what)}${status}</div>
-      <div class="sub">${esc(p.rule)} · ${plural(p.count, p.kind === "cycle" ? "edge" : "import")}${known}</div>
+      <div class="sub">${esc(p.rule)} · ${p.chains ? `indirect, ${leadThere(p.count)}` : plural(p.count, p.kind === "cycle" ? "edge" : "import")}${known}</div>
       ${p.reason ? `<div class="reason"><b>Why:</b> ${esc(p.reason)}</div>` : ""}
       <div class="hint">${esc(p.hint)}</div>
-      ${p.imports.length ? `<ul class="imports" data-p="${i}">${importItems(p.imports.slice(0, 20), true)}</ul>` : ""}
+      ${p.chains ? chained(p.chains) : listed(p.imports)}
     </div>`;
   };
   const section = (r, empty) => {
@@ -178,7 +183,7 @@ export async function openRules() {
     content,
   );
   body.querySelectorAll(".imports[data-p]").forEach((ul) => {
-    const imports = shown[Number(ul.dataset.p)].imports;
+    const imports = lists[Number(ul.dataset.p)];
     ul.querySelectorAll("li").forEach((li) => {
       const imp = imports[Number(li.dataset.n)];
       li.onclick = () => openSource(imp.importer, imp.line);

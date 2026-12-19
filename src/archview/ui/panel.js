@@ -6,7 +6,7 @@ import { api } from "./api.js";
 import { saveOptions, sizePanel } from "./options.js";
 import { enableResize, PANEL_DEFAULT } from "./resize.js";
 import { $, short, state, toast } from "./state.js";
-import { esc, grammarName, plural, WARNING_LABELS } from "./text.js";
+import { chainText, esc, grammarName, plural, WARNING_LABELS } from "./text.js";
 
 let sourceChanged = () => {};
 
@@ -79,7 +79,7 @@ export function openEdge(edge) {
   ].filter(Boolean).join(" ");
   // Each rule the line breaks, with why it matters when the rules file says (ADR 0031).
   const rules = (edge.removing ? [] : edge.rules || []).map((r) => `<div class="line-rule"><div class="sub">[${esc(r.rule)}]</div>`
-    + `${r.reason ? `<div class="reason"><b>Why:</b> ${esc(r.reason)}</div>` : ""}</div>`).join("");
+    + `${r.chain ? `<div class="chain">${esc(chainText(r, short))}</div>` : ""}${r.reason ? `<div class="reason"><b>Why:</b> ${esc(r.reason)}</div>` : ""}</div>`).join("");
   const body = openPanel(
     `<h2>${esc(short(edge.source))} → ${esc(short(edge.target))} ${badges}</h2>
      <div class="sub">${plural(edge.count, "import")}</div>`,
