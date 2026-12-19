@@ -33,6 +33,13 @@ python_version = "3.12"
 files = ["src/archview_hosted"]
 warn_unused_ignores = true
 warn_redundant_casts = true
+# archview ships no py.typed, so mypy reads its source from the parent folder.
+mypy_path = "$MYPY_CONFIG_FILE_DIR/../src"
+
+# networkx ships no type information.
+[[tool.mypy.overrides]]
+module = ["networkx", "networkx.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
