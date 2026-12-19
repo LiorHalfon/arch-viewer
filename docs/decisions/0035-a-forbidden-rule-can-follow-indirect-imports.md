@@ -70,7 +70,9 @@ reach `openai`" passes there today, and 7 imports lead to it through another pac
 
 - **Refused, with a `ConfigError`, where it could not do what it says:**
   - with both ends in one component: rules see imports between components, so the chains
-    would be checked and the direct imports not;
+    would be checked and the direct imports not. In `openai.types -> openai`, where a
+    component is named after the outside package it wraps, `to` means the package, so that
+    rule works;
   - in `[[archview.workspace.forbidden]]`: each package is a model of its own (ADR 0012), so
     no chain can be followed from one into the next.
 

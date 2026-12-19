@@ -286,7 +286,8 @@ FORBIDDEN api -> db (indirect, 2 imports lead there) forbidden by [archview.forb
   [part of a component](#naming-part-of-a-component).
 - `from = "*"` checks every component except the one `to` is in, so one chain can fail
   for each component along it.
-- A rule with both ends in one component is a `ConfigError`. So is `indirect` between the
+- A rule with both ends in one component is a `ConfigError`, unless `to` is also a package
+  outside the project: then it means that package. So is `indirect` between the
   packages of a workspace, which archview cannot follow.
 - `allowed`, `externals`, `layers` and `independent` look at direct imports only.
 

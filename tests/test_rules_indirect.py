@@ -503,3 +503,83 @@ def test_a_nested_rule_from_an_outside_package_is_still_named():
     report = check_scope(m, "app.web", config)
 
     assert [w.kind for w in report.warnings if "openai" in w.message] == ["unknown_component"]
+
+
+# ---------- a component named after the outside package it wraps ----------
+
+
+def wrapped(*edges):
+    return outside(model(*edges), "openai")
+
+
+def test_part_of_a_wrapper_can_be_kept_from_the_package_it_is_named_after():
+    m = wrapped(("app.openai.types", "app.util.http"), ("app.util.http", "openai"))
+
+    assert seen(check(m, rules(Forbidden("openai.types", "openai", indirect=True)))) == [
+        (
+            "forbidden",
+            ("openai.types", "openai"),
+            [["app.openai.types", "app.util.http", "openai"]],
+        )
+    ]
+
+
+def test_a_direct_import_of_that_package_still_breaks_the_rule():
+    m = wrapped(("app.openai.types", "openai"))
+
+    assert seen(check(m, rules(Forbidden("openai.types", "openai", indirect=True)))) == [
+        ("forbidden", ("openai.types", "openai"), [])
+    ]
+
+
+def test_a_part_of_the_wrapper_can_lead_to_the_package_through_another_part():
+    """The chain does not end at the wrapper's own module, but goes on to the package."""
+    m = wrapped(
+        ("app.openai.types", "app.util.http"),
+        ("app.util.http", "app.openai.client"),
+        ("app.openai.client", "openai"),
+    )
+    rule = Forbidden("openai.types", "openai", indirect=True)
+
+    [problem] = [p for p in check(m, rules(rule)).problems if p.kind == "forbidden"]
+
+    assert [steps(c) for c in problem.chains] == [
+        ["app.openai.types", "app.util.http", "app.openai.client", "openai"]
+    ]
+
+
+def test_a_part_of_the_wrapper_may_lead_back_to_the_wrapper():
+    m = wrapped(
+        ("app.openai.types", "app.util.http"),
+        ("app.util.http", "app.openai.client"),
+        ("app.api.x", "openai"),
+    )
+    rule = Forbidden("openai.types", "openai", indirect=True)
+
+    assert [p for p in check(m, rules(rule)).problems if p.kind == "forbidden"] == []
+
+
+def test_for_other_components_the_name_means_both_the_wrapper_and_the_package():
+    m = wrapped(
+        ("app.api.a", "app.util.wrap"),
+        ("app.util.wrap", "app.openai.client"),
+        ("app.api.b", "app.web.http"),
+        ("app.web.http", "openai"),
+    )
+
+    [problem] = check(m, rules(Forbidden("api", "openai", indirect=True))).problems
+
+    assert [steps(c) for c in problem.chains] == [
+        ["app.api.a", "app.util.wrap", "app.openai.client"],
+        ["app.api.b", "app.web.http", "openai"],
+    ]
+
+
+def test_every_component_includes_the_wrapper_when_the_package_is_the_target():
+    m = wrapped(("app.openai.types", "app.util.http"), ("app.util.http", "openai"))
+
+    assert [
+        (p.components, len(p.chains))
+        for p in check(m, rules(Forbidden("*", "openai", indirect=True))).problems
+        if p.kind == "forbidden"
+    ] == [(("openai", "openai"), 1), (("util", "openai"), 0)]

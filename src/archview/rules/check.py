@@ -507,7 +507,7 @@ def _chain_problems(
     rule = f"{config.table}.forbidden"
     problems = []
     for source, target in pairs:
-        ends = placed.start(source, target), placed.covers(target)
+        ends = placed.ends(source, target)
         if exempt:
             used |= {exempt[i] for i in on_the_way(whole.imports, *ends) if i in exempt}
         if found := runtime_first(imports, *ends):
@@ -520,18 +520,25 @@ def _indirect_pairs(
 ) -> tuple[Pair, ...]:
     """The two ends of each rule with `indirect = true`; `from = "*"` is every component
     that imports something, but for the one `to` is in."""
+    external = _external(whole)
     importing = sorted({c for i in whole.imports if (c := components.of(i.importer))})
     pairs: dict[Pair, None] = {}
     for f in config.forbidden:
         if not f.indirect:
             continue
         if f.source != ALL_COMPONENTS:
-            _reject_one_component(f.source, f.target, config, names)
+            if f.target not in external:
+                _reject_one_component(f.source, f.target, config, names)
             pairs[(f.source, f.target)] = None
             continue
-        own = owner(f.target) if names.qualified(f.target) else f.target
+        own = None if f.target in external else _component_in(f.target, names)
         pairs |= {(source, f.target): None for source in importing if source != own}
     return tuple(pairs)
+
+
+def _component_in(name: str, names: Names) -> str:
+    """The component a rule's `name` is, or is a part of."""
+    return owner(name) if names.qualified(name) else name
 
 
 class _Placed:
@@ -546,20 +553,26 @@ class _Placed:
         }
         self._inside = {m for m, c in self._component.items() if c and m not in external}
 
-    def covers(self, name: str) -> Place:
-        """Whether a module is in what a rule calls `name`: a component, a part of one, or
-        a package outside the project."""
+    def ends(self, source: str, target: str) -> tuple[Place, Place]:
+        """Where a rule's chains start and where they end. `target` is also a package
+        outside the project of that name, and only that package when the component of that
+        name is the one `source` is in: a wrapper named after what it wraps."""
+        own, to = self._own(source), self._own(target)
+        if _component_in(source, self._names) == _component_in(target, self._names):
+            return own, lambda m: self._outside(m, target)
+        if not self._names.qualified(source):
+            return own, lambda m: to(m) or self._outside(m, target)
+        # `[components]` can make a component of modules below the part `source` names.
+        return lambda m: own(m) and not to(m), lambda m: to(m) or self._outside(m, target)
+
+    def _own(self, name: str) -> Place:
+        """Whether a module of the project is in the component, or the part of one, `name`."""
         if self._names.qualified(name):
             return lambda m: m in self._inside and admitted(self._names.relative(m), (name,))
-        return lambda m: self._component.get(m) == name
+        return lambda m: m in self._inside and self._component[m] == name
 
-    def start(self, source: str, target: str) -> Place:
-        """`covers(source)`, without the target: `[components]` can make a component of
-        modules below the part that `source` names."""
-        starts, ends = self.covers(source), self.covers(target)
-        if not self._names.qualified(source):
-            return starts
-        return lambda m: starts(m) and not ends(m)
+    def _outside(self, module: str, name: str) -> bool:
+        return module not in self._inside and self._component.get(module) == name
 
 
 def _ends_of_chains(whole: Model, config: Config, components: ComponentMap) -> set[str]:
@@ -575,7 +588,7 @@ def _ends_of_chains(whole: Model, config: Config, components: ComponentMap) -> s
 def _reject_one_component(source: str, target: str, config: Config, names: Names) -> None:
     """Rules see the imports between components, so one with both ends in the same
     component would check the chains and miss the direct imports."""
-    ends = {owner(n) if names.qualified(n) else n for n in (source, target)}
+    ends = {_component_in(n, names) for n in (source, target)}
     if len(ends) == 1:
         [component] = ends
         prefix = f"{config.path}: " if config.path else ""
