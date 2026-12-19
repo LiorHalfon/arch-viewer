@@ -1,0 +1,46 @@
+# `archview check` as one line in a GitHub workflow (ADR 0036):
+#
+#   - uses: actions/checkout@v7
+#   - uses: LiorHalfon/arch-viewer@latest
+#
+# See docs/06-using-archview-in-a-repo.md.
+name: archview check
+description: Fail the job when an import breaks the dependency rules in archview.toml.
+author: Lior Halfon
+branding:
+  icon: layers
+  color: purple
+
+inputs:
+  path:
+    description: The directory to check, such as packages/core in a monorepo.
+    default: "."
+  version:
+    description: >-
+      The arch-viewer release to run, such as 0.10.0, or latest. By default it is the
+      release the action itself comes from, so one ref pins both.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Look for uv
+      id: uv
+      shell: bash
+      run: command -v uvx >/dev/null || echo "missing=true" >> "$GITHUB_OUTPUT"
+    # Only when the workflow has no uv of its own, which this would replace. Pinned to a
+    # commit, as some organisations require of every action, nested ones included.
+    - name: Install uv
+      if: steps.uv.outputs.missing == 'true'
+      uses: astral-sh/setup-uv@bec219d24cd3e171d82865faccec33120bb574f4 # v10.1.0
+      with:
+        enable-cache: false
+    # The inputs arrive as environment variables, so nothing in them runs as shell.
+    - name: archview check
+      shell: bash
+      env:
+        CHECK_PATH: ${{ inputs.path }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        own=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$GITHUB_ACTION_PATH/pyproject.toml")
+        uvx --python '>=3.12' "arch-viewer@${VERSION:-$own}" check "$CHECK_PATH"
