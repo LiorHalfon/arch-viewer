@@ -97,6 +97,10 @@ have one reason to change.
 - The sentence a selected line hands to an agent now says why a broken rule matters,
   closing the gap ADR 0023 named, at least for the reason: the sentence still says
   "breaks a rule" rather than naming it, and the hover card names it.
+- A line that breaks a rule towards a package outside the project (`externals`), or
+  into another package's private part (`public`), is drawn broken too, as a line
+  between components always was. So its why reaches its hover card, and it counts in
+  the toolbar's rule breaks.
 - On screen, a line's hover card replaces its title tooltip, as boxes have done since
   ADR 0023. An exported SVG keeps the title.
 - Not covered: a boundary that follows a flow rather than keeping changes apart, such as

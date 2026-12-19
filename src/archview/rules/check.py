@@ -313,13 +313,13 @@ def _why(problem: Problem, reasons: Mapping[str, str], whole: Collection[str]) -
     return None
 
 
-def no_change_reason(missing: list[str], total: int) -> Notice:
-    """The components a rules file with `[change_reason]` leaves without one: shown, never
-    failing, since a reason to change is optional."""
+def no_change_reason(missing: list[str], total: int, noun: str = "component") -> Notice:
+    """The components (or a workspace's packages) a rules file with `[change_reason]`
+    leaves without one: shown, never failing, since a reason to change is optional."""
     verb = "has" if len(missing) == 1 else "have"
     return Notice(
         "no_change_reason",
-        f"{len(missing)} of {total} components {verb} no change_reason: {', '.join(missing)}",
+        f"{len(missing)} of {total} {noun}s {verb} no change_reason: {', '.join(missing)}",
     )
 
 

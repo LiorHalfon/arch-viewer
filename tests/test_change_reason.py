@@ -152,6 +152,21 @@ def test_a_reason_written_with_when_and_a_full_stop_reads_once():
     assert problem(broken(written)).reason == WHY
 
 
+def test_a_reason_written_across_lines_reads_as_one_sentence():
+    written = {"domain": "when the business\n    changes", "infra": "we change\nthe database"}
+
+    assert problem(broken(written)).reason == WHY
+
+
+def test_a_reason_ending_in_a_question_mark_gets_no_full_stop():
+    reason = problem(broken({"infra": "we change the database?"})).reason
+
+    assert reason == (
+        "infra changes when we change the database?\n"
+        "With this import, domain may have to change when we change the database?"
+    )
+
+
 def test_a_forbidden_rule_is_explained_the_same_way():
     config = Config(forbidden=(Forbidden("domain", "infra"),), change_reason=BOTH)
 
@@ -355,6 +370,18 @@ def test_a_workspace_key_that_names_no_package_or_component_is_a_warning(tmp_pat
         "workspace or component of one"
         for name in ("core.modle", "nope")
     ]
+
+
+def test_the_workspace_names_the_packages_without_a_reason(tmp_path):
+    shutil.copytree(FIXTURE, tmp_path, dirs_exist_ok=True)
+    (tmp_path / "archview.toml").write_text(
+        '[archview.workspace]\npackages = ["core", "plugin"]\n\n'
+        '[archview.workspace.change_reason]\nplugin = "a plugin\'s host changes"\n'
+    )
+
+    warnings = check_workspace(open_workspace(tmp_path)).between.warnings
+
+    assert Notice("no_change_reason", "1 of 2 packages has no change_reason: core") in warnings
 
 
 def test_between_packages_the_workspace_table_explains(tmp_path):

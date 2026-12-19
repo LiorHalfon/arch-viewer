@@ -576,7 +576,7 @@ def _change_reason_warnings(
     ]
     missing = [p for p in sorted(packages) if p not in rules.change_reason]
     if rules.change_reason and missing:
-        warnings.append(no_change_reason(missing, len(packages)))
+        warnings.append(no_change_reason(missing, len(packages), "package"))
     return warnings
 
 

@@ -616,3 +616,26 @@ def test_the_top_view_names_a_cross_package_rule_and_reason(workspace_repo):
             "reason": "plugin changes when a plugin's host changes.",
         }
     ]
+
+
+def test_a_line_that_breaks_an_externals_rule_is_drawn_broken_with_its_why(repo, capsys):
+    from archview.cli import main
+
+    main(["init", str(repo)])
+    rules = repo / "archview.toml"
+    rules.write_text(
+        rules.read_text() + "\n[archview.externals]\napi = []\n"
+        '\n[archview.change_reason]\ngrimp = "when we replace the import graph library"\n'
+    )
+
+    view = client_for(repo).get("/api/view").json()
+
+    [edge] = [e for e in view["edges"] if (e["source"], e["target"]) == ("sample.api", "grimp")]
+    assert edge["violation"] is True
+    assert edge["rules"] == [
+        {
+            "rule": "archview.externals.api",
+            "reason": "grimp changes when we replace the import graph library.\n"
+            "With this import, api may have to change when we replace the import graph library.",
+        }
+    ]
