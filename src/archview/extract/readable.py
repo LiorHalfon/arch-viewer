@@ -1,7 +1,7 @@
 """The sources grimp is given: the packages themselves, less what it cannot read.
 
 One file grimp cannot parse or decode stops it, and it has no way to leave a file out
-(3.17). So once a package turns out to hold one, grimp is sent to a stand-in for that
+(3.21). So once a package turns out to hold one, grimp is sent to a stand-in for that
 package instead: a temporary folder of links to the same files, where that one is empty.
 Its module is still found, with no imports, and everything else resolves as it would have
 (ADR 0034). Code that can be read is read where it is.
@@ -40,9 +40,9 @@ class Unread:
 class Sources:
     """Where grimp finds each package in `roots`, a `{package name: source root}`.
 
-    Opening it finds the files that cannot be decoded, before grimp does: its Rust panics
-    on one, and prints a report of its own to stderr. A file that is not valid Python is
-    for grimp to say, and the caller passes it on to `leave_out`.
+    Opening it finds the files that cannot be decoded, before grimp stops on one, or on an
+    encoding that only Python knows. A file that is not valid Python is for grimp to say,
+    and the caller passes it on to `leave_out`.
     """
 
     def __init__(self, roots: Mapping[str, Path]):
