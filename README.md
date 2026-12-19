@@ -82,17 +82,23 @@ at the checkout, where the cycle and the broken rule are.
    hook, which hands the failure back to the agent before it can finish.
 
 In the demo, the rules for the checkout say the `receipt` takes the order from
-`payment` only. The code disagrees, and `discounts` and `shipping` import each other:
+`payment` only, and each step says what makes it change. The code disagrees, and
+`discounts` and `shipping` import each other:
 
 ```
 $ archview check examples/shop
 shop.orders.checkout (shop/orders/checkout/archview.toml)  2 problems
   VIOLATION receipt -> cart (1 import) not allowed by [archview.allowed.receipt]
     shop/orders/checkout/receipt.py:3  from shop.orders.checkout.cart import Cart
+    why: receipt changes when what we show after payment changes.
+         cart changes when how customers pick items changes.
+         With this import, receipt may have to change when how customers pick items changes.
     hint: receipt may import only: payment. Move the code that needs cart, go through an allowed component, or ask a human to change the rule.
   CYCLE discounts -> shipping -> discounts (2 edges)
     shop/orders/checkout/discounts.py:3  from shop.orders.checkout import shipping  [shop.orders.checkout.shipping]
     shop/orders/checkout/shipping.py:3   from shop.orders.checkout import discounts  [shop.orders.checkout.discounts]
+    why: discounts changes when promotions and coupons change.
+         shipping changes when delivery prices or carriers change.
     hint: break the cycle where it is thinnest: discounts -> shipping (1 import) - invert that dependency or move the code.
 2 problems in 7 components and 1 nested scope. exit 1
 ```

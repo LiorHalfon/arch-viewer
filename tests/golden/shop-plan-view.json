@@ -280,7 +280,7 @@
       "rules": [
         {
           "rule": "archview.allowed.receipt",
-          "reason": null
+          "reason": "receipt changes when what we show after payment changes."
         }
       ],
       "planned": true

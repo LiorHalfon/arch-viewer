@@ -7,8 +7,8 @@ import { FADE, lengthOf } from "../timeline";
 
 const COMMAND = "archview check";
 
-// The rule violation from the real output, then its summary line. The cycle block is
-// left out: the scene is about what an agent gets back.
+// The rule violation from the real output, with why it matters and the hint, then its
+// summary line. The cycle block is left out: the scene is about what an agent gets back.
 const output = (() => {
   const lines = check.trimEnd().split("\n");
   const start = lines.findIndex((s) => s.includes("VIOLATION"));
@@ -17,8 +17,18 @@ const output = (() => {
   return [lines[0], ...lines.slice(start, end + 1), lines[lines.length - 1].replace(/ exit (\d+)$/, " exit\u00a0$1")];
 })();
 
-const tone = (line: string) =>
-  line.includes("VIOLATION") || /exit\s1$/.test(line) ? colour.red : line.trim().startsWith("hint:") ? "#e8b04b" : colour.terminalInk;
+const WHY = "#8ec9ff";
+// The why's own lines, after its first: everything between "why:" and "hint:".
+const whyFrom = output.findIndex((s) => s.trim().startsWith("why:"));
+const hintAt = output.findIndex((s) => s.trim().startsWith("hint:"));
+const inWhy = (i: number) => whyFrom >= 0 && i >= whyFrom && i < hintAt;
+
+const tone = (line: string, i: number) =>
+  line.includes("VIOLATION") || /exit\s1$/.test(line) ? colour.red
+    : line.trim().startsWith("hint:") ? "#e8b04b" : inWhy(i) ? WHY : colour.terminalInk;
+// Indented lines step in 2ch. A why's sentences line up after "why: ", its first one
+// too when it wraps, so each of them starts 7ch in.
+const indent = (line: string, i: number) => (inWhy(i) ? 7 : line.startsWith("    ") ? 2 : 0);
 
 // A line of the output wraps only between its columns (two or more spaces) where a
 // column fits on a line, so "2 problems" or a line of code never splits.
@@ -47,8 +57,8 @@ export const Check = () => {
       }}>
         <div><span style={{ color: "#4fd19b" }}>$ </span>{typed}<span style={{ opacity: frame % 30 < 15 && frame < 28 ? 1 : 0 }}>▍</span></div>
         {output.map((line, i) => (
-          <div key={i} style={{ color: tone(line), opacity: ramp(frame, 28 + i * 6, 34 + i * 6), paddingLeft: line.startsWith("    ") ? "2ch" : 0 }}>
-            <Columns line={line.trim()} perLine={perLine} />
+          <div key={i} style={{ color: tone(line, i), opacity: ramp(frame, 28 + i * 6, 34 + i * 6), paddingLeft: `${indent(line, i)}ch`, textIndent: i === whyFrom ? "-5ch" : 0 }}>
+            <Columns line={line.trim()} perLine={perLine - indent(line, i)} />
           </div>
         ))}
       </div>
