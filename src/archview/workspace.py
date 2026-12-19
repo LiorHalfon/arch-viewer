@@ -59,7 +59,15 @@ from archview.rules.config import (
     find_config,
     load_config,
 )
-from archview.rules.qualified import SEP, admitted, is_qualified, narrowing, owner, widened
+from archview.rules.qualified import (
+    SEP,
+    admitted,
+    is_qualified,
+    narrowing,
+    owner,
+    whole,
+    widened,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -415,6 +423,7 @@ def _check_between(ws: Workspace) -> Report:
     present = tuple(p.name for p in ws.packages)
     cross = cross_edges(ws)
     _place_names(ws, rules)
+    _reject_one_package(ws, rules)
     _reject_unpublished_grants(ws, rules)
     config = _between_config(ws.config, rules)
     parts = tuple(f for f in rules.forbidden if _names_a_part(f, present))
@@ -556,6 +565,31 @@ def _place_names(ws: Workspace, rules: WorkspaceRules) -> None:
                 f"{said}, but {package} has no component {component!r}; it has: "
                 f"{', '.join(components) or 'none'}"
             )
+
+
+def _reject_one_package(ws: Workspace, rules: WorkspaceRules) -> None:
+    """The rules between packages see no import inside one, so a `forbidden` rule with
+    both ends in the same package, or a package granted a part of itself, would do
+    nothing (ADR 0037)."""
+    packages = {p.name for p in ws.packages}
+    table = f"{ws.config.table}.workspace"
+    prefix = f"{ws.config.path}: " if ws.config.path else ""
+    for f in rules.forbidden:
+        package = whole(f.source, packages)
+        if package in packages and package == whole(f.target, packages):
+            raise ConfigError(
+                f"{prefix}[[{table}.forbidden]] from = {f.source!r}, to = {f.target!r}: both "
+                f"ends are in {package}, and a rule here checks the imports between packages. "
+                f"Put it in {package}'s own rules file"
+            )
+    for package, targets in sorted((rules.allowed or {}).items()):
+        for name in () if targets == ALL else targets:
+            if is_qualified(name, packages) and owner(name) == package:
+                raise ConfigError(
+                    f"{prefix}[{table}.allowed.{package}] names {name!r}, a part of {package} "
+                    "itself, and a rule here checks the imports between packages. Say what "
+                    f"{package}'s components may import in {package}'s own rules file"
+                )
 
 
 def _no_package_warnings(

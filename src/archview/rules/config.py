@@ -122,6 +122,7 @@ class Config:
             for i, layer in enumerate(self.layers)
             for upper in (c for above in self.layers[:i] for c in above)
             for lower in layer
+            if lower != upper
         ]
         derived += [
             Forbidden(a, b, "layers")

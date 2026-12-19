@@ -275,6 +275,8 @@ def check(model: Model, config: Config, in_workspace: bool = False) -> Report:
     _reject_outside_sources(model, config)
     names = names_of(config, model, components, present)
     _reject_part_keys(config, names)
+    _reject_one_component(model, config, names)
+    _reject_own_parts(config, names)
     edges = component_edges(model, components, config)
     table = config.table
     measured = component_metrics(
@@ -768,6 +770,44 @@ def _reject_part_keys(config: Config, names: Names) -> None:
                 f"give {whole} a rules file of its own, with an [archview.externals] table "
                 f"keyed by {whole}'s children"
             )
+
+
+def _reject_one_component(model: Model, config: Config, names: Names) -> None:
+    """Rules see the imports between components, so one with both ends in the same
+    component would never fire (ADR 0037). A `to` that is also a package outside the
+    project is kept: that is what it means in a rule on the component that wraps it."""
+    external = {n.id for n in model.nodes if n.kind == "external"}
+    prefix = f"{config.path}: " if config.path else ""
+    for f in config.all_forbidden():
+        component = names.whole(f.source)
+        if component != names.whole(f.target) or f.target in external:
+            continue
+        if component in names.components:
+            raise ConfigError(
+                f"{prefix}{_ends(f, config.table)}: both ends are in {component}, and a rule "
+                f"checks the imports between components. Put it in a rules file inside {component}"
+            )
+
+
+def _ends(f: Forbidden, table: str) -> str:
+    """A rule as its file says it: only `forbidden` has a `from` and a `to` there."""
+    if f.origin == "forbidden":
+        return f"[[{table}.forbidden]] from = {f.source!r}, to = {f.target!r}"
+    return f"[{table}.{f.origin}] {f.source!r} and {f.target!r}"
+
+
+def _reject_own_parts(config: Config, names: Names) -> None:
+    """A grant that names parts limits an importer to them (ADR 0018). On the component
+    itself it would limit nothing, as rules do not see the imports inside one."""
+    prefix = f"{config.path}: " if config.path else ""
+    for component, targets in sorted((config.allowed or {}).items()):
+        for name in () if targets == ALL else targets:
+            if names.qualified(name) and owner(name) == component:
+                raise ConfigError(
+                    f"{prefix}[{config.table}.allowed.{component}] names {name!r}, a part of "
+                    f"{component} itself, and a rule checks the imports between components. Say "
+                    f"what {component}'s parts may import in a rules file inside {component}"
+                )
 
 
 def _partial_externals_warnings(edges: Edges, config: Config, table: str) -> list[Notice]:

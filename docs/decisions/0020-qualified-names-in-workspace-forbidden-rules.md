@@ -5,7 +5,8 @@ Date: 2026-10-10 (0.6.0)
 ## Status
 
 Accepted. Fixes GitHub issue #19. Builds on ADR 0013 (a package's public surface) and
-ADR 0018 (qualified names in a single package).
+ADR 0018 (qualified names in a single package). Amended by ADR 0037: a rule with both ends in
+one package is refused.
 
 ## Context
 
