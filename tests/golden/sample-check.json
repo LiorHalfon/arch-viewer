@@ -66,8 +66,8 @@
       "ca": 4,
       "ce": 0,
       "instability": 0.0,
-      "abstractness": 0.333,
-      "distance": 0.667,
+      "abstractness": 0.5,
+      "distance": 0.5,
       "zone": "pain"
     },
     "infra": {

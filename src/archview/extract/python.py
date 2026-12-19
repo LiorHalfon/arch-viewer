@@ -51,6 +51,11 @@ def _facts(files: dict[str, str | None], base: Path) -> dict[str, FileFacts]:
     return facts
 
 
+def _is_bare(file: str | None, facts: FileFacts) -> bool:
+    """An `__init__.py` that only marks a package or re-exports names (ADR 0032)."""
+    return file is not None and Path(file).name == "__init__.py" and not facts.defines
+
+
 def build_model(
     package: str,
     source_root: Path,
@@ -86,6 +91,7 @@ def build_model(
             kind=_kind(module, names, graph),
             file=files[module],
             abstract=module in facts and facts[module].abstract,
+            bare=module in facts and _is_bare(files[module], facts[module]),
         )
         for module in modules
     )

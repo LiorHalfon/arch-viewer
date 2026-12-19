@@ -3,7 +3,8 @@
 - Ca (afferent): distinct modules outside the node that import something inside it.
 - Ce (efferent): distinct modules outside the node that something inside it imports.
 - I = Ce / (Ca + Ce), instability; undefined when the node has no dependencies at all.
-- A = abstract modules / modules, abstractness.
+- A = abstract modules / modules, abstractness. A bare `__init__.py` is not counted: it
+  holds no code that could be abstract (ADR 0032).
 - D = |A + I - 1|, distance from the main sequence.
 
 Zone: `main_sequence` when D <= threshold; otherwise `pain` (concrete and stable,

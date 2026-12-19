@@ -17,7 +17,9 @@ class Node:
     """One package or module, or an external package squashed into one node.
 
     `parent` is None for the project root and for externals. `abstract` means the
-    module defines an abstraction for other code to depend on (A9).
+    module defines an abstraction for other code to depend on (A9). `bare` means the
+    file only marks a package or re-exports names, as most `__init__.py` files do, so
+    abstractness leaves it out (ADR 0032).
     """
 
     id: str
@@ -25,6 +27,7 @@ class Node:
     kind: Kind
     file: str | None = None
     abstract: bool = False
+    bare: bool = False
 
 
 @dataclass(frozen=True, slots=True)
