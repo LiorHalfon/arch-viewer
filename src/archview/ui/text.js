@@ -18,7 +18,7 @@ export function cycleText(cycle, short) {
   return names.length === 2 ? `${names[0]} → ${names[1]} → ${names[0]}` : `tangle of ${names.length}: ${names.join(", ")}`;
 }
 
-export const WARNING_LABELS = { dynamic_import: "dynamic import", unresolved_import: "unresolved import" };
+export const WARNING_LABELS = { dynamic_import: "dynamic import", unresolved_import: "unresolved import", unreadable_file: "unreadable file" };
 
 // "2 dynamic imports · 1 unresolved import", kinds in name order.
 export function warningSummary(warnings) {

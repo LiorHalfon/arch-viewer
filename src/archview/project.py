@@ -15,7 +15,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from archview.extract import typescript
-from archview.extract.discover import find_packages
+from archview.extract.discover import find_named, find_packages, has_init, top_package
+from archview.extract.errors import ExtractionError
 from archview.extract.python import build_model
 from archview.model.filter import scoped_model, without_files
 from archview.model.graph import Model
@@ -63,6 +64,19 @@ class Project:
     config: Config
     config_path: Path | None
     model: Model
+    opened: str | None = None  # the package inside `package` that the path is (ADR 0034)
+
+
+@dataclass(frozen=True, slots=True)
+class Location:
+    """The project a path stands for. For a package's folder, or one inside it, that is
+    the folder the package is imported from, the package's name, and in `folder` the id of
+    the folder itself (ADR 0034)."""
+
+    repo: Path
+    package: str | None = None
+    language: str | None = None
+    folder: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +89,33 @@ class Scope:
     config: Config
 
 
+def locate(
+    path: Path,
+    package: str | None = None,
+    config_path: Path | None = None,
+    config: Config | None = None,
+    language: str | None = None,
+    tsconfig: str | None = None,
+) -> Location:
+    """The project `path` stands for: `path` itself, unless it is a Python package's folder."""
+    here = Path(path).expanduser().resolve()
+    if not here.is_dir():
+        raise ProjectError(f"{here} is not a directory")
+    as_given = Location(here, package, language)
+    own = find_config(here)
+    if config is None:
+        rules = config_path or own
+        config = load_config(rules) if rules else Config()
+    top = top_package(here)
+    if top is None or _language(here, config, language, tsconfig) == "typescript":
+        return as_given
+    if (package or config.package) not in (None, top.name) or (own and here == top):
+        return as_given  # its rules, or --package, name a package it holds
+    root = top.parent
+    repo = root.parent if root.name == "src" else root
+    return Location(repo, top.name, "python", ".".join(here.relative_to(root).parts))
+
+
 def open_project(
     repo: Path,
     package: str | None = None,
@@ -83,28 +124,51 @@ def open_project(
     language: str | None = None,
     tsconfig: str | None = None,
 ) -> Project:
-    """Analyse `repo` with the rules at `config_path`, found in the repo, or given as `config`."""
-    repo = Path(repo).expanduser().resolve()
-    if not repo.is_dir():
-        raise ProjectError(f"{repo} is not a directory")
-    path = config_path or find_config(repo)
+    """Analyse `repo` with the rules at `config_path`, found in the repo, or given as `config`.
+
+    A package's own folder, or one inside it, opens the project that holds the package."""
+    at = locate(repo, package, config_path, config, language, tsconfig)
+    path = config_path or find_config(at.repo)
+    if at.folder and path and path == neighbours_rules(at):
+        path = None
     if config is None:
         config = load_config(path) if path else Config()
     tsconfig = tsconfig or config.tsconfig
-    if _language(repo, config, language, tsconfig) == "typescript":
-        model = _typescript_model(repo, config, package or config.package, tsconfig)
-        return Project(
-            repo, model.project, repo, config, path, without_files(model, config.exclude)
-        )
-    packages = _packages(repo, config)
-    name = _choose(packages, repo, package or config.package)
+    if _language(at.repo, config, at.language, tsconfig) == "typescript":
+        model = _typescript_model(at.repo, config, at.package or config.package, tsconfig)
+        kept = without_files(model, config.exclude)
+        return Project(at.repo, model.project, at.repo, config, path, kept)
+    name, packages = _python_packages(at, config)
     extra = (
         tuple(sorted((n, root) for n, root in packages.items() if n != name))
         if config.source_roots
         else ()
     )
-    model = build_model(name, packages[name], relative_to=repo, extra=extra)
-    return Project(repo, name, packages[name], config, path, without_files(model, config.exclude))
+    try:
+        model = build_model(name, packages[name], relative_to=at.repo, extra=extra)
+    except ExtractionError as error:
+        raise ProjectError(str(error)) from None
+    model = without_files(model, config.exclude)
+    inside = at.folder != name and any(node.id == at.folder for node in model.nodes)
+    opened = at.folder if inside else None
+    return Project(at.repo, name, packages[name], config, path, model, opened)
+
+
+def neighbours_rules(at: Location) -> Path | None:
+    """The rules file in `at.repo` when it rules another package than `at.package`: the
+    `archview.toml` beside `tests/` is about the code it tests."""
+    path = find_config(at.repo)
+    if path is None or at.package is None:
+        return None
+    config = load_config(path)
+    if (
+        config.workspace is None
+        and _language(at.repo, config, None, config.tsconfig) == "python"
+        and config.package in (None, at.package)
+        and at.package in _packages(at.repo, config)
+    ):
+        return None
+    return path
 
 
 def _language(repo: Path, config: Config, asked: str | None, tsconfig: str | None) -> str:
@@ -140,6 +204,27 @@ def _packages(repo: Path, config: Config) -> dict[str, Path]:
     return found
 
 
+def _python_packages(at: Location, config: Config) -> tuple[str, dict[str, Path]]:
+    """The package to analyse, and where each package found is imported from."""
+    packages = _packages(at.repo, config)
+    asked = at.package or config.package
+    if not config.source_roots:
+        packages |= _not_searched_for(at.repo, asked, packages)
+    return _choose(packages, at.repo, asked), packages
+
+
+def _not_searched_for(repo: Path, asked: str | None, found: dict[str, Path]) -> dict[str, Path]:
+    """A package the search skips but `asked` names; or the repo's own folder, when it is
+    a package and nothing else answers."""
+    if asked in found or (asked is None and found):
+        return {}
+    if asked and (root := find_named(repo, asked)):
+        return {asked: root}
+    if asked in (None, repo.name) and has_init(repo) and "." not in repo.name:
+        return {repo.name: repo.parent}
+    return {}
+
+
 def _choose(packages: dict[str, Path], repo: Path, asked: str | None) -> str:
     names = ", ".join(sorted(packages)) or "none"
     if asked is not None:
@@ -147,7 +232,9 @@ def _choose(packages: dict[str, Path], repo: Path, asked: str | None) -> str:
             raise ProjectError(f"no package {asked!r} in {repo} (found: {names})")
         return asked
     if not packages:
-        raise ProjectError(f"no Python package found in {repo}")
+        raise ProjectError(
+            f"no Python package (a folder with .py files) and no tsconfig.json in {repo}"
+        )
     if len(packages) > 1:
         raise SeveralPackages(f"several packages in {repo} ({names}); pick one with --package")
     return next(iter(packages))

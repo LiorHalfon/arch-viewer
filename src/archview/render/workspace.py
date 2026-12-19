@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from archview.render.check import RED, RESET, report_to_dict, report_to_text
+from archview.render.check import RED, RESET, but_unread, report_to_dict, report_to_text
 from archview.rules.check import Report, WorkspaceReport
 
 BETWEEN = "between packages"
@@ -55,7 +55,8 @@ def _body(report: Report, color: bool) -> list[str]:
 
 def _total(report: WorkspaceReport, sections: list[tuple[str, Report]], color: bool) -> str:
     if not report.failed:
-        return f"ok: {report.name}, {_summary(report)}, no failing problems"
+        unread = but_unread(sum(section.unread for _, section in sections))
+        return f"ok: {report.name}, {_summary(report)}, no failing problems{unread}"
     failing = sum(section.failing for _, section in sections)
     return _paint(RED, f"{_plural(failing, 'problem')}. exit 1", color)
 
