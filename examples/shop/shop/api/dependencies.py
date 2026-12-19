@@ -1,10 +1,10 @@
-"""What the routers are handed: the store, the payment provider and analytics main chose."""
+"""What the routers are handed: the store, the payment provider and the tracker main chose."""
 
 from typing import Annotated
 
 from fastapi import Depends, Request
 
-from shop.analytics.posthog import PostHogAnalytics
+from shop.api.tracking import Tracker
 from shop.orders.gateway import PaymentGateway
 from shop.orders.store import OrderStore
 
@@ -17,8 +17,8 @@ def gateway(request: Request) -> PaymentGateway:
     return request.app.state.gateway
 
 
-def analytics(request: Request) -> PostHogAnalytics:
-    return request.app.state.analytics
+def tracker(request: Request) -> Tracker:
+    return request.app.state.tracker
 
 
 def visitor(request: Request) -> str:
@@ -28,5 +28,5 @@ def visitor(request: Request) -> str:
 
 Store = Annotated[OrderStore, Depends(store)]
 Gateway = Annotated[PaymentGateway, Depends(gateway)]
-Analytics = Annotated[PostHogAnalytics, Depends(analytics)]
+Tracking = Annotated[Tracker, Depends(tracker)]
 Visitor = Annotated[str, Depends(visitor)]

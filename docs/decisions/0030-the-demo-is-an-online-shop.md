@@ -70,3 +70,19 @@ role has to be plain from its name and its imports.
   describes the pizzeria until a release after this change.
 - The metrics now show something worth reading: `analytics` is in the zone of pain,
   because five modules import it directly and it offers no interface.
+
+## Amendment, 2026-12-19: the API owns the tracking interface
+
+The API imported `analytics` in four modules, for the `PostHogAnalytics` type and the
+event names. Lior asked for the API to own what is tracked, and `analytics` only how and
+with which service.
+
+- `api/tracking.py` holds the event names the API records and a `Tracker` interface
+  (`track`, `visitors`). `PostHogAnalytics` implements it, and `main` wires it in, the way
+  `db` and `payments` implement the business rules' interfaces.
+- The arrow turns round: `analytics = ["api"]` and `api = ["orders", "reports"]`. The
+  reasons to change follow: `analytics` changes with how we track or the service we track
+  with, `api` with the web API, what we track, or the web framework.
+- `analytics` leaves D = 1.00 for 0.50, imported only by `main`.
+- If more components come to need tracking, the interface would move to a component of
+  its own that they all import, and `analytics` would still own only the how.

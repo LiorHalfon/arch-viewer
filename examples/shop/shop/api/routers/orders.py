@@ -4,9 +4,9 @@ from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException
 
-from shop.analytics import events
-from shop.api.dependencies import Analytics, Gateway, Store, Visitor
+from shop.api.dependencies import Gateway, Store, Tracking, Visitor
 from shop.api.schemas import OrderIn, OrderOut, SavedOrderOut
+from shop.api.tracking import ORDER_PLACED
 from shop.orders.checkout.cart import Cart
 from shop.orders.gateway import PaymentDeclined
 from shop.orders.place_order import place_order
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/orders", tags=["orders"])
 
 @router.post("", status_code=201)
 def create(
-    body: OrderIn, store: Store, gateway: Gateway, analytics: Analytics, visitor: Visitor
+    body: OrderIn, store: Store, gateway: Gateway, tracker: Tracking, visitor: Visitor
 ) -> OrderOut:
     cart = Cart()
     try:
@@ -29,7 +29,7 @@ def create(
         raise HTTPException(404, str(unknown)) from unknown
     except PaymentDeclined as declined:
         raise HTTPException(402, str(declined)) from declined
-    analytics.track(visitor, events.ORDER_PLACED, {"total": order.total})
+    tracker.track(visitor, ORDER_PLACED, {"total": order.total})
     return OrderOut(id=order.id, total=order.total, receipt=receipt)
 
 

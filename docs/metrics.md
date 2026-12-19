@@ -17,8 +17,8 @@ On the demo in `examples/shop`:
 
 ```
 component  Ca  Ce  I     A     D     zone
-analytics  5   0   0.00  0.00  1.00  pain
-api        1   9   0.90  0.00  0.10  main_sequence
+analytics  1   1   0.50  0.00  0.50  pain
+api        2   7   0.78  0.10  0.12  main_sequence
 db         1   2   0.67  0.00  0.33  pain
 main       0   6   1.00  0.00  0.00  main_sequence
 orders     9   0   0.00  0.15  0.85  pain
@@ -88,12 +88,12 @@ ignore = ["orders"]        # components fail_on_zones leaves alone
 In the shop, `orders` is in the zone of pain at D = 0.85: 9 modules import the
 business rules, they import nothing, and only 2 of their 13 modules are interfaces
 (A = 0.15). That is expected of business rules, which change rarely; the two interfaces
-are where the database and the payment provider plug in. `analytics` is there too, at
-D = 1.00, and that one is a warning: 5 modules import it directly and it offers no
-interface to import instead, so a change to it can reach all 5. `db`, `payments` and
-`reports` sit just inside the zone, at D = 0.33 to 0.50: each is imported once and offers
-no abstraction to import instead. `api` and `main` are on the main sequence: unstable
-and concrete, the top of the app, where change belongs. Nothing here is in the zone of
+are where the database and the payment provider plug in. `analytics`, `db`, `payments`
+and `reports` sit just inside the zone, at D = 0.33 to 0.50: each is imported once and
+offers no abstraction to import instead. `analytics` used to sit at D = 1.00, when 5
+modules of the API imported it directly; now it implements the API's `Tracker` interface
+and only `main` imports it. `api` and `main` are on the main sequence: unstable and
+mostly concrete, the top of the app, where change belongs. Nothing here is in the zone of
 uselessness; that takes abstract code that nothing imports.
 
 ## Modules, not classes

@@ -4,123 +4,123 @@ export type Line = { source: string; target: string; label: string; x: number; y
 export type Drawing = { svg: string; width: number; height: number; boxes: Record<string, Box>; lines: Line[] };
 export const views: Record<string, Drawing> = {
  "shop": {
-  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 528.92 391.20\" width=\"528.92\" height=\"391.20\" font-family=\"Helvetica, Arial, sans-serif\"><rect x=\"0\" y=\"0\" width=\"528.92\" height=\"391.20\" fill=\"#ffffff\"/><g class=\"edge\" data-source=\"shop.api\" data-target=\"shop.analytics\" data-count=\"4\" role=\"img\" aria-label=\"api imports analytics: 4 imports (shop.api → shop.analytics)\"><title>api imports analytics: 4 imports (shop.api → shop.analytics)</title><path class=\"line\" d=\"M171.16,154.88C186.03,173.49 208.22,201.26 224.93,222.17\" stroke-width=\"2.11\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"231.94,230.96 221.36,225.01 228.5,219.33\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"206.75\" y=\"192.8\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">4</text></g><g class=\"edge\" data-source=\"shop.api\" data-target=\"shop.orders\" data-count=\"8\" role=\"img\" aria-label=\"api imports orders: 8 imports (shop.api → shop.orders)\"><title>api imports orders: 8 imports (shop.api → shop.orders)</title><path class=\"line\" d=\"M155.33,154.83C156.55,182.69 161.4,233.83 179.95,272.8C192.4,298.94 213.83,323.62 231.8,341.48\" stroke-width=\"2.67\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"239.77,349.19 228.42,344.98 235.18,337.98\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"182.46\" y=\"252\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">8</text></g><g class=\"edge\" data-source=\"shop.api\" data-target=\"shop.reports\" data-count=\"2\" role=\"img\" aria-label=\"api imports reports: 2 imports (shop.api → shop.reports)\"><title>api imports reports: 2 imports (shop.api → shop.reports)</title><path class=\"line\" d=\"M135.8,154.88C118.05,173.65 91.49,201.76 71.67,222.74\" stroke-width=\"1.56\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"63.9,230.96 68.58,219.82 74.76,225.66\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"105.76\" y=\"192.8\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">2</text></g><g class=\"edge\" data-source=\"shop.db\" data-target=\"shop.orders\" data-count=\"4\" role=\"img\" aria-label=\"db imports orders: 4 imports (shop.db → shop.orders)\"><title>db imports orders: 4 imports (shop.db → shop.orders)</title><path class=\"line\" d=\"M352.08,154.59C343.89,181.74 328.1,231.62 310.96,272.8C301.47,295.6 289.02,320.54 279.18,339.36\" stroke-width=\"2.11\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"273.87,349.41 275.15,337.23 283.21,341.5\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"329.45\" y=\"252\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">4</text></g><g class=\"edge\" data-source=\"shop.main\" data-target=\"shop.analytics\" data-count=\"1\" role=\"img\" aria-label=\"main imports analytics: 1 import (shop.main → shop.analytics)\"><title>main imports analytics: 1 import (shop.main → shop.analytics)</title><path class=\"line\" d=\"M297.81,36.82C288.67,76.11 266.67,170.61 255.2,219.9\" stroke-width=\"1.00\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"252.65,230.83 251.35,219 259.05,220.8\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"281.94\" y=\"133.6\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">1</text></g><g class=\"edge\" data-source=\"shop.main\" data-target=\"shop.api\" data-count=\"1\" role=\"img\" aria-label=\"main imports api: 1 import (shop.main → shop.api)\"><title>main imports api: 1 import (shop.main → shop.api)</title><path class=\"line\" d=\"M278.99,36.75C255.12,55.2 217.47,84.29 189.91,105.59\" stroke-width=\"1.00\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"180.99,112.49 187.49,102.47 192.33,108.71\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"235.37\" y=\"74.4\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">1</text></g><g class=\"edge\" data-source=\"shop.main\" data-target=\"shop.db\" data-count=\"2\" role=\"img\" aria-label=\"main imports db: 2 imports (shop.main → shop.db)\"><title>main imports db: 2 imports (shop.main → shop.db)</title><path class=\"line\" d=\"M310.71,36.75C319.35,54.29 332.74,81.45 343.06,102.38\" stroke-width=\"1.56\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"348.14,112.68 339.24,104.26 346.88,100.5\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"334.14\" y=\"74.4\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">2</text></g><g class=\"edge\" data-source=\"shop.main\" data-target=\"shop.payments\" data-count=\"2\" role=\"img\" aria-label=\"main imports payments: 2 imports (shop.main → shop.payments)\"><title>main imports payments: 2 imports (shop.main → shop.payments)</title><path class=\"line\" d=\"M329.6,36.25C359.6,54.98 407.82,85.08 442.39,106.65\" stroke-width=\"1.56\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"451.75,112.5 440.13,110.26 444.65,103.04\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"400.92\" y=\"74.4\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">2</text></g><g class=\"edge abstract\" data-source=\"shop.payments\" data-target=\"shop.orders\" data-count=\"2\" data-status=\"abstract\" role=\"img\" aria-label=\"payments imports orders: 2 imports, to an abstraction (shop.payments → shop.orders)\"><title>payments imports orders: 2 imports, to an abstraction (shop.payments → shop.orders)</title><path class=\"line\" d=\"M467.4,154.66C438.84,188.91 377.97,260.44 321.96,316.6C313.59,325 304.16,333.73 295.34,341.61\" stroke-width=\"1.56\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"286.78,349.18 292.52,338.43 298.16,344.8\" fill=\"#ffffff\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"402.84\" y=\"252\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">2</text></g><g class=\"edge\" data-source=\"shop.reports\" data-target=\"shop.orders\" data-count=\"1\" role=\"img\" aria-label=\"reports imports orders: 1 import (shop.reports → shop.orders)\"><title>reports imports orders: 1 import (shop.reports → shop.orders)</title><path class=\"line\" d=\"M68.02,273.2C84.26,286.72 106.94,304.24 128.95,316.6C152.21,329.66 179.35,341 203.1,349.79\" stroke-width=\"1.00\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"213.75,353.65 201.76,353.51 204.44,346.08\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"131.46\" y=\"311.2\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">1</text></g><g class=\"node package zone-pain\" data-id=\"shop.analytics\" data-kind=\"package\" role=\"img\" aria-label=\"analytics (package shop.analytics, 3 modules): imports nothing here; 2 components here import it (5 imports). In the zone of pain.\"><rect class=\"shape\" x=\"203\" y=\"231.2\" width=\"89.91\" height=\"41.6\" rx=\"2\" fill=\"#eda100\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"199\" y=\"239.1\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#eda100\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"199\" y=\"259.9\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#eda100\" stroke=\"#7a93ad\" stroke-width=\"1\"/><text class=\"name\" x=\"247.96\" y=\"248.5\" text-anchor=\"middle\" fill=\"#1d232b\" font-size=\"14\">analytics</text><text class=\"sub\" x=\"247.96\" y=\"265.3\" text-anchor=\"middle\" fill=\"#1d232b\" fill-opacity=\".75\" font-size=\"14\">(3 modules)</text></g><g class=\"node package\" data-id=\"shop.api\" data-kind=\"package\" role=\"img\" aria-label=\"api (package shop.api, 9 modules): imports 3 components here (14 imports); 1 component here imports it.\"><rect class=\"shape\" x=\"110\" y=\"112.8\" width=\"89.91\" height=\"41.6\" rx=\"2\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"106\" y=\"120.7\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"106\" y=\"141.5\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><text class=\"name\" x=\"154.96\" y=\"130.1\" text-anchor=\"middle\" fill=\"#1d232b\" font-size=\"14\">api</text><text class=\"sub\" x=\"154.96\" y=\"146.9\" text-anchor=\"middle\" fill=\"#1d232b\" fill-opacity=\".75\" font-size=\"14\">(9 modules)</text></g><g class=\"node package zone-pain\" data-id=\"shop.db\" data-kind=\"package\" role=\"img\" aria-label=\"db (package shop.db, 3 modules): imports 1 component here (4 imports); 1 component here imports it (2 imports). In the zone of pain.\"><rect class=\"shape\" x=\"313\" y=\"112.8\" width=\"89.91\" height=\"41.6\" rx=\"2\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"309\" y=\"120.7\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"309\" y=\"141.5\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><text class=\"name\" x=\"357.96\" y=\"130.1\" text-anchor=\"middle\" fill=\"#1d232b\" font-size=\"14\">db</text><text class=\"sub\" x=\"357.96\" y=\"146.9\" text-anchor=\"middle\" fill=\"#1d232b\" fill-opacity=\".75\" font-size=\"14\">(3 modules)</text></g><g class=\"node module\" data-id=\"shop.main\" data-kind=\"module\" role=\"img\" aria-label=\"main (module shop.main): imports 4 components here (6 imports); nothing here imports it.\"><rect class=\"shape\" x=\"274.96\" y=\"0\" width=\"54\" height=\"36\" rx=\"6\" fill=\"#2771cc\" stroke=\"#9aa6b4\" stroke-width=\"2\"/><text class=\"name\" x=\"301.96\" y=\"22.9\" text-anchor=\"middle\" fill=\"#ffffff\" font-size=\"14\">main</text></g><g class=\"node package tangled zone-pain\" data-id=\"shop.orders\" data-kind=\"package\" role=\"img\" aria-label=\"orders (package shop.orders, 13 modules): imports nothing here; 4 components here import it (15 imports). Has a cycle inside. In the zone of pain.\"><rect class=\"shape\" x=\"214.11\" y=\"349.6\" width=\"97.7\" height=\"41.6\" rx=\"2\" fill=\"#eda100\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"210.11\" y=\"357.5\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#eda100\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"210.11\" y=\"378.3\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#eda100\" stroke=\"#7a93ad\" stroke-width=\"1\"/><text class=\"name\" x=\"262.96\" y=\"366.9\" text-anchor=\"middle\" fill=\"#c62828\" font-size=\"14\" font-weight=\"600\" stroke=\"#ffffff\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">orders ⟲</text><text class=\"sub\" x=\"262.96\" y=\"383.7\" text-anchor=\"middle\" fill=\"#1d232b\" fill-opacity=\".75\" font-size=\"14\">(13 modules)</text></g><g class=\"node package zone-pain\" data-id=\"shop.payments\" data-kind=\"package\" role=\"img\" aria-label=\"payments (package shop.payments, 3 modules): imports 1 component here (2 imports); 1 component here imports it (2 imports). In the zone of pain.\"><rect class=\"shape\" x=\"439\" y=\"112.8\" width=\"89.91\" height=\"41.6\" rx=\"2\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"435\" y=\"120.7\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"435\" y=\"141.5\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><text class=\"name\" x=\"483.96\" y=\"130.1\" text-anchor=\"middle\" fill=\"#1d232b\" font-size=\"14\">payments</text><text class=\"sub\" x=\"483.96\" y=\"146.9\" text-anchor=\"middle\" fill=\"#1d232b\" fill-opacity=\".75\" font-size=\"14\">(3 modules)</text></g><g class=\"node package zone-pain\" data-id=\"shop.reports\" data-kind=\"package\" role=\"img\" aria-label=\"reports (package shop.reports, 3 modules): imports 1 component here; 1 component here imports it (2 imports). In the zone of pain.\"><rect class=\"shape\" x=\"0\" y=\"231.2\" width=\"89.91\" height=\"41.6\" rx=\"2\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"-4\" y=\"239.1\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"-4\" y=\"259.9\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><text class=\"name\" x=\"44.96\" y=\"248.5\" text-anchor=\"middle\" fill=\"#1d232b\" font-size=\"14\">reports</text><text class=\"sub\" x=\"44.96\" y=\"265.3\" text-anchor=\"middle\" fill=\"#1d232b\" fill-opacity=\".75\" font-size=\"14\">(3 modules)</text></g></svg>",
-  "width": 528.92,
-  "height": 391.2,
+  "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 418.92 509.60\" width=\"418.92\" height=\"509.60\" font-family=\"Helvetica, Arial, sans-serif\"><rect x=\"0\" y=\"0\" width=\"418.92\" height=\"509.60\" fill=\"#ffffff\"/><g class=\"edge abstract\" data-source=\"shop.analytics\" data-target=\"shop.api\" data-count=\"1\" data-status=\"abstract\" role=\"img\" aria-label=\"analytics imports api: 1 import, to an abstraction (shop.analytics → shop.api)\"><title>analytics imports api: 1 import, to an abstraction (shop.analytics → shop.api)</title><path class=\"line\" d=\"M244.13,154.88C240.74,172.82 235.73,199.28 231.84,219.9\" stroke-width=\"1.00\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"229.75,230.96 227.96,219.17 235.72,220.63\" fill=\"#ffffff\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"240.12\" y=\"192.8\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">1</text></g><g class=\"edge\" data-source=\"shop.api\" data-target=\"shop.orders\" data-count=\"8\" role=\"img\" aria-label=\"api imports orders: 8 imports (shop.api → shop.orders)\"><title>api imports orders: 8 imports (shop.api → shop.orders)</title><path class=\"line\" d=\"M228.52,273.02C233.75,314 245.73,407.71 251.98,456.68\" stroke-width=\"2.67\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"253.41,467.83 247.15,457.3 256.81,456.06\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"245.95\" y=\"370.4\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">8</text></g><g class=\"edge\" data-source=\"shop.api\" data-target=\"shop.reports\" data-count=\"2\" role=\"img\" aria-label=\"api imports reports: 2 imports (shop.api → shop.reports)\"><title>api imports reports: 2 imports (shop.api → shop.reports)</title><path class=\"line\" d=\"M216.03,273.28C207.12,291.47 193.92,318.42 183.77,339.16\" stroke-width=\"1.56\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"178.77,349.36 179.95,337.29 187.59,341.03\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"201.67\" y=\"311.2\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">2</text></g><g class=\"edge\" data-source=\"shop.db\" data-target=\"shop.orders\" data-count=\"4\" role=\"img\" aria-label=\"db imports orders: 4 imports (shop.db → shop.orders)\"><title>db imports orders: 4 imports (shop.db → shop.orders)</title><path class=\"line\" d=\"M44.83,154.64C45.5,200.74 52.78,316.08 105.96,391.2C128.57,423.14 165.39,447.08 196.89,463.14\" stroke-width=\"2.11\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"206.91,468.07 194.87,467.23 198.91,459.04\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"71.61\" y=\"311.2\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">4</text></g><g class=\"edge\" data-source=\"shop.main\" data-target=\"shop.analytics\" data-count=\"1\" role=\"img\" aria-label=\"main imports analytics: 1 import (shop.main → shop.analytics)\"><title>main imports analytics: 1 import (shop.main → shop.analytics)</title><path class=\"line\" d=\"M200.71,36.75C209.35,54.29 222.74,81.45 233.06,102.38\" stroke-width=\"1.00\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"238.14,112.68 229.52,104.13 236.6,100.63\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"224.14\" y=\"74.4\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">1</text></g><g class=\"edge\" data-source=\"shop.main\" data-target=\"shop.api\" data-count=\"1\" role=\"img\" aria-label=\"main imports api: 1 import (shop.main → shop.api)\"><title>main imports api: 1 import (shop.main → shop.api)</title><path class=\"line\" d=\"M186.94,36.76C180.33,62.86 170.59,112.97 179.95,154.4C185.28,177.99 197.09,202.56 207.4,221.02\" stroke-width=\"1.00\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"213.09,230.87 203.98,223 210.82,219.04\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"182.46\" y=\"133.6\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">1</text></g><g class=\"edge\" data-source=\"shop.main\" data-target=\"shop.db\" data-count=\"2\" role=\"img\" aria-label=\"main imports db: 2 imports (shop.main → shop.db)\"><title>main imports db: 2 imports (shop.main → shop.db)</title><path class=\"line\" d=\"M168.99,36.75C145.12,55.2 107.47,84.29 79.91,105.59\" stroke-width=\"1.56\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"70.98,112.49 77.31,102.22 82.51,108.96\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"125.37\" y=\"74.4\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">2</text></g><g class=\"edge\" data-source=\"shop.main\" data-target=\"shop.payments\" data-count=\"2\" role=\"img\" aria-label=\"main imports payments: 2 imports (shop.main → shop.payments)\"><title>main imports payments: 2 imports (shop.main → shop.payments)</title><path class=\"line\" d=\"M219.6,36.25C249.6,54.98 297.82,85.08 332.39,106.65\" stroke-width=\"1.56\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"341.75,112.5 330.13,110.26 334.65,103.04\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"290.92\" y=\"74.4\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">2</text></g><g class=\"edge abstract\" data-source=\"shop.payments\" data-target=\"shop.orders\" data-count=\"2\" data-status=\"abstract\" role=\"img\" aria-label=\"payments imports orders: 2 imports, to an abstraction (shop.payments → shop.orders)\"><title>payments imports orders: 2 imports, to an abstraction (shop.payments → shop.orders)</title><path class=\"line\" d=\"M367.94,154.79C353.36,203.39 314.54,330.58 276.96,435C274.36,442.21 271.41,449.91 268.55,457.13\" stroke-width=\"1.56\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"264.35,467.61 264.6,455.55 272.5,458.72\" fill=\"#ffffff\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"322.38\" y=\"311.2\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">2</text></g><g class=\"edge\" data-source=\"shop.reports\" data-target=\"shop.orders\" data-count=\"1\" role=\"img\" aria-label=\"reports imports orders: 1 import (shop.reports → shop.orders)\"><title>reports imports orders: 1 import (shop.reports → shop.orders)</title><path class=\"line\" d=\"M184.11,391.68C197.96,410.2 218.6,437.81 234.2,458.69\" stroke-width=\"1.00\" fill=\"none\" stroke=\"#6b7785\"/><polygon class=\"arrow\" points=\"240.98,467.76 231.04,461.06 237.36,456.33\" fill=\"#6b7785\" stroke=\"#6b7785\" stroke-width=\"1\"/><text class=\"count\" x=\"217.57\" y=\"429.6\" dy=\".35em\" text-anchor=\"middle\" fill=\"#5f6b7a\" font-size=\"10\" stroke=\"#f6f7f9\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">1</text></g><g class=\"node package zone-pain\" data-id=\"shop.analytics\" data-kind=\"package\" role=\"img\" aria-label=\"analytics (package shop.analytics, 2 modules): imports 1 component here; 1 component here imports it. In the zone of pain.\"><rect class=\"shape\" x=\"203\" y=\"112.8\" width=\"89.91\" height=\"41.6\" rx=\"2\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"199\" y=\"120.7\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"199\" y=\"141.5\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><text class=\"name\" x=\"247.96\" y=\"130.1\" text-anchor=\"middle\" fill=\"#1d232b\" font-size=\"14\">analytics</text><text class=\"sub\" x=\"247.96\" y=\"146.9\" text-anchor=\"middle\" fill=\"#1d232b\" fill-opacity=\".75\" font-size=\"14\">(2 modules)</text></g><g class=\"node package\" data-id=\"shop.api\" data-kind=\"package\" role=\"img\" aria-label=\"api (package shop.api, 10 modules): imports 2 components here (10 imports); 2 components here import it.\"><rect class=\"shape\" x=\"177.11\" y=\"231.2\" width=\"97.7\" height=\"41.6\" rx=\"2\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"173.11\" y=\"239.1\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"173.11\" y=\"259.9\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><text class=\"name\" x=\"225.96\" y=\"248.5\" text-anchor=\"middle\" fill=\"#1d232b\" font-size=\"14\">api</text><text class=\"sub\" x=\"225.96\" y=\"265.3\" text-anchor=\"middle\" fill=\"#1d232b\" fill-opacity=\".75\" font-size=\"14\">(10 modules)</text></g><g class=\"node package zone-pain\" data-id=\"shop.db\" data-kind=\"package\" role=\"img\" aria-label=\"db (package shop.db, 3 modules): imports 1 component here (4 imports); 1 component here imports it (2 imports). In the zone of pain.\"><rect class=\"shape\" x=\"0\" y=\"112.8\" width=\"89.91\" height=\"41.6\" rx=\"2\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"-4\" y=\"120.7\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"-4\" y=\"141.5\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><text class=\"name\" x=\"44.96\" y=\"130.1\" text-anchor=\"middle\" fill=\"#1d232b\" font-size=\"14\">db</text><text class=\"sub\" x=\"44.96\" y=\"146.9\" text-anchor=\"middle\" fill=\"#1d232b\" fill-opacity=\".75\" font-size=\"14\">(3 modules)</text></g><g class=\"node module\" data-id=\"shop.main\" data-kind=\"module\" role=\"img\" aria-label=\"main (module shop.main): imports 4 components here (6 imports); nothing here imports it.\"><rect class=\"shape\" x=\"164.96\" y=\"0\" width=\"54\" height=\"36\" rx=\"6\" fill=\"#2771cc\" stroke=\"#9aa6b4\" stroke-width=\"2\"/><text class=\"name\" x=\"191.96\" y=\"22.9\" text-anchor=\"middle\" fill=\"#ffffff\" font-size=\"14\">main</text></g><g class=\"node package tangled zone-pain\" data-id=\"shop.orders\" data-kind=\"package\" role=\"img\" aria-label=\"orders (package shop.orders, 13 modules): imports nothing here; 4 components here import it (15 imports). Has a cycle inside. In the zone of pain.\"><rect class=\"shape\" x=\"207.11\" y=\"468\" width=\"97.7\" height=\"41.6\" rx=\"2\" fill=\"#eda100\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"203.11\" y=\"475.9\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#eda100\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"203.11\" y=\"496.7\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#eda100\" stroke=\"#7a93ad\" stroke-width=\"1\"/><text class=\"name\" x=\"255.96\" y=\"485.3\" text-anchor=\"middle\" fill=\"#c62828\" font-size=\"14\" font-weight=\"600\" stroke=\"#ffffff\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">orders ⟲</text><text class=\"sub\" x=\"255.96\" y=\"502.1\" text-anchor=\"middle\" fill=\"#1d232b\" fill-opacity=\".75\" font-size=\"14\">(13 modules)</text></g><g class=\"node package zone-pain\" data-id=\"shop.payments\" data-kind=\"package\" role=\"img\" aria-label=\"payments (package shop.payments, 3 modules): imports 1 component here (2 imports); 1 component here imports it (2 imports). In the zone of pain.\"><rect class=\"shape\" x=\"329\" y=\"112.8\" width=\"89.91\" height=\"41.6\" rx=\"2\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"325\" y=\"120.7\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"325\" y=\"141.5\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><text class=\"name\" x=\"373.96\" y=\"130.1\" text-anchor=\"middle\" fill=\"#1d232b\" font-size=\"14\">payments</text><text class=\"sub\" x=\"373.96\" y=\"146.9\" text-anchor=\"middle\" fill=\"#1d232b\" fill-opacity=\".75\" font-size=\"14\">(3 modules)</text></g><g class=\"node package zone-pain\" data-id=\"shop.reports\" data-kind=\"package\" role=\"img\" aria-label=\"reports (package shop.reports, 3 modules): imports 1 component here; 1 component here imports it (2 imports). In the zone of pain.\"><rect class=\"shape\" x=\"124\" y=\"349.6\" width=\"89.91\" height=\"41.6\" rx=\"2\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"120\" y=\"357.5\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><rect class=\"shape tab\" x=\"120\" y=\"378.3\" width=\"8\" height=\"5\" rx=\"1\" fill=\"#1baf7a\" stroke=\"#7a93ad\" stroke-width=\"1\"/><text class=\"name\" x=\"168.96\" y=\"366.9\" text-anchor=\"middle\" fill=\"#1d232b\" font-size=\"14\">reports</text><text class=\"sub\" x=\"168.96\" y=\"383.7\" text-anchor=\"middle\" fill=\"#1d232b\" fill-opacity=\".75\" font-size=\"14\">(3 modules)</text></g></svg>",
+  "width": 418.92,
+  "height": 509.6,
   "boxes": {
    "shop.analytics": {
     "x": 203,
-    "y": 231.2,
-    "w": 89.91,
-    "h": 41.6
-   },
-   "shop.api": {
-    "x": 110,
     "y": 112.8,
     "w": 89.91,
     "h": 41.6
    },
+   "shop.api": {
+    "x": 177.11,
+    "y": 231.2,
+    "w": 97.7,
+    "h": 41.6
+   },
    "shop.db": {
-    "x": 313,
+    "x": 0,
     "y": 112.8,
     "w": 89.91,
     "h": 41.6
    },
    "shop.main": {
-    "x": 274.96,
+    "x": 164.96,
     "y": 0,
     "w": 54,
     "h": 36
    },
    "shop.orders": {
-    "x": 214.11,
-    "y": 349.6,
+    "x": 207.11,
+    "y": 468,
     "w": 97.7,
     "h": 41.6
    },
    "shop.payments": {
-    "x": 439,
+    "x": 329,
     "y": 112.8,
     "w": 89.91,
     "h": 41.6
    },
    "shop.reports": {
-    "x": 0,
-    "y": 231.2,
+    "x": 124,
+    "y": 349.6,
     "w": 89.91,
     "h": 41.6
    }
   },
   "lines": [
    {
-    "source": "shop.api",
-    "target": "shop.analytics",
-    "label": "api imports analytics: 4 imports (shop.api → shop.analytics)",
-    "x": 206.75,
+    "source": "shop.analytics",
+    "target": "shop.api",
+    "label": "analytics imports api: 1 import, to an abstraction (shop.analytics → shop.api)",
+    "x": 240.12,
     "y": 192.8
    },
    {
     "source": "shop.api",
     "target": "shop.orders",
     "label": "api imports orders: 8 imports (shop.api → shop.orders)",
-    "x": 182.46,
-    "y": 252
+    "x": 245.95,
+    "y": 370.4
    },
    {
     "source": "shop.api",
     "target": "shop.reports",
     "label": "api imports reports: 2 imports (shop.api → shop.reports)",
-    "x": 105.76,
-    "y": 192.8
+    "x": 201.67,
+    "y": 311.2
    },
    {
     "source": "shop.db",
     "target": "shop.orders",
     "label": "db imports orders: 4 imports (shop.db → shop.orders)",
-    "x": 329.45,
-    "y": 252
+    "x": 71.61,
+    "y": 311.2
    },
    {
     "source": "shop.main",
     "target": "shop.analytics",
     "label": "main imports analytics: 1 import (shop.main → shop.analytics)",
-    "x": 281.94,
-    "y": 133.6
+    "x": 224.14,
+    "y": 74.4
    },
    {
     "source": "shop.main",
     "target": "shop.api",
     "label": "main imports api: 1 import (shop.main → shop.api)",
-    "x": 235.37,
-    "y": 74.4
+    "x": 182.46,
+    "y": 133.6
    },
    {
     "source": "shop.main",
     "target": "shop.db",
     "label": "main imports db: 2 imports (shop.main → shop.db)",
-    "x": 334.14,
+    "x": 125.37,
     "y": 74.4
    },
    {
     "source": "shop.main",
     "target": "shop.payments",
     "label": "main imports payments: 2 imports (shop.main → shop.payments)",
-    "x": 400.92,
+    "x": 290.92,
     "y": 74.4
    },
    {
     "source": "shop.payments",
     "target": "shop.orders",
     "label": "payments imports orders: 2 imports, to an abstraction (shop.payments → shop.orders)",
-    "x": 402.84,
-    "y": 252
+    "x": 322.38,
+    "y": 311.2
    },
    {
     "source": "shop.reports",
     "target": "shop.orders",
     "label": "reports imports orders: 1 import (shop.reports → shop.orders)",
-    "x": 131.46,
-    "y": 311.2
+    "x": 217.57,
+    "y": 429.6
    }
   ]
  },

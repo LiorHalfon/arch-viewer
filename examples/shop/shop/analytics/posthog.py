@@ -1,14 +1,14 @@
-"""Analytics on PostHog: record events, and count a month's visitors."""
+"""The API's Tracker on PostHog: record events, and count a month's visitors."""
 
 import json
 from urllib.request import Request, urlopen
 
 from posthog import Posthog
 
-from shop.analytics import events
+from shop.api.tracking import REQUEST, Tracker
 
 
-class PostHogAnalytics:
+class PostHogAnalytics(Tracker):
     def __init__(
         self,
         project_key: str,
@@ -29,7 +29,7 @@ class PostHogAnalytics:
         if self.disabled:
             return 0
         query = (
-            f"SELECT count(DISTINCT distinct_id) FROM events WHERE event = '{events.REQUEST}'"
+            f"SELECT count(DISTINCT distinct_id) FROM events WHERE event = '{REQUEST}'"
             f" AND toYear(timestamp) = {year} AND toMonth(timestamp) = {month}"
         )
         request = Request(
