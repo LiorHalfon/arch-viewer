@@ -1,1 +1,1 @@
-"""What visitors do: sent to PostHog, and counted back for the reports."""
+"""How the shop tracks what the API asks it to: through PostHog."""

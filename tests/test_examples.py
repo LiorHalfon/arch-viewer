@@ -80,8 +80,8 @@ def test_the_business_rules_keep_their_parts_apart(project):
 
 
 TOP = {
+    ("analytics", "api"),  # PostHog implements the API's Tracker: the API says what to track
     ("analytics", "posthog"),
-    ("api", "analytics"),
     ("api", "fastapi"),
     ("api", "orders"),
     ("api", "pydantic"),

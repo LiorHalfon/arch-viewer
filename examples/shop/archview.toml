@@ -10,8 +10,8 @@ fail_on_violations = true
 fail_on_cycles = true
 
 [archview.allowed]
-analytics = []
-api = ["analytics", "orders", "reports"]
+analytics = ["api"]
+api = ["orders", "reports"]
 db = ["orders"]
 main = ["analytics", "api", "db", "payments"]
 orders = []
@@ -24,7 +24,7 @@ reports = ["orders"]
 orders = "when the business changes its rules: prices, discounts, refunds"
 db = "when we change how orders are stored"
 payments = "when we change how customers pay"
-analytics = "when we change what we track, or the service we track with"
-api = "when the web API or the web framework changes"
+analytics = "when we change how we track, or the service we track with"
+api = "when the web API, what we track, or the web framework changes"
 reports = "when the business asks for different numbers"
 main = "when we wire the parts together differently"

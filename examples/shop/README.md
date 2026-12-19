@@ -16,8 +16,9 @@ Each top-level component has one job:
   else in the shop.
 - `db`: keeps the orders, in memory or in SQLite through SQLAlchemy.
 - `payments`: takes the money, through Stripe or a fake for tests.
-- `analytics`: records what visitors do in PostHog, and counts them for the report.
-- `api`: the FastAPI app, with its routers, schemas and middleware.
+- `analytics`: how the shop tracks, through PostHog. It implements the API's `Tracker`.
+- `api`: the FastAPI app, with its routers, schemas and middleware. It decides what to
+  track, through the `Tracker` interface in `api/tracking.py`.
 - `reports`: the monthly sales report, from the month's orders and its visitor count.
 - `main`: picks the store, the payment provider and analytics, and builds the app.
 

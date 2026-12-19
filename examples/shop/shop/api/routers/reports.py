@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from fastapi.responses import PlainTextResponse
 
-from shop.api.dependencies import Analytics, Store
+from shop.api.dependencies import Store, Tracking
 from shop.api.schemas import ReportOut
 from shop.reports.monthly import MonthlyReport, monthly_report
 from shop.reports.printed import page
@@ -14,11 +14,9 @@ from shop.reports.printed import page
 router = APIRouter(prefix="/reports", tags=["reports"])
 
 
-def report_for(year: int, month: int, store: Store, analytics: Analytics) -> MonthlyReport:
-    """The orders come from the store and the visitors from analytics."""
-    return monthly_report(
-        store.placed_in(year, month), analytics.visitors(year, month), year, month
-    )
+def report_for(year: int, month: int, store: Store, tracker: Tracking) -> MonthlyReport:
+    """The orders come from the store and the visitors from the tracker."""
+    return monthly_report(store.placed_in(year, month), tracker.visitors(year, month), year, month)
 
 
 Report = Annotated[MonthlyReport, Depends(report_for)]
