@@ -8,7 +8,8 @@ The pizzeria this names became `examples/shop` (ADR 0030).
 
 Accepted. Replaces the recorded GIF and `scripts/record_demo.py`. Revised on 2026-12-14,
 after the first cut was reviewed: part of the video shows the real viewer again, and it
-has music.
+has music. Revised on 2026-12-19: the README's GIF moved from `docs/images/` to the
+`media` branch.
 
 ## Context
 
@@ -53,6 +54,18 @@ pixels tall, and a recording can only show the page at the size it was recorded.
   Every scene puts its caption where the viewer scene does, clear of what stories cover.
 - The README keeps a GIF, 1280 px wide and made from the wide render, because GitHub
   does not play a video file from the repository inline.
+- Since 2026-12-19 that GIF is on the `media` branch, which shares no history with `main`
+  and always holds one commit with one file. The README links to
+  `https://raw.githubusercontent.com/LiorHalfon/arch-viewer/media/demo.gif`. Each new GIF
+  used to be committed to `main`: seven versions had added about 31 MB to the history
+  that every clone downloads. That history is not rewritten, so the 31 MB stays, but it
+  no longer grows.
+- Rendering and publishing are two commands. `npm run render` writes `video/out/demo.gif`,
+  which git ignores, and somebody looks at it. `npm run publish-gif` then replaces the
+  commit on `media` with a force push. With `-- --dry-run` it pushes nothing and says what
+  it would have pushed.
+- `docs/images/demo.gif` stays on `main`, frozen. The README pages of releases up to 0.9.0
+  are on PyPI, cannot be changed, and link to it there.
 - The `Video` workflow renders every format on pull requests that touch the video, the
   pizzeria or the viewer's drawing, and keeps them as an artifact for review.
 
@@ -68,3 +81,9 @@ pixels tall, and a recording can only show the page at the size it was recorded.
   an open source licence. It is only used to render the video, never in archview's
   runtime path, so N5 (permissive dependencies only) still holds for the tool.
 - A Node project and a headless Chrome are needed to render, and only to render.
+- A new GIF is public as soon as it is published, not when a pull request merges. Publish
+  it once the change it shows is on `main`.
+- The `media` branch keeps no older versions. An old GIF comes back by rendering the
+  commit it was made from.
+- Deleting the `media` branch breaks the image in the README, and on PyPI for every
+  release after 0.9.0.

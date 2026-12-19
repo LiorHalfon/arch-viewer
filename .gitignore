@@ -26,7 +26,8 @@ tests/fixtures/ts-sample/node_modules/
 # Specs and plans are working notes; decisions go in docs/decisions/
 docs/superpowers/
 
-# The demo video's renders (cd video && npm run render); the README's GIF is committed
+# The demo video's renders (cd video && npm run render); npm run publish-gif puts the
+# README's GIF on the media branch (ADR 0024)
 video/out/
 video/node_modules/
 
