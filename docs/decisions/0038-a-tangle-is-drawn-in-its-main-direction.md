@@ -26,9 +26,8 @@ the cycles, and rank the rest. ADR 0003 put that off.
 
 ### One order for each tangle
 
-`model/flow.py` looks for the top-to-bottom order of a tangle's boxes that leaves the
-fewest imports pointing up. It works in stages, and no stage changes what an earlier one
-settled:
+`model/flow.py` looks for a top-to-bottom order of a tangle's boxes that leaves few imports
+pointing up. It works in stages, and no stage changes what an earlier one settled:
 
 1. Imports that run decide the order.
 2. Imports for type checking alone (`TYPE_CHECKING`, `import type`) come next. Such a line
@@ -52,7 +51,7 @@ A line with several imports counts with its strongest kind.
 ### Red means against the flow
 
 - Only a line that points up is red. The other lines of a tangle look like any other line.
-  A line that also breaks a rule stays orange and dashed on the page, as before.
+  A line that also breaks a rule is orange and dashed, on the page and in an SVG or PNG.
 - The boxes of a tangle keep their red names and outlines, and the header keeps its cycle
   count. The note under the map says how many lines of a tangle go up, when it has more than
   two boxes. Cycles stay impossible to miss (V6), and what counts as a cycle does not change.
@@ -83,7 +82,8 @@ same two boxes. The **main lines** point down and are not implied.
 - Past 100 boxes, or when routing fails, a main line keeps its route from the first layout
   and the other lines are straight.
 - Graphviz no longer places the counts, so the page does. A count sits beside the middle of
-  its line and moves when a box would cover it.
+  its line. When a box or another count would cover it, it takes another place beside its
+  line. The lines that are never hidden place theirs first.
 - Two boxes that import each other get their two lines side by side.
 
 ### The exports for reading as data keep every line
@@ -147,8 +147,9 @@ a trial on saved maps of the repos, measured before the code was built:
   written the first time someone asks for it.
 - Moved boxes are kept in the browser under `archview.layout.v2`. Places saved under the old
   name belong to the old layout, so each view starts from the new one once.
-- This repo has no changelog, so the notes of the next release, 0.10.0, have to say these
-  four things.
+- This repo has no changelog, so the notes of the next release, 0.10.0, have to say four
+  things: the new numbers in `layer`, the new sentence of the cycle hint, what the `dot` of
+  `/api/view` is now, and that boxes moved by hand lose their places once.
 - A map with very many boxes stays too dense: in the trial, mypy with 119 boxes only went
   from 2.8 to 3.9 px. That needs grouping, which is separate work.
 - The red lines are where an order with few of them puts them, and another order can be just

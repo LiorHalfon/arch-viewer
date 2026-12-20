@@ -95,6 +95,17 @@ test("a line against the flow is red, on the page and in an export, and at least
   assert.equal(lineColour(drawSvg(view, layout, { mode: "export" })), LIGHT["--danger"]);
 });
 
+// On the page the stylesheet says it: the rule-break colours come last (stylesheet.test.mjs).
+test("a line that goes up and breaks a rule is exported in the rule's colour, as on the page", async () => {
+  const { view, layout } = await sample();
+  Object.assign(view.edges[1], { in_cycle: true, against: true, violation: true });
+  const line = group(drawSvg(view, layout, { mode: "export" }), PAIR);
+  assert.equal(line.match(/class="line"[^>]*? stroke="(#\w+)"/)[1], LIGHT["--violation"]);
+  assert.ok(line.includes('stroke-dasharray="6 4"'));
+  assert.ok(line.includes(`<polygon class="arrow"`) && !line.includes(LIGHT["--danger"]));
+  assert.equal(line.match(/class="count"[^>]*? fill="(#\w+)"/)[1], LIGHT["--violation"]);
+});
+
 test("a planned line in a tangle is purple, and red only when it goes up", async () => {
   const { view, layout } = await planned();
   view.edges[1].in_cycle = true;

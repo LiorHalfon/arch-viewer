@@ -1,14 +1,9 @@
 // Which lines of a view are quiet: hidden until asked for, because a longer chain of
 // lines already connects the same two boxes. A small view hides none.
 
-import { edgeKey } from "./layout.js";
+import { alwaysDrawn, edgeKey } from "./layout.js";
 
 export const FEW_LINES = 30;  // a view with more lines than this hides the implied ones
-
-// A line the plan adds or takes out, or that holds an import it does.
-const inPlan = (edge) => [edge, ...edge.imports].some((item) => item.planned || item.removing);
-
-const alwaysDrawn = (edge) => edge.main || edge.against || edge.violation || inPlan(edge);
 
 // The edgeKeys of the quiet lines; none when `every` line is asked for.
 export function quietLines(view, every = false) {

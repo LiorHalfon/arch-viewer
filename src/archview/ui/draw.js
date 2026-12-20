@@ -40,8 +40,9 @@ export function edgeGeometry(route, width) {
 // each element, so the file needs no stylesheet.
 const P = LIGHT;
 
-// A planned line is purple unless it goes up against the flow or breaks a rule, which keep their
-// colour so the problem shows; a line the plan removes is faded and struck through.
+// A line that breaks a rule is orange, also when it goes up against the flow, as on the page. A
+// planned line is purple unless it does either, so the problem shows; a line the plan removes is
+// faded and struck through.
 function edgePaint(edge, exporting) {
   if (!exporting) return { line: "", arrow: "", count: "" };
   if (edge.removing) {
@@ -52,14 +53,14 @@ function edgePaint(edge, exporting) {
       count: ` fill="${grey}" font-size="10" text-decoration="line-through" stroke="${P["--bg"]}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`,
     };
   }
-  const purple = edge.planned && !edge.against && !edge.violation;
-  const colour = edge.against ? P["--danger"] : edge.violation ? P["--violation"] : purple ? P["--planned"] : P["--edge"];
+  const problem = edge.violation ? P["--violation"] : edge.against ? P["--danger"] : null;
+  const purple = edge.planned && !problem;
+  const colour = problem ?? (purple ? P["--planned"] : P["--edge"]);
   const dash = edge.violation || purple ? ' stroke-dasharray="6 4"' : edge.type_checking ? ' stroke-dasharray="2 3"' : "";
-  const countFill = edge.against ? P["--danger"] : edge.violation ? P["--violation"] : P["--muted"];
   return {
     line: ` fill="none" stroke="${colour}"${dash}`,
     arrow: ` fill="${edge.abstract ? P["--surface"] : colour}" stroke="${colour}" stroke-width="1"`,
-    count: ` fill="${countFill}" font-size="10"${edge.violation ? ' font-weight="600"' : ""} stroke="${P["--bg"]}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`,
+    count: ` fill="${problem ?? P["--muted"]}" font-size="10"${edge.violation ? ' font-weight="600"' : ""} stroke="${P["--bg"]}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`,
   };
 }
 

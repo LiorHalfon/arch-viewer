@@ -852,9 +852,9 @@ In the viewer:
 - **The side panel** (source, details, rules, cycles) resizes from its left edge, and
   the browser keeps the width; double-click the edge for the default.
 - **Red lines** are the imports that go against the flow. When boxes import each other in
-  a circle, archview looks for the order that leaves the fewest imports going up, and only
-  those are red, or dashed orange when they also break a rule. The boxes of a cycle have
-  red names.
+  a circle, archview looks for an order that leaves few imports going up, and only those
+  are red, or dashed orange when they also break a rule. The boxes of a cycle have red
+  names.
 - **Hidden lines.** A view of more than 30 lines hides each one that a longer chain of
   imports already makes. It always draws red lines, broken rules and what a plan changes.
   Point at a box to see all of its lines. The header says how many are hidden: click that,

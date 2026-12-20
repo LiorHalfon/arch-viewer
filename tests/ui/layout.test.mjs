@@ -52,7 +52,7 @@ test("every edge has a route with its arrow tip and label", async () => {
   near(r.label[1], 51);
 });
 
-const SAMPLE_EDGES = [{ source: "app", target: "core.api" }, { source: "app", target: "core" }];
+const SAMPLE_EDGES = [edge("app", "core.api", 1), edge("app", "core", 1)];
 const positionsOf = (layout) => Object.fromEntries(Object.entries(layout.nodes).map(([id, n]) => [id, { x: n.x, y: n.y }]));
 
 test("a pinned re-route keeps every box where it was put", async () => {
@@ -98,7 +98,7 @@ test("a big view draws only the moved box's lines straight", async () => {
   const viz = counting(await loadViz());
   const nodes = Object.fromEntries(Array.from({ length: REROUTE_LIMIT + 1 }, (_, i) => [`n${i}`, { x: i * 100, y: (i % 3) * 80, w: 60, h: 30 }]));
   const layout = { w: 10200, h: 300, nodes, clusters: [], routes: {} };
-  const edges = [{ source: "n0", target: "n1" }, { source: "n2", target: "n0" }, { source: "n3", target: "n4" }];
+  const edges = [edge("n0", "n1", 1), edge("n2", "n0", 1), edge("n3", "n4", 1)];
   const previous = Object.fromEntries(edges.map((e) => [edgeKey(e.source, e.target), { points: [[0, 0], [1, 1], [2, 2], [3, 3]], tip: [4, 4], label: null }]));
   const routes = routesAfterMove(viz, layout, positionsOf(layout), edges, previous, new Set(["n0"]));
   assert.equal(viz.routed, 0);
@@ -295,7 +295,7 @@ const boxed = (boxes) => ({ w: 600, h: 400, clusters: [], routes: {}, nodes: box
 const box = (x, y, w = 54, h = 36) => ({ x, y, w, h });
 // How far a point is outside a box; negative inside it.
 const outside = (b, [x, y]) => Math.max(Math.abs(x - b.x) - b.w / 2, Math.abs(y - b.y) - b.h / 2);
-const PAIR = [{ source: "a", target: "b", count: 1 }, { source: "b", target: "a", count: 1 }];
+const PAIR = [edge("a", "b", 1), edge("b", "a", 1)];
 
 test("a slanted pair starts and ends where each line alone would, at its boxes", async (t) => {
   t.mock.method(console, "warn", () => {});
@@ -340,7 +340,7 @@ test("a line of a pair that would miss its box ends at the box's nearest corner"
 const touches = ([x, y], count, b) => Math.abs(x - b.x) < b.w / 2 + 3 * String(count).length && Math.abs(y - b.y) < b.h / 2 + 5;
 const free = (label, count, layout, positions = {}) =>
   !Object.entries(layout.nodes).some(([id, n]) => touches(label, count, { ...n, ...positions[id] }));
-const DOWN = { source: "a", target: "b", count: 1 };
+const DOWN = edge("a", "b", 1);
 const downTo = (more) => boxed({ a: box(100, 20), b: box(100, 200), ...more });
 
 test("a count goes to the other side of its line when a box is in its place", async (t) => {
@@ -406,4 +406,99 @@ test("no count of an opened view sits on a box", async () => {
     edge("e", "f", 1), edge("f", "d", 1), edge("b", "d", 25, { main: false }), edge("e", "c", 1), edge("b", "f", 7), edge("e", "d", 9, { main: false })];
   const layout = layoutView(await loadViz(), viewOf(nodes, edges));
   for (const e of edges) assert.ok(free(layout.routes[edgeKey(e.source, e.target)].label, e.count, layout), `the count of ${e.source} -> ${e.target} sits on a box`);
+});
+
+// ---------- counts keep off each other ----------
+
+// Two counts touch when the room their digits take meets.
+const meet = (one, m, other, n) =>
+  Math.abs(one[0] - other[0]) < 3 * (String(m).length + String(n).length) && Math.abs(one[1] - other[1]) < 10;
+// `a -> b` goes straight down and `c -> d` crosses it halfway, so both counts want the
+// same place.
+const CROSSED = boxed({ a: box(100, 20), b: box(100, 200), c: box(24, 20), d: box(184, 200) });
+const crossing = (one = {}, other = {}) => [edge("a", "b", 1, one), edge("c", "d", 1, other)];
+const labelsOf = (graphviz, layout, edges, positions = {}, previous = {}, moved = new Set()) =>
+  Object.fromEntries(Object.entries(routesAfterMove(graphviz, layout, positions, edges, previous, moved)).map(([key, r]) => [key, r.label]));
+
+test("a count keeps off the count placed before it, which stays where it is", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const viz = await loadViz();
+  for (const graphviz of [viz, failing(viz)]) {
+    const [down, across] = crossing();
+    const alone = { ...labelsOf(graphviz, CROSSED, [down]), ...labelsOf(graphviz, CROSSED, [across]) };
+    assert.ok(meet(alone["a>b"], 1, alone["c>d"], 1));
+    const both = labelsOf(graphviz, CROSSED, [down, across]);
+    assert.deepEqual(both["a>b"], alone["a>b"]);
+    assert.ok(!meet(both["a>b"], 1, both["c>d"], 1), `the counts touch at ${both["a>b"]} and ${both["c>d"]}`);
+    assert.ok(free(both["c>d"], 1, CROSSED));
+  }
+});
+
+test("the digits of both counts say whether they touch", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  // Two lines straight down, 20 pt apart, and so are their counts.
+  const layout = boxed({ a: box(100, 20, 10), b: box(100, 200, 10), c: box(120, 20, 10), d: box(120, 200, 10) });
+  const second = (m, n) => labelsOf(failing(null), layout, [edge("a", "b", m), edge("c", "d", n)])["c>d"];
+  for (const [m, n] of [[1, 1], [1234, 1], [1, 1234], [123, 123]]) assert.deepEqual(second(m, n), [129, 110]);
+  for (const [m, n] of [[1234, 123], [123, 1234]]) {
+    assert.notDeepEqual(second(m, n), [129, 110]);
+    assert.ok(!meet([109, 110], m, second(m, n), n), `${m} and ${n} touch`);
+  }
+});
+
+test("a line that can be hidden gives way to one that is always drawn, then the view's order decides", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const implied = { main: false };
+  const first = (one, other) => {
+    const both = labelsOf(failing(null), CROSSED, crossing(one, other));
+    assert.ok(!meet(both["a>b"], 1, both["c>d"], 1));
+    const alone = labelsOf(failing(null), CROSSED, crossing(one, other).slice(0, 1));
+    return distance(both["a>b"], alone["a>b"]) === 0 ? "a>b" : "c>d";
+  };
+  for (const drawn of [{}, { main: false, against: true }, { main: false, violation: true }, { main: false, planned: true }]) {
+    assert.equal(first(implied, drawn), "c>d", JSON.stringify(drawn));
+    assert.equal(first(drawn, implied), "a>b", JSON.stringify(drawn));
+    assert.equal(first(drawn, {}), "a>b", JSON.stringify(drawn));
+  }
+  assert.equal(first(implied, implied), "a>b");
+});
+
+test("a count rather touches another count than a box, and stays when nothing is free", () => {
+  const straight = straightRoute(box(100, 20), box(100, 20), box(100, 200), box(100, 200));
+  const everywhere = [{ x: 100, y: 110, w: 60, h: 300 }];  // as if counts took the whole line
+  assert.deepEqual(clearOfBoxes(straight, 1, [], everywhere).label, straight.label);
+  near(clearOfBoxes(straight, 1, [box(133, 110)], everywhere).label[0], 91, 0.01);
+  assert.deepEqual(clearOfBoxes(straight, 1, everywhere, everywhere).label, straight.label);
+});
+
+test("a count goes back when the count in its way is gone", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const viz = await loadViz();
+  for (const graphviz of [viz, failing(viz)]) {
+    const alone = labelsOf(graphviz, CROSSED, crossing().slice(1));
+    const opened = routesAfterMove(graphviz, CROSSED, {}, crossing(), {}, new Set());
+    assert.notDeepEqual(opened["c>d"].label, alone["c>d"]);
+    const aside = { b: { x: 400, y: 200 } };
+    assert.deepEqual(labelsOf(graphviz, CROSSED, crossing(), aside, opened, new Set(["b"]))["c>d"], alone["c>d"]);
+  }
+});
+
+test("a pair's counts and a line across it keep off each other", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const viz = await loadViz();
+  const edges = [...crossing(), edge("b", "a", 1, { main: false, against: true })];
+  for (const graphviz of [viz, failing(viz)]) {
+    const labels = Object.values(labelsOf(graphviz, CROSSED, edges));
+    labels.forEach((one, i) => labels.slice(i + 1).forEach((other) => assert.ok(!meet(one, 1, other, 1), `${one} and ${other} touch`)));
+  }
+});
+
+test("no two counts of an opened view touch", async () => {
+  // The demo's `shop.orders`: `checkout -> order` and `place_order -> gateway` cross.
+  const nodes = [module("place_order", 0), module("checkout", 1), module("store", 1), module("catalog", 2), module("gateway", 2), module("order", 2)];
+  const edges = [edge("checkout", "catalog", 1), edge("checkout", "gateway", 1), edge("checkout", "order", 1), edge("place_order", "checkout", 4),
+    edge("place_order", "gateway", 1, { main: false }), edge("place_order", "order", 1, { main: false }), edge("place_order", "store", 1), edge("store", "order", 1)];
+  const { routes } = layoutView(await loadViz(), viewOf(nodes, edges));
+  const counts = edges.map((e) => [edgeKey(e.source, e.target), routes[edgeKey(e.source, e.target)].label, e.count]);
+  counts.forEach(([key, at, n], i) => counts.slice(i + 1).forEach(([other, there, m]) => assert.ok(!meet(at, n, there, m), `the counts of ${key} and ${other} touch`)));
 });

@@ -171,15 +171,21 @@ function otherPlaces(points, [x, y]) {
   return places;
 }
 
-// The route with its count where no box covers it, or where it was when every place is
-// taken. Boxes are drawn over lines. The count is 10 pt type centred on its place, about
-// 6 pt a digit. `home` keeps its first place, for when the box in the way is moved again.
-export function clearOfBoxes(route, count, boxes) {
+// The room a count takes, as a box: 10 pt type centred on its place, about 6 pt a digit.
+const countBox = (count, [x, y]) => ({ x, y, w: String(count).length * 6, h: 10 });
+const overlap = (a, b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
+
+// The route with its count where it touches no box and none of `counts`, the room of the
+// counts placed before it. When every place is taken, a place that only a count takes is
+// better than one under a box: boxes are drawn over lines. When boxes take them all it
+// stays where it was. `home` keeps its first place, for when what is in the way is gone.
+export function clearOfBoxes(route, count, boxes, counts = []) {
   const home = route.home ?? route.label;
   if (!home) return route;
-  const [halfW, halfH] = [String(count).length * 3, 5];
-  const free = ([x, y]) => !boxes.some((b) => Math.abs(x - b.x) < b.w / 2 + halfW && Math.abs(y - b.y) < b.h / 2 + halfH);
-  const label = free(home) ? home : otherPlaces(route.points, home).find(free) ?? home;
+  const clearOf = (others) => (place) => !others.some((other) => overlap(countBox(count, place), other));
+  const free = clearOf([...boxes, ...counts]);
+  const places = free(home) ? [home] : [home, ...otherPlaces(route.points, home)];
+  const label = places.find(free) ?? places.find(clearOf(boxes)) ?? home;
   return label === route.label ? route : { ...route, label, home };
 }
 
@@ -246,19 +252,29 @@ function routed(viz, layout, positions, lines, previous, moved) {
   }));
 }
 
+// A line the plan adds or takes out, or that holds an import it does.
+const inPlan = (edge) => [edge, ...edge.imports].some((item) => item.planned || item.removing);
+
+// Never hidden, however many lines the view has (lines.js).
+export const alwaysDrawn = (edge) => edge.main || edge.against || edge.violation || inPlan(edge);
+
 export const boxesAt = (layout, positions) => Object.keys(layout.nodes).map((id) => boxAt(layout, positions, id));
 
-// Every line of a view, with its count clear of the boxes. A line whose box is not in the
+// Every line of a view, with its count clear of the boxes and of the other counts. The
+// lines that are always drawn place theirs first, each group in the view's order, so the
+// count of a hidden line never moves one that shows. A line whose box is not in the
 // layout is left out.
 export function routesAfterMove(viz, layout, positions, edges, previous, moved) {
   const lines = edges.filter((e) => e.source in layout.nodes && e.target in layout.nodes);
   if (!lines.length) return {};
   const routes = routed(viz, layout, positions, lines, previous, moved);
-  const boxes = boxesAt(layout, positions);
-  return Object.fromEntries(lines.map((e) => {
+  const boxes = boxesAt(layout, positions), counts = [], placed = {};
+  for (const e of [...lines.filter(alwaysDrawn), ...lines.filter((e) => !alwaysDrawn(e))]) {
     const key = edgeKey(e.source, e.target);
-    return [key, clearOfBoxes(routes[key], e.count, boxes)];
-  }));
+    placed[key] = clearOfBoxes(routes[key], e.count, boxes, counts);
+    if (placed[key].label) counts.push(countBox(e.count, placed[key].label));
+  }
+  return placed;
 }
 
 // Lay a view out: its boxes where the main lines put them, and a route for every line.
