@@ -211,18 +211,20 @@ def test_a_stdlib_target_is_rejected(tmp_path):
         )
 
 
-def test_a_stdlib_forbidden_target_is_rejected(tmp_path):
-    with pytest.raises(ConfigError, match="stdlib"):
-        written(
-            tmp_path,
-            """
-            [archview]
-            package = "shop"
-            [[archview.forbidden]]
-            from = "domain"
-            to = "os"
-        """,
-        )
+def test_a_forbidden_target_may_be_a_component_with_a_stdlib_name(tmp_path):
+    """Only `check` knows the components, so it refuses the names that are none
+    (tests/test_stdlib_names.py)."""
+    config = written(
+        tmp_path,
+        """
+        [archview]
+        package = "shop"
+        [[archview.forbidden]]
+        from = "domain"
+        to = "queue"
+    """,
+    )
+    assert config.forbidden == (Forbidden("domain", "queue"),)
 
 
 def test_typescript_by_language_skips_stdlib_rejection(tmp_path):
@@ -411,22 +413,22 @@ def test_load_nested_config_names_a_missing_table_by_its_shown_path(tmp_path):
         load_nested_config(path, NESTED_ROOT, NESTED_FILE, "shop.services")
 
 
-QUEUE_FORBIDDEN = {"forbidden": [{"from": "a", "to": "queue"}]}
+QUEUE_OUTSIDE = {"externals": {"a": ["queue"]}}
 
 
 def test_a_nested_file_under_a_typescript_root_does_not_check_python_stdlib():
     root = Config(language="typescript")
-    c = parse_nested_config(QUEUE_FORBIDDEN, root, NESTED_FILE, "shop.services")
+    c = parse_nested_config(QUEUE_OUTSIDE, root, NESTED_FILE, "shop.services")
     assert c.language == "typescript"
-    assert c.forbidden == (Forbidden("a", "queue"),)
+    assert c.externals == {"a": ("queue",)}
 
 
 def test_a_nested_file_under_a_tsconfig_root_does_not_check_python_stdlib():
     root = Config(tsconfig="tsconfig.json")
-    c = parse_nested_config(QUEUE_FORBIDDEN, root, NESTED_FILE, "shop.services")
+    c = parse_nested_config(QUEUE_OUTSIDE, root, NESTED_FILE, "shop.services")
     assert c.tsconfig == "tsconfig.json"
 
 
 def test_the_same_nested_table_under_a_python_root_hits_the_stdlib_error():
     with pytest.raises(ConfigError, match=r"^shop/services/archview\.toml: .*stdlib module"):
-        parse_nested_config(QUEUE_FORBIDDEN, Config(), NESTED_FILE, "shop.services")
+        parse_nested_config(QUEUE_OUTSIDE, Config(), NESTED_FILE, "shop.services")

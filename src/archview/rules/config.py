@@ -265,10 +265,7 @@ def parse_config(table: dict[str, Any], where: str = "archview", path: str | Non
     _known_keys(table, TOP_KEYS, where)
     language = _language(table, where)
     tsconfig = _optional_str(table, "tsconfig", where)
-    # TypeScript builtins are not stdlib-checked (see the design spec): a declared
-    # `tsconfig` or `language = "typescript"` mean names like "queue" are npm packages,
-    # not the Python stdlib module of the same name.
-    check_stdlib = language != "typescript" and tsconfig is None
+    check_stdlib = checks_stdlib(language, tsconfig)
     return Config(
         path=path,
         table=where,
@@ -284,7 +281,7 @@ def parse_config(table: dict[str, Any], where: str = "archview", path: str | Non
         externals_undeclared=_choice(
             table, "externals_undeclared", ("allow", "error"), "allow", where
         ),
-        forbidden=_forbidden(table.get("forbidden", []), f"{where}.forbidden", check_stdlib),
+        forbidden=_forbidden(table.get("forbidden", []), f"{where}.forbidden"),
         exceptions=_exceptions(table.get("exceptions", []), f"{where}.exceptions"),
         ignored=_str_list(table, "ignored", where),
         components=_components(table.get("components", {}), f"{where}.components"),
@@ -302,6 +299,13 @@ def parse_config(table: dict[str, Any], where: str = "archview", path: str | Non
         workspace=_workspace(table.get("workspace"), f"{where}.workspace"),
         change_reason=_change_reason(table.get("change_reason", {}), where),
     )
+
+
+def checks_stdlib(language: str | None, tsconfig: str | None) -> bool:
+    """TypeScript builtins are not stdlib-checked (see the design spec): a declared
+    `tsconfig` or `language = "typescript"` mean names like "queue" are npm packages,
+    not the Python stdlib module of the same name."""
+    return language != "typescript" and tsconfig is None
 
 
 def _list(value: Any, where: str) -> list[Any]:
@@ -427,14 +431,14 @@ def _externals(
         for component, targets in table.items():
             if targets != ALL:
                 for name in targets:
-                    _reject_stdlib(name, f"{where}.{component}")
+                    reject_stdlib(name, f"{where}.{component}")
     return table
 
 
-def _reject_stdlib(name: str, where: str) -> None:
+def reject_stdlib(name: str, where: str, prefix: str = "") -> None:
     if name.split(".")[0] in STDLIB:
         raise ConfigError(
-            f"[{where}] names {name!r}, a stdlib module: stdlib imports are not "
+            f"{prefix}[{where}] names {name!r}, a stdlib module: stdlib imports are not "
             "analysed, so the rule could never fire"
         )
 
@@ -454,11 +458,10 @@ def _tables(
     return value
 
 
-def _forbidden(value: Any, where: str, check_stdlib: bool) -> tuple[Forbidden, ...]:
+def _forbidden(value: Any, where: str) -> tuple[Forbidden, ...]:
+    """A `to` may be a component with a stdlib module's name, so `check`, which knows the
+    components, refuses the names that are not (ADR 0011)."""
     items = _tables(value, where, {"from", "to"}, optional=frozenset({"indirect"}))
-    if check_stdlib:
-        for item in items:
-            _reject_stdlib(item["to"], where)
     return tuple(Forbidden(i["from"], i["to"], indirect=_indirect(i, where)) for i in items)
 
 
@@ -535,10 +538,8 @@ def _workspace(value: Any, where: str) -> WorkspaceRules | None:
         fail_on_violations=_bool(value, "fail_on_violations", where),
         fail_on_cycles=_bool(value, "fail_on_cycles", where),
         allowed=_allowed(value.get("allowed"), f"{where}.allowed"),
-        # Targets here are sibling package names, never stdlib modules.
         forbidden=_direct_only(
-            _forbidden(value.get("forbidden", []), f"{where}.forbidden", check_stdlib=False),
-            f"{where}.forbidden",
+            _forbidden(value.get("forbidden", []), f"{where}.forbidden"), f"{where}.forbidden"
         ),
         exceptions=_exceptions(value.get("exceptions", []), f"{where}.exceptions"),
         baseline=_optional_str(value, "baseline", where),
