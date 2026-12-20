@@ -2,12 +2,26 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  clusterFrames, edgeKey, extent, layoutView, parseLayout, REROUTE_LIMIT, reroute, rerouteLayout, routesAfterMove, straightRoute,
+  besideItsReverse, clearOfBoxes, clusterFrames, edgeKey, extent, layoutView, parseLayout, REROUTE_LIMIT, reroute, rerouteLayout,
+  routesAfterMove, straightLine, straightRoute,
 } from "../../src/archview/ui/layout.js";
 import { edge, loadViz, node, sampleView } from "./support.mjs";
 
 const near = (a, b, tol = 0.1) => assert.ok(Math.abs(a - b) <= tol, `${a} is not within ${tol} of ${b}`);
 const distance = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+
+// The real Graphviz, except that `route` answers when the lines are routed.
+const vizRouting = (viz, route) => ({
+  renderJSON: (dot) => viz.renderJSON(dot),
+  render: (dot, options) => (options.engine === "neato" ? route(dot, options) : viz.render(dot, options)),
+});
+const failing = (viz) => vizRouting(viz, () => ({ status: "failure", errors: [] }));
+// The real Graphviz, counting in `routed` how often the lines are routed. A stub that
+// throws would prove nothing: the page catches it and draws the lines all the same.
+function counting(viz) {
+  const counted = { routed: 0, ...vizRouting(viz, (dot, options) => { counted.routed += 1; return viz.render(dot, options); }) };
+  return counted;
+}
 
 test("boxes are flipped to screen coordinates and sized in points", async () => {
   const l = layoutView(await loadViz(), sampleView());
@@ -80,12 +94,14 @@ test("ids with quotes and backslashes survive the pinned DOT", async () => {
   assert.ok(routes[edgeKey(a, b)]?.points.length);
 });
 
-test("a big view draws only the moved box's lines straight", () => {
+test("a big view draws only the moved box's lines straight", async () => {
+  const viz = counting(await loadViz());
   const nodes = Object.fromEntries(Array.from({ length: REROUTE_LIMIT + 1 }, (_, i) => [`n${i}`, { x: i * 100, y: (i % 3) * 80, w: 60, h: 30 }]));
   const layout = { w: 10200, h: 300, nodes, clusters: [], routes: {} };
   const edges = [{ source: "n0", target: "n1" }, { source: "n2", target: "n0" }, { source: "n3", target: "n4" }];
   const previous = Object.fromEntries(edges.map((e) => [edgeKey(e.source, e.target), { points: [[0, 0], [1, 1], [2, 2], [3, 3]], tip: [4, 4], label: null }]));
-  const routes = routesAfterMove(null, layout, positionsOf(layout), edges, previous, new Set(["n0"]));
+  const routes = routesAfterMove(viz, layout, positionsOf(layout), edges, previous, new Set(["n0"]));
+  assert.equal(viz.routed, 0);
   assert.equal(routes["n3>n4"], previous["n3>n4"]);
   assert.notEqual(routes["n0>n1"], previous["n0>n1"]);
   assert.notEqual(routes["n2>n0"], previous["n2>n0"]);
@@ -156,17 +172,16 @@ const fourBoxes = () => viewOf(
   [edge("a", "b", 1), IMPLIED, edge("b", "c", 1, { in_cycle: true }), edge("b", "d", 1), edge("c", "b", 1, { in_cycle: true, main: false, against: true })],
 );
 
-// The real Graphviz, except that `route` answers when the lines are routed.
-const vizRouting = (viz, route) => ({
-  renderJSON: (dot) => viz.renderJSON(dot),
-  render: (dot, options) => (options.engine === "neato" ? route(dot, options) : viz.render(dot, options)),
-});
-const failing = (viz) => vizRouting(viz, () => ({ status: "failure", errors: [] }));
 const parsed = (viz, view) => parseLayout(viz.renderJSON(view.dot)).routes;
 const isStraight = ({ points: [a, b, c, d, ...more] }) => !more.length && distance(a, b) === 0 && distance(c, d) === 0;
 
 // Halfway between a line's start and its tip, for lines that do not bend.
 const middle = ({ points: [start], tip }) => [(start[0] + tip[0]) / 2, (start[1] + tip[1]) / 2];
+// How far the middle of a line is from another line that does not bend.
+function apart(route, { points: [[x, y]], tip }) {
+  const [mx, my] = middle(route);
+  return Math.abs((tip[0] - x) * (my - y) - (tip[1] - y) * (mx - x)) / distance([x, y], tip);
+}
 
 test("every line of the view is routed, also one the layout leaves out", async () => {
   const view = fourBoxes();
@@ -186,7 +201,7 @@ test("a line that is added to the view moves no box", async () => {
 
 test("two boxes that import each other get two lines, 10 pt apart", async () => {
   const { routes } = layoutView(await loadViz(), fourBoxes());
-  near(distance(middle(routes["b>c"]), middle(routes["c>b"])), 10, 0.5);
+  near(apart(routes["b>c"], routes["c>b"]), 10, 0.5);
   for (const [one, other] of [["b>c", "c>b"], ["c>b", "b>c"]]) {
     const count = routes[one].label;
     assert.ok(distance(count, middle(routes[one])) < distance(count, middle(routes[other])), `${one}'s count is nearer the other line`);
@@ -201,7 +216,7 @@ test("a pair stays side by side when one of its boxes is dropped elsewhere", asy
   t.mock.method(console, "warn", () => {});
   for (const graphviz of [viz, failing(viz)]) {
     const routes = routesAfterMove(graphviz, layout, positions, view.edges, layout.routes, new Set(["c"]));
-    near(distance(middle(routes["b>c"]), middle(routes["c>b"])), 10, 0.5);
+    near(apart(routes["b>c"], routes["c>b"]), 10, 0.5);
   }
 });
 
@@ -224,13 +239,14 @@ test("past 100 boxes main lines keep their first route and the rest are straight
   const many = Array.from({ length: REROUTE_LIMIT + 1 }, (_, i) => module(`n${i}`, Math.floor(i / 10)));
   const main = [edge("n0", "n10", 1), edge("n10", "n20", 1), edge("n3", "n14", 1)];
   const view = viewOf(many, [...main, edge("n0", "n20", 1, { main: false }), edge("n14", "n3", 1, { main: false, against: true })]);
-  const viz = await loadViz();
-  const { routes } = layoutView(vizRouting(viz, () => assert.fail("a view this big is not routed again")), view);
+  const viz = counting(await loadViz());
+  const { routes } = layoutView(viz, view);
+  assert.equal(viz.routed, 0);
   const first = parsed(viz, view);
   assert.deepEqual(routes["n0>n10"], first["n0>n10"]);
   assert.deepEqual(routes["n10>n20"], first["n10>n20"]);
   assert.ok(isStraight(routes["n0>n20"]) && isStraight(routes["n14>n3"]));
-  near(distance(middle(routes["n3>n14"]), middle(first["n3>n14"])), 5);  // a pair, so it steps aside
+  near(apart(routes["n3>n14"], first["n3>n14"]), 5);  // a pair, so it steps aside
 });
 
 test("a routing that fails still draws every line", async (t) => {
@@ -259,8 +275,9 @@ test("a routing that fails after a drop draws the moved box's lines straight", a
 });
 
 test("a view without lines is not routed", async () => {
-  const viz = vizRouting(await loadViz(), () => assert.fail("there is no line to route"));
+  const viz = counting(await loadViz());
   const layout = layoutView(viz, viewOf([module("a", 0), module("b", 0)], []));
+  assert.equal(viz.routed, 0);
   assert.deepEqual(layout.routes, {});
   assert.deepEqual(Object.keys(layout.nodes).sort(), ["a", "b"]);
 });
@@ -270,4 +287,123 @@ test("a line whose box is not in the layout is left out", async () => {
   const { nodes, routes } = layoutView(await loadViz(), { ...view, edges: [...view.edges, edge("a", "gone", 1, { main: false })] });
   assert.equal(Object.keys(routes).length, 5);
   assert.ok(!("gone" in nodes));
+});
+
+// ---------- a pair's ends stay on their boxes ----------
+
+const boxed = (boxes) => ({ w: 600, h: 400, clusters: [], routes: {}, nodes: boxes });
+const box = (x, y, w = 54, h = 36) => ({ x, y, w, h });
+// How far a point is outside a box; negative inside it.
+const outside = (b, [x, y]) => Math.max(Math.abs(x - b.x) - b.w / 2, Math.abs(y - b.y) - b.h / 2);
+const PAIR = [{ source: "a", target: "b", count: 1 }, { source: "b", target: "a", count: 1 }];
+
+test("a slanted pair starts and ends where each line alone would, at its boxes", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const viz = await loadViz();
+  const keys = new Set(["a>b", "b>a"]);
+  for (const [sideways, down] of [[120, 72], [-120, 72], [40, 72], [200, 90], [150, 10]]) {
+    const layout = boxed({ a: box(250, 100), b: box(250 + sideways, 100 + down) });
+    const ways = {
+      routed: (edges) => reroute(viz, layout, {}, edges),
+      straight: (edges) => routesAfterMove(failing(viz), layout, {}, edges, {}, new Set()),
+      preview: (edges) => Object.fromEntries(edges.map((e) => [edgeKey(e.source, e.target), straightLine(layout, {}, edges.length > 1 ? keys : new Set(), e)])),
+    };
+    for (const [way, route] of Object.entries(ways)) {
+      const pair = route(PAIR);
+      for (const e of PAIR) {
+        const key = edgeKey(e.source, e.target), where = `${way} ${key}, ${sideways} across`;
+        const alone = route([e])[key], line = pair[key], [from, to] = [layout.nodes[e.source], layout.nodes[e.target]];
+        near(outside(to, line.tip), outside(to, alone.tip), 0.01);
+        near(outside(from, line.points[0]), outside(from, alone.points[0]), 0.01);
+        near(distance(line.tip, line.points.at(-1)), distance(alone.tip, alone.points.at(-1)), 0.01);
+        near(apart(line, pair[edgeKey(e.target, e.source)]), 10, 0.5);
+        if (way !== "routed") assert.ok(isStraight(line), `${where} is bent`);
+      }
+    }
+  }
+});
+
+test("a line of a pair that would miss its box ends at the box's nearest corner", () => {
+  const [a, b] = [box(60, 20, 40, 20), box(100, 200, 40, 20)];
+  // Down the right side of `b`: 5 pt to its left, at x 123, it would pass the box by.
+  const route = { points: [[60, 31], [60, 60], [100, 60], [110, 90], [118, 110], [118, 150], [118, 179]], tip: [118, 189], label: [110, 80] };
+  const line = besideItsReverse(new Set(["a>b", "b>a"]), PAIR[0], route, a, b);
+  near(line.tip[0], 121);
+  near(line.tip[1], 189);
+  near(distance(line.tip, line.points.at(-1)), 10);
+  near(distance(line.points[3], route.points[3]), 5, 0.01);  // only its end gives way
+});
+
+// ---------- counts keep off the boxes ----------
+
+// A count's own size: 10 pt type, about 6 pt a digit, centred on its place.
+const touches = ([x, y], count, b) => Math.abs(x - b.x) < b.w / 2 + 3 * String(count).length && Math.abs(y - b.y) < b.h / 2 + 5;
+const free = (label, count, layout, positions = {}) =>
+  !Object.entries(layout.nodes).some(([id, n]) => touches(label, count, { ...n, ...positions[id] }));
+const DOWN = { source: "a", target: "b", count: 1 };
+const downTo = (more) => boxed({ a: box(100, 20), b: box(100, 200), ...more });
+
+test("a count goes to the other side of its line when a box is in its place", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const viz = await loadViz();
+  // 6 pt to the right of the line, where its count goes, and level with it.
+  const layout = downTo({ c: box(133, 110) });
+  for (const graphviz of [viz, failing(viz)]) {
+    const alone = routesAfterMove(graphviz, downTo({}), {}, [DOWN], {}, new Set())["a>b"];
+    near(alone.label[0], 109, 0.5);
+    const route = routesAfterMove(graphviz, layout, {}, [DOWN], {}, new Set())["a>b"];
+    near(route.label[0], 91, 0.5);
+    near(route.label[1], alone.label[1], 0.5);
+    assert.deepEqual([route.points, route.tip], [alone.points, alone.tip]);
+  }
+});
+
+test("a count moves along its line when both sides are taken, and stays when the whole line is", () => {
+  const straight = straightRoute(box(100, 20), box(100, 20), box(100, 200), box(100, 200));
+  const beside = (h) => [box(133, 110, 54, h), box(67, 110, 54, h)];
+  const moved = clearOfBoxes(straight, 1, beside(36)).label;
+  assert.ok(beside(36).every((b) => !touches(moved, 1, b)));
+  near(Math.abs(moved[0] - 100), 9, 0.01);
+  assert.ok(Math.abs(moved[1] - 110) < 40, `${moved[1]} is far from the middle`);
+  assert.deepEqual(clearOfBoxes(straight, 1, beside(300)).label, straight.label);
+});
+
+test("a count is as wide as its digits", () => {
+  const straight = straightRoute(box(100, 20), box(100, 20), box(100, 200), box(100, 200));
+  const near2 = [box(141, 110)];  // from x 114 on, 5 pt from the middle of the count
+  assert.deepEqual(clearOfBoxes(straight, 7, near2).label, straight.label);
+  near(clearOfBoxes(straight, 1234, near2).label[0], 91, 0.01);
+});
+
+test("the counts of a pair keep off the boxes too", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const viz = await loadViz();
+  const layout = downTo({ c: box(138, 110), d: box(62, 110) });
+  for (const graphviz of [viz, failing(viz)]) {
+    const routes = routesAfterMove(graphviz, layout, {}, PAIR, {}, new Set());
+    for (const r of Object.values(routes)) assert.ok(free(r.label, 1, layout), `a count sits on a box at ${r.label}`);
+  }
+});
+
+test("a box dropped on a count sends it away, and taken off it brings it back", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const viz = await loadViz();
+  const layout = downTo({ c: box(300, 110) });
+  for (const graphviz of [viz, failing(viz)]) {
+    const first = routesAfterMove(graphviz, layout, {}, [DOWN], {}, new Set());
+    const onIt = { c: { x: 133, y: 110 } };
+    const dropped = routesAfterMove(graphviz, layout, onIt, [DOWN], first, new Set(["c"]));
+    assert.ok(!free(first["a>b"].label, 1, layout, onIt) && free(dropped["a>b"].label, 1, layout, onIt));
+    const back = routesAfterMove(graphviz, layout, { c: { x: 300, y: 110 } }, [DOWN], dropped, new Set(["c"]));
+    assert.deepEqual(back["a>b"].label, first["a>b"].label);
+  }
+});
+
+test("no count of an opened view sits on a box", async () => {
+  // `a -> d` passes b and c closely, with its count between them and beside them.
+  const nodes = [module("a", 0), module("b", 1), module("c", 2), module("d", 3), module("e", 1), module("f", 2)];
+  const edges = [edge("a", "b", 12), edge("b", "c", 1), edge("c", "d", 3), edge("a", "d", 140, { main: false }), edge("a", "e", 1),
+    edge("e", "f", 1), edge("f", "d", 1), edge("b", "d", 25, { main: false }), edge("e", "c", 1), edge("b", "f", 7), edge("e", "d", 9, { main: false })];
+  const layout = layoutView(await loadViz(), viewOf(nodes, edges));
+  for (const e of edges) assert.ok(free(layout.routes[edgeKey(e.source, e.target)].label, e.count, layout), `the count of ${e.source} -> ${e.target} sits on a box`);
 });

@@ -6,7 +6,7 @@
 import { enableDrag, layoutKey, loadMoved, saveMoved } from "./drag.js";
 import { drawSvg, edgeGeometry } from "./draw.js";
 import { lit } from "./focus.js";
-import { besideItsReverse, clusterFrames, edgeKey, extent, layoutView, routesAfterMove, straightRoute } from "./layout.js";
+import { boxesAt, clearOfBoxes, clusterFrames, edgeKey, extent, layoutView, routesAfterMove, straightLine } from "./layout.js";
 import { planSize } from "./plan.js";
 import { drawingAt, frame, handHeld, setZoom } from "./stage.js";
 import { $, centre, nodeById, short, state } from "./state.js";
@@ -89,13 +89,12 @@ function previewMove(id, by) {
   const svg = $("graph").querySelector("svg");
   svg.querySelector(`g.node[data-id="${CSS.escape(id)}"]`).setAttribute("transform", `translate(${by.x} ${by.y})`);
   const from = centre(id);
-  const at = (other) => (other === id ? { x: from.x + by.x, y: from.y + by.y } : centre(other));
-  const keys = new Set(Object.keys(state.routes));
+  const at = { ...positions(), [id]: { x: from.x + by.x, y: from.y + by.y } };
+  const keys = new Set(Object.keys(state.routes)), boxes = boxesAt(state.layout, at);
   svg.querySelectorAll("g.edge").forEach((g) => {
-    const { source, target } = g.dataset;
-    if (source !== id && target !== id) return;
+    if (g.dataset.source !== id && g.dataset.target !== id) return;
     const line = g.querySelector(".line");
-    const route = besideItsReverse(keys, g.dataset, straightRoute(at(source), state.layout.nodes[source], at(target), state.layout.nodes[target]));
+    const route = clearOfBoxes(straightLine(state.layout, at, keys, g.dataset), g.dataset.count, boxes);
     const geo = edgeGeometry(route, Number.parseFloat(line.getAttribute("stroke-width")) || 1);
     line.setAttribute("d", geo.d);
     g.querySelector(".hit").setAttribute("d", geo.d);
