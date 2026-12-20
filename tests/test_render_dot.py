@@ -1,4 +1,4 @@
-"""Graphviz DOT for a view: layers as ranks, cycles in red (V1, V2, V6)."""
+"""Graphviz DOT for a view: layers as ranks, lines that go up in red (V1, V2, V6)."""
 
 from dataclasses import replace
 

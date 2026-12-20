@@ -9,7 +9,7 @@ const ui = fileURLToPath(new URL("../../src/archview/ui/", import.meta.url));
 const out = fileURLToPath(new URL("../src/generated/", import.meta.url));
 const Viz = createRequire(import.meta.url)(`${ui}vendor/viz-global.js`);
 const { drawSvg } = await import(`${ui}draw.js`);
-const { extent, layoutView } = await import(`${ui}layout.js`);
+const { edgeKey, extent, layoutView } = await import(`${ui}layout.js`);
 
 // The video names the colours in its captions, so the export's legend is dropped and
 // the drawing is cropped back to the graph (the legend adds 28 px plus 18 per row).
@@ -39,10 +39,31 @@ const boxes = (svg, box) => Object.fromEntries([...svg.matchAll(
   /<g class="node[^"]*" data-id="([^"]+)".*?<rect class="shape" x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="([\d.]+)"/gs,
 )].map(([, id, x, y, w, h]) => [id, { ...fromCorner(box, x, y), w: +w, h: +h }]));
 
-// Each line's label: where its import count sits, and the sentence a selection hands over.
-const lines = (svg, box) => [...svg.matchAll(
-  /<g class="edge[^"]*" data-source="([^"]+)" data-target="([^"]+)".*?aria-label="([^"]*)".*?<text class="count" x="([\d.-]+)" y="([\d.-]+)"/gs,
-)].map(([, source, target, label, x, y]) => ({ source, target, label, ...fromCorner(box, x, y) }));
+// Points along a route, 20 to each of its curves.
+function along({ points }) {
+  const found = [];
+  for (let i = 0; i + 3 < points.length; i += 3) {
+    const [p0, p1, p2, p3] = points.slice(i, i + 4);
+    for (let step = 0; step <= 20; step += 1) {
+      const t = step / 20, u = 1 - t;
+      found.push([0, 1].map((k) => u ** 3 * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t ** 3 * p3[k]));
+    }
+  }
+  return found;
+}
+
+// Where the video's mouse picks a line: the place on it that is farthest from every other
+// line. Its count can be nearer to another line than to its own.
+function pickAt(routes, key) {
+  const others = Object.keys(routes).filter((k) => k !== key).flatMap((k) => along(routes[k]));
+  const room = ([x, y]) => Math.min(...others.map(([a, b]) => Math.hypot(a - x, b - y)));
+  return along(routes[key]).reduce((best, point) => (room(point) > room(best) ? point : best));
+}
+
+// Each line: where to pick it, and the sentence a selection hands over.
+const lines = (svg, box, routes) => [...svg.matchAll(
+  /<g class="edge[^"]*" data-source="([^"]+)" data-target="([^"]+)".*?aria-label="([^"]*)"/gs,
+)].map(([, source, target, label]) => ({ source, target, label, ...fromCorner(box, ...pickAt(routes, edgeKey(source, target))) }));
 
 const unescape = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
@@ -55,7 +76,7 @@ for (const [root, view] of Object.entries(views)) {
   const svg = withoutLegend(drawSvg(view, layout, { box, mode: "export", scheme: "role", weighted: true }));
   drawn[root] = {
     svg, ...size(svg), boxes: boxes(svg, box),
-    lines: lines(svg, box).map((l) => ({ ...l, label: unescape(l.label) })),
+    lines: lines(svg, box, layout.routes).map((l) => ({ ...l, label: unescape(l.label) })),
   };
 }
 mkdirSync(out, { recursive: true });

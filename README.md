@@ -147,8 +147,12 @@ paragraph and the full rules reference are in
   the import count on each line.
 - Click a package to go inside it, click a module to read its source, and use the
   breadcrumb to go back up.
-- Cycles in red, with a panel that breaks each one into its loops. A package with a
-  cycle somewhere inside it gets a red name, so you can follow it down.
+- Cycles in their main direction: the boxes take an order that leaves few imports going up,
+  and only those are red. A panel breaks each cycle into its loops. A package with a cycle
+  somewhere inside it gets a red name, so you can follow it down.
+- On a map of more than 30 lines, the ones a longer chain already makes are hidden. The
+  header says how many, and a click there draws them. Point at a box to see all of its
+  lines.
 - Broken rules as dashed lines. Click one to see the imports behind it.
 - Boxes coloured by role, instability or zone ([what those mean](docs/metrics.md)).
   Drag boxes around, find any module with `/`, export SVG, PNG, Mermaid or DOT.

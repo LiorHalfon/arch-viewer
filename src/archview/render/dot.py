@@ -1,13 +1,13 @@
-"""Render a view as Graphviz DOT: layered boxes, counted edges, red cycles.
+"""Render a view as Graphviz DOT: layered boxes, counted edges, red lines against the flow.
 
 Colours are set in the DOT so `archview graph --dot | dot -Tsvg` looks right on its
 own; `class` attributes let the web UI restyle the same SVG for its themes.
 
 Legend (V6-V8): packages are UML components, modules plain boxes, abstract nodes
 green, external packages dashed. Edges to abstractions end in a hollow triangle,
-edges only for type checkers are dotted, cyclic edges red, rule violations orange
-and dashed. A plan's components and lines (ADR 0025) are purple and dashed; the lines
-it removes are faded and take no part in the layout.
+edges only for type checkers are dotted, edges that go up inside a tangle red (ADR
+0038), rule violations orange and dashed. A plan's components and lines (ADR 0025)
+are purple and dashed; the lines it removes are faded and take no part in the layout.
 """
 
 from __future__ import annotations
@@ -184,7 +184,7 @@ def _rows(view: View, with_components: bool) -> list[str]:
 
 
 def to_layout_dot(view: View, tangled: Collection[str] = (), planned: Collection[str] = ()) -> str:
-    """What the page lays out: boxes, rows and main lines, with no counts or marks.
+    """What the page lays out: boxes, rows and main lines, with no counts or line marks.
 
     The lines that go up and the implied ones are left out, so the order comes from the
     flow alone. A package's published components are held in its row.

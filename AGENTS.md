@@ -13,8 +13,9 @@ a declared dependency structure.
 - `extract/` reads the imports: grimp plus an `ast` pass for Python, the TypeScript
   compiler API for TypeScript (ADR 0010). A path inside a package opens that package, and
   a file that cannot be read is left out and named (0034).
-- `model/` builds views, cycles, layers, metrics and the agent queries (ADRs 0003, 0008,
-  0009), and applies a plan of components and imports not built yet (ADR 0025).
+- `model/` builds views, cycles, layers along a tangle's main direction (ADR 0038), metrics
+  and the agent queries (ADRs 0008, 0009), and applies a plan of components and imports not
+  built yet (ADR 0025).
 - `rules/` is the checker (ADR 0006), with layers, zones and a baseline. Rules can name a
   package outside the project (0011) and reach test code, exceptions can cover type-only
   imports (0015), rules files can sit inside sub-packages (0016, 0021), and a rule can
@@ -24,9 +25,9 @@ a declared dependency structure.
 - `workspace.py` checks and draws several packages as one architecture, each with its
   public surface (ADRs 0012, 0013).
 - `server/` and `ui/` are the viewer. The UI draws its own SVG from Graphviz's layout,
-  with colour schemes, dragging and quick find (ADRs 0007, 0017); `ui/app.js` wires one
-  module per part of the page (ADR 0027). `server/snapshot.py`
-  bakes it into the static site of the public demo (ADR 0022).
+  with colour schemes, dragging and quick find (ADRs 0007, 0017), and hides the implied
+  lines of a big view (0038); `ui/app.js` wires one module per part of the page (ADR 0027).
+  `server/snapshot.py` bakes it into the static site of the public demo (ADR 0022).
 - `render/` writes DOT, Mermaid and the check report.
 - `cli.py` has `graph`, `check`, `init`, `metrics`, `serve`, `why`, `deps`, `rdeps` and
   `cycles`. Every command reads components the way `check` does (ADR 0019).
