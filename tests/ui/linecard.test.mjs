@@ -49,3 +49,10 @@ test("a line that starts a chain to a forbidden place says where it leads (ADR 0
   const html = lineCardHtml(edge({ violation: true, rules: [leads] }), short);
   assert.ok(html.includes('<div class="rule">[archview.forbidden]</div><div class="chain">api leads to db: routes → invoice → session</div>'));
 });
+
+test("a line's card says what kind of import it is, under its ids when no names are given", () => {
+  const bare = edge({ abstract: true, type_checking: true, rules: undefined });
+  const html = lineCardHtml(bare);
+  assert.match(html, /shop\.boxing → shop\.dough/);
+  assert.match(html, /1 import · to an abstraction · for type checking only</);
+});

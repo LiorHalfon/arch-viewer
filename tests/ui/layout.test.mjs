@@ -116,3 +116,7 @@ test("the bounds include a box dragged past the edge", async () => {
   assert.ok(box.x <= -50 - layout.nodes.app.w / 2 - 24);
   assert.ok(box.x + box.w >= layout.w);
 });
+
+test("a view with no boxes is as big as Graphviz says", () => {
+  assert.deepEqual(bounds({ nodes: {}, w: 8, h: 9 }, {}, {}, []), { x: 0, y: 0, w: 8, h: 9 });
+});
