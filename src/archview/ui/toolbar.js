@@ -1,13 +1,14 @@
 // The bars around the diagram: the header's stats and Rules button, the View menu's
 // filters and colour scheme, the Export menu, the legend, and the notes under the
-// diagram (a pinned focus and the cycles at this level).
+// diagram (a pinned focus, the cycles at this level, and at a phone's width the count of
+// hidden lines).
 
 import { api, viewQuery } from "./api.js";
 import { classOf } from "./colour.js";
 import { clearFocus, drawingBox, hiddenLines, pin, positions, redraw, resetLayout } from "./diagram.js";
 import { drawSvg } from "./draw.js";
 import { clusterFrames } from "./layout.js";
-import { switchText } from "./lines.js";
+import { stripText, switchText, switchTitle } from "./lines.js";
 import { enableFold, NARROW } from "./narrow.js";
 import { applyOptions, saveOptions } from "./options.js";
 import { openWarnings } from "./panel.js";
@@ -20,7 +21,7 @@ import { renderLegend } from "./widgets.js";
 
 export function stats(view) {
   const switched = switchText(view, state.options.everyLine);
-  const lines = switched ? `, <button class="link plain" id="show-lines" title="A longer chain of imports already connects these boxes. Point at a box to see all of its lines.">${switched}</button>` : "";
+  const lines = switched ? `, <button class="link plain" id="show-lines" title="${switchTitle(state.options.everyLine)}">${switched}</button>` : "";
   const parts = [plural(view.nodes.length, "box", "boxes"), plural(view.edges.length, "dependency", "dependencies") + lines];
   parts.push(view.cycles.length ? `<button class="link bad" id="show-cycles" title="List the cycles at this level">${plural(view.cycles.length, "cycle")}</button>` : "no cycles");
   const violations = view.edges.filter((e) => e.violation).length;
@@ -37,17 +38,26 @@ export function stats(view) {
   const cycles = $("show-cycles");
   if (cycles) cycles.onclick = () => openCycles();
   const every = $("show-lines");
-  if (every) every.onclick = () => showEveryLine(!state.options.everyLine);
+  if (every) every.onclick = switchLines;
   $("opt-lines-row").hidden = !switched;
 }
 
-// The header's button and the View menu's checkbox are one option. The boxes and the
-// drawing's size never depend on it, so the map stays where it is.
+// The header's button, the strip's button and the View menu's checkbox are one option. The
+// boxes and the drawing's size never depend on it, so the map stays where it is. The words
+// change in place, so the button that was pressed keeps the keyboard's focus.
 function showEveryLine(every) {
   setOption("everyLine", every);
   redraw();
-  $("show-lines").textContent = switchText(state.view, every);
+  const button = $("show-lines"), words = $("strip-lines");
+  button.textContent = switchText(state.view, every);
+  button.title = switchTitle(every);
+  if (!words) return;
+  const strip = stripText(state.view, every);
+  words.textContent = strip.words;
+  $("strip-switch").textContent = strip.button;
 }
+
+const switchLines = () => showEveryLine(!state.options.everyLine);
 
 export function rulesButton() {
   const button = $("rules");
@@ -66,11 +76,14 @@ export function rulesButton() {
 
 export function notes() {
   const view = state.view;
+  if (!view) return;
   const el = $("notes");
   const sections = [];
   if (state.sticky) {
     sections.push(`<section class="focus-bar">Focus: <strong>${esc(state.sticky.label)}</strong> <button id="clear-focus">Clear</button></section>`);
   }
+  const lines = matchMedia(NARROW).matches && stripText(view, state.options.everyLine);
+  if (lines) sections.push(`<section class="lines-bar"><span id="strip-lines">${lines.words}</span> <button id="strip-switch">${lines.button}</button></section>`);
   if (view.cycles.length) {
     sections.push(`<section><h2>Cycles at this level</h2><ul>${view.cycles
       .map((c, i) => `<li data-cycle="${i}" title="Highlight">${esc(cycleNote(c, view.edges, short))}</li>`).join("")}</ul></section>`);
@@ -87,6 +100,8 @@ export function notes() {
   });
   const clear = $("clear-focus");
   if (clear) clear.onclick = clearFocus;
+  const every = $("strip-switch");
+  if (every) every.onclick = switchLines;
 }
 
 // ---------- colour and legend ----------
@@ -175,10 +190,12 @@ async function exportView(format) {
 
 // ---------- wiring ----------
 
-// The ⋯ menu that folds the toolbar on a phone's width, and the buttons beside it.
-// `onReanalyze` reads the project again.
+// The ⋯ menu that folds the toolbar on a phone's width, the strip that says there what the
+// header's numbers no longer do, and the buttons. `onReanalyze` reads the project again.
 export function bindButtons({ onReanalyze }) {
-  enableFold($("fold"), $("more"), matchMedia(NARROW));
+  const narrow = matchMedia(NARROW);
+  enableFold($("fold"), $("more"), narrow);
+  narrow.addEventListener("change", notes);
   $("reset-layout").onclick = resetLayout;
   $("reanalyze").onclick = onReanalyze;
   $("about").onclick = openAbout;

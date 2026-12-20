@@ -2,9 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
+import { NARROW } from "../../src/archview/ui/narrow.js";
+
+const CSS = readFileSync(new URL("../../src/archview/ui/app.css", import.meta.url), "utf8");
+
 // Every selector in app.css, comments dropped, at-rule preludes included.
 function selectors() {
-  const css = readFileSync(new URL("../../src/archview/ui/app.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = CSS.replace(/\/\*[\s\S]*?\*\//g, "");
   return [...css.matchAll(/([^{}]+)\{/g)].flatMap((m) => m[1].split(",")).map((s) => s.trim());
 }
 
@@ -22,6 +26,9 @@ test("only the lines against the flow are red, and a broken rule still wins on t
 });
 
 test("a quiet line shows only in a focus that holds it, or while its panel is open", () => {
-  const css = readFileSync(new URL("../../src/archview/ui/app.css", import.meta.url), "utf8");
-  assert.match(css, /\.graph svg:not\(\.focusing\) \.edge\.quiet:not\(\.selected\),\n\.graph svg\.focusing \.edge\.quiet:not\(\.related\):not\(\.selected\) \{ display: none; \}/);
+  assert.match(CSS, /\.graph svg:not\(\.focusing\) \.edge\.quiet:not\(\.selected\),\n\.graph svg\.focusing \.edge\.quiet:not\(\.related\):not\(\.selected\) \{ display: none; \}/);
+});
+
+test("the header's numbers go at the width where the strip starts to say them", () => {
+  assert.ok(CSS.includes(`@media ${NARROW} {\n  .stats { display: none; }`));
 });

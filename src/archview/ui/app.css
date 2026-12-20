@@ -331,8 +331,8 @@ main.with-tree.with-panel { grid-template-columns: minmax(200px, 260px) 1fr clam
 .notes li { font-family: var(--mono); font-size: 12px; padding: 2px 0; cursor: pointer; }
 .notes li:hover { color: var(--accent); }
 
-.notes .focus-bar { display: flex; gap: 10px; align-items: center; font-size: 12px; margin-bottom: 4px; }
-.notes .focus-bar button { font-size: 12px; padding: 1px 8px; }
+.notes .focus-bar, .notes .lines-bar { display: flex; gap: 10px; align-items: center; font-size: 12px; margin-bottom: 4px; }
+.notes .focus-bar button, .notes .lines-bar button { font-size: 12px; padding: 1px 8px; }
 .notes section + section { margin-top: 6px; }
 
 /* file drawer */
@@ -537,7 +537,7 @@ table.metrics tbody tr:hover { background: var(--focus); }
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 6px 14px; border-radius: 6px; font-size: 13px; z-index: 10; }
 
 @media (max-width: 760px) {
-  .stats { display: none; }
+  .stats { display: none; }  /* the strip under the map says how many lines are hidden */
   /* One header row (V22): the crumbs' first link goes to the top too, and when they
      do not fit they show their end, where you are. */
   header.bar { gap: 8px; padding: 8px 10px; }

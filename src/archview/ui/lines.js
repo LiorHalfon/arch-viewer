@@ -23,6 +23,21 @@ export function switchText(view, every) {
   return every ? "showing all" : `${hidden} hidden`;
 }
 
+// What a click on that button does, or why the lines are hidden.
+export const switchTitle = (every) => (every
+  ? "Hide the lines that a longer chain of imports already makes."
+  : "A longer chain of imports already connects these boxes. Point at a box to see all of its lines.");
+
+// The same for the strip under the map, which says it where the header has no room for its
+// numbers: the words and the button, or null.
+export function stripText(view, every) {
+  const hidden = quietLines(view).size, all = view.edges.length;
+  if (!hidden) return null;
+  return every
+    ? { words: `Showing all ${all} dependencies`, button: `Hide ${hidden}` }
+    : { words: `${hidden} of ${all} dependencies hidden`, button: "Show all" };
+}
+
 // The quiet lines that are off the page right now: not one a pinned focus lights (`lit`
 // is the `lines` map of focus.js's lit) and not the one whose panel is open.
 export function stillHidden(quiet, lit = null, open = null) {

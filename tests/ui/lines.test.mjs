@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { lit } from "../../src/archview/ui/focus.js";
 import { edgeKey } from "../../src/archview/ui/layout.js";
-import { FEW_LINES, quietLines, stillHidden, switchText } from "../../src/archview/ui/lines.js";
+import { FEW_LINES, quietLines, stillHidden, stripText, switchText, switchTitle } from "../../src/archview/ui/lines.js";
 import { edge } from "./support.mjs";
 
 const implied = (source, target, fields = {}) => edge(source, target, 1, { main: false, ...fields });
@@ -49,6 +49,14 @@ test("the switch says what it does, or is not there", () => {
   assert.equal(switchText(small, false), null);
   assert.equal(switchText(small, true), null);
   assert.equal(switchText(viewOf(31, []), true), null, "a bigger view with no implied line");
+});
+
+test("the strip's words and button say the state and the way out, or are not there", () => {
+  const big = viewOf(298, Array.from({ length: 206 }, (_, i) => implied("a", `b${i}`)));
+  assert.deepEqual(stripText(big, false), { words: "206 of 298 dependencies hidden", button: "Show all" });
+  assert.deepEqual(stripText(big, true), { words: "Showing all 298 dependencies", button: "Hide 206" });
+  for (const every of [false, true]) assert.equal(stripText(viewOf(30, [implied("a", "c")]), every), null);
+  assert.notEqual(switchTitle(true), switchTitle(false));
 });
 
 test("a pinned focus and the open line are not hidden", () => {
