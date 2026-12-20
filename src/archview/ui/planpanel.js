@@ -88,7 +88,7 @@ export function openPlan() {
   const counted = planSize(state.linkPlan);
   const body = openPanel(
     `<h2>Plan</h2><div class="sub">${counted ? `${plural(counted, "item")} added here` : "boxes and lines that will be added"}</div>`,
-    `<p class="hint">Purple boxes and dashed lines are planned; faded, struck-through lines will be removed. A planned line that breaks a rule stays orange. What you add here lives only in this page's link: copy the link to share it. Nothing is written to the repo or kept in the browser.</p>
+    `<p class="hint">Purple boxes and dashed lines are planned; faded, struck-through lines will be removed. A planned line that breaks a rule is orange, and one that only closes a loop is red. What you add here lives only in this page's link: copy the link to share it. Nothing is written to the repo or kept in the browser.</p>
      ${fileSection(fromFile)}
      ${inWorkspaceTop ? '<p class="hint">A plan works inside one package: open a package first.</p>' : linkSection(state.linkPlan) + forms(view)}
      <p class="plan-error" role="alert" hidden></p>

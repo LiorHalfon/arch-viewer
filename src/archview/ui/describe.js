@@ -15,7 +15,8 @@ function what(node) {
   return `${node.kind} ${node.id}${size}`;
 }
 
-// Counted from the lines in this view, so the sentence matches what is drawn.
+// Counted from every line of this view, the hidden ones too (lines.js), so the sentence
+// can name more lines than the map draws.
 function links(node, edges) {
   const out = edges.filter((e) => e.source === node.id);
   const into = edges.filter((e) => e.target === node.id);

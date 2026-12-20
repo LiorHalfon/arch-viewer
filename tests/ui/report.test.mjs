@@ -51,12 +51,12 @@ test("a problem with direct imports reads as before", async () => {
   assert.deepEqual(places(html), ["api.routes.py:1"]);
 });
 
-test("the cycles panel says what red means, above Highlight all", async () => {
+test("the cycles panel says what red and orange mean, above Highlight all", async () => {
   const { openCycles } = await import("../../src/archview/ui/report.js");
   state.view = { root: "shop", nodes: [], edges: [], cycles: [["shop.a", "shop.b", "shop.c"]] };
   openCycles();
   const html = page["panel-body"].innerHTML;
-  const sentence = "The boxes are in the order that leaves the fewest imports going up. Those are red. Another order can be just as good.";
+  const sentence = "The boxes are in an order that leaves few imports going up. Those are red, or orange when they also break a rule. Another order can be just as good.";
 
   assert.ok(html.includes(sentence));
   assert.ok(html.indexOf(sentence) < html.indexOf("Highlight all"));

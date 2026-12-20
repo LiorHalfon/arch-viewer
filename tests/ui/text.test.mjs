@@ -59,8 +59,28 @@ test("the grammar follows the file's extension, Python by default", () => {
 test("the note under the map counts the lines that go up inside one tangle", () => {
   const short = (id) => id.split(".").pop();
   const up = (source, target) => ({ source, target, against: true });
-  const edges = [up("s.a", "s.b"), up("s.c", "s.a"), { source: "s.a", target: "s.c", against: false }, up("s.a", "s.z")];
+  const edges = [up("s.a", "s.b"), up("s.c", "s.a"), { source: "s.a", target: "s.c", against: false }, up("s.y", "s.z")];  // the last one is of another tangle
   assert.equal(cycleNote(["s.a", "s.b", "s.c"], edges, short), "tangle of 3 (2 lines go up, in red): a, b, c");
   assert.equal(cycleNote(["s.a", "s.b", "s.c"], [up("s.a", "s.b")], short), "tangle of 3 (1 line goes up, in red): a, b, c");
   assert.equal(cycleNote(["s.a", "s.b"], edges, short), "a → b → a");
+});
+
+test("a line that goes up to a published component is counted in its package's tangle", () => {
+  const edges = [
+    { source: "core", target: "web", against: false },
+    { source: "web", target: "plugin", against: false },
+    { source: "plugin", target: "core.ports", against: true },
+  ];
+  assert.equal(cycleNote(["core", "plugin", "web"], edges, (id) => id), "tangle of 3 (1 line goes up, in red): core, plugin, web");
+});
+
+test("the note calls a line that goes up and breaks a rule orange, as the map draws it", () => {
+  const up = (source, target, violation = false) => ({ source, target, against: true, violation });
+  const note = (...edges) => cycleNote(["a", "b", "c"], edges, (id) => id);
+  assert.equal(note(up("a", "b", true)), "tangle of 3 (1 line goes up, in orange): a, b, c");
+  assert.equal(note(up("a", "b", true), up("c", "a")), "tangle of 3 (2 lines go up, in red or orange): a, b, c");
+  assert.equal(note(up("a", "b", true), up("c", "a", true)), "tangle of 3 (2 lines go up, in orange): a, b, c");
+  // a broken rule on a line that points down changes nothing
+  const down = { source: "b", target: "c", against: false, violation: true };
+  assert.equal(note(up("a", "b"), up("c", "a"), down), "tangle of 3 (2 lines go up, in red): a, b, c");
 });

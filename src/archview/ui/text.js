@@ -19,13 +19,21 @@ export function cycleText(cycle, short) {
 }
 
 // The note under the map for one tangle: "a → b → a" for two boxes, and for more the
-// count of lines that go up inside it, which are the red ones.
+// count of lines that go up inside it, in their colours on the map: orange for one that
+// breaks a rule too, red for the rest. Such a line leaves from a package of the tangle,
+// though in a workspace it can land on a component that a package publishes.
 export function cycleNote(members, edges, short) {
   if (members.length === 2) return cycleText(members, short);
   const inside = new Set(members);
-  const up = edges.filter((e) => e.against && inside.has(e.source) && inside.has(e.target)).length;
-  const lines = up === 1 ? "1 line goes up" : `${up} lines go up`;
-  return `tangle of ${members.length} (${lines}, in red): ${members.map(short).join(", ")}`;
+  const up = edges.filter((e) => e.against && inside.has(e.source));
+  const lines = up.length === 1 ? "1 line goes up" : `${up.length} lines go up`;
+  return `tangle of ${members.length} (${lines}, in ${upColours(up)}): ${members.map(short).join(", ")}`;
+}
+
+function upColours(up) {
+  const orange = up.filter((e) => e.violation).length;
+  if (!orange) return "red";
+  return orange === up.length ? "orange" : "red or orange";
 }
 
 // "indirect, 7 imports lead there", for a rule broken through other code (ADR 0035).
