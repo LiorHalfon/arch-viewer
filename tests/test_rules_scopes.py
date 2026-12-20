@@ -1,8 +1,8 @@
 from dataclasses import replace
 
 from archview.model.graph import Node
-from archview.rules.check import Notice, Report
 from archview.rules.config import Config, Exemption, Forbidden
+from archview.rules.report import Notice, Report
 from archview.rules.scopes import check_scope
 from tests.builders import model
 

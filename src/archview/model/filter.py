@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Set
 from dataclasses import replace
 
 from archview.model.graph import Model
+from archview.model.index import index_of
 from archview.model.names import within
 from archview.model.patterns import matches_name, matches_path
 
@@ -13,19 +14,22 @@ from archview.model.patterns import matches_name, matches_path
 def without_files(model: Model, patterns: Iterable[str]) -> Model:
     """Drop every node whose file matches a pattern, its subtree, and the imports touching them."""
     patterns = tuple(patterns)
-    if not patterns:
-        return model
     dropped: set[str] = set()
     for node in model.nodes:  # sorted by id, so a parent comes before its children
         excluded = node.file is not None and any(matches_path(p, node.file) for p in patterns)
         if excluded or node.parent in dropped:
             dropped.add(node.id)
+    return _without(model, dropped)
+
+
+def _without(model: Model, dropped: Set[str]) -> Model:
+    """`model` less the `dropped` nodes, the imports touching them and their warnings."""
+    if not dropped:
+        return model
     return replace(
         model,
         nodes=tuple(n for n in model.nodes if n.id not in dropped),
-        imports=tuple(
-            i for i in model.imports if i.importer not in dropped and i.imported not in dropped
-        ),
+        imports=tuple(i for i in model.imports if dropped.isdisjoint((i.importer, i.imported))),
         warnings=tuple(w for w in model.warnings if w.module not in dropped),
     )
 
@@ -51,16 +55,7 @@ def without_names(model: Model, patterns: Iterable[str]) -> Model:
     dropped = {
         n.id for n in model.nodes if any(matches_name(p, n.id, model.separator) for p in patterns)
     }
-    if not dropped:
-        return model
-    return replace(
-        model,
-        nodes=tuple(n for n in model.nodes if n.id not in dropped),
-        imports=tuple(
-            i for i in model.imports if i.importer not in dropped and i.imported not in dropped
-        ),
-        warnings=tuple(w for w in model.warnings if w.module not in dropped),
-    )
+    return _without(model, dropped)
 
 
 def without_tests(model: Model) -> Model:
@@ -76,18 +71,13 @@ def scoped_model(model: Model, scope: str) -> Model:
     rest of the project and extraction warnings are dropped: the rules above the scope
     check those.
     """
-    sep = model.separator
-    outside = {n.id for n in model.nodes if n.kind == "external"}
-    imports = tuple(
-        i
-        for i in model.imports
-        if within(i.importer, scope, sep)
-        and (within(i.imported, scope, sep) or i.imported in outside)
-    )
-    reached = {i.imported for i in imports} & outside
-    nodes = tuple(
-        replace(n, parent=None) if n.id == scope else n
+    outside = index_of(model).external
+    elsewhere = {
+        n.id
         for n in model.nodes
-        if (n.kind != "external" and within(n.id, scope, sep)) or n.id in reached
-    )
-    return replace(model, project=scope, nodes=nodes, imports=imports, warnings=())
+        if n.id not in outside and not within(n.id, scope, model.separator)
+    }
+    inside = _without(model, elsewhere)
+    inside = _without(inside, outside.difference(i.imported for i in inside.imports))
+    nodes = tuple(replace(n, parent=None) if n.id == scope else n for n in inside.nodes)
+    return replace(inside, project=scope, nodes=nodes, warnings=())

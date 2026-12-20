@@ -12,12 +12,14 @@ import json
 import threading
 import time
 from collections import OrderedDict
+from collections.abc import Collection, Iterable
 from dataclasses import asdict, dataclass, field, replace
+from itertools import chain
 from pathlib import Path
 from typing import Any
 
 from archview.model.filter import without_tests
-from archview.model.graph import Model
+from archview.model.graph import Model, Node
 from archview.model.index import index_of
 from archview.model.metrics import DEFAULT_THRESHOLD
 from archview.model.names import last
@@ -48,7 +50,6 @@ from archview.render.check import report_to_dict
 from archview.render.dot import to_dot
 from archview.render.mermaid import to_mermaid
 from archview.render.workspace import workspace_to_dict
-from archview.rules.check import Report, WorkspaceReport
 from archview.rules.config import ConfigError, find_config, load_config
 from archview.rules.overlay import (
     BrokenRule,
@@ -58,6 +59,7 @@ from archview.rules.overlay import (
     outside_targets,
     violating_edges,
 )
+from archview.rules.report import Report, WorkspaceReport
 from archview.workspace import Workspace, check_workspace, open_workspace, workspace_view
 
 POLL_SECONDS = 1.0
@@ -105,6 +107,28 @@ class _Analysis:
             self.models[hide_tests] = without_tests(self.project.model)
         return self.models[hide_tests]
 
+    @property
+    def added(self) -> frozenset[str]:
+        """What the plan adds that the code does not have."""
+        return self.applied.added if self.applied else frozenset()
+
+    def with_file(self, module: str) -> tuple[Node, str]:
+        """`module` and the file to show for it."""
+        if module in self.added:
+            raise NotFound(f"{module} is planned; it has no source file yet")
+        node = index_of(self.project.model).nodes.get(module)
+        if node is None or node.file is None:
+            raise NotFound(f"{module} has no source file")
+        return node, node.file
+
+    def imports_of(self, module: str) -> list[dict[str, Any]]:
+        """The imports `module` makes today, each with whether it breaks a rule."""
+        return [
+            {**asdict(i), "violation": (i.importer, i.imported, i.line) in self.failing}
+            for i in index_of(self.project.model).made_by.get(module, ())
+            if not (self.applied and self.applied.is_planned(i))
+        ]
+
 
 def _analyse(project: Project, applied: Applied | None = None) -> _Analysis:
     if applied is not None:
@@ -134,9 +158,13 @@ def _project_signature(project: Project) -> list[tuple[str, float]]:
     root = project.repo if language == "typescript" else project.source_root / project.package
     files = source_files(root, SOURCE_SUFFIXES.get(language, (".py",)))
     extra = [p for p in (project.config_path, baseline_path(project)) if p and p.is_file()]
-    every = (*files, *extra, *_nested_files(project))
-    # `exists` follows symlinks, so a dangling one (an editor lock file) is skipped.
-    return [(str(p), p.stat().st_mtime_ns) for p in every if p.exists()]
+    return _stamps((*files, *extra, *_nested_files(project)))
+
+
+def _stamps(files: Iterable[Path]) -> list[tuple[str, float]]:
+    """Each file with when it last changed. `exists` follows symlinks, so a dangling one
+    (an editor lock file) is skipped."""
+    return [(str(p), p.stat().st_mtime_ns) for p in files if p.exists()]
 
 
 def _nested_files(project: Project) -> list[Path]:
@@ -159,6 +187,15 @@ def _is_workspace_root(repo: Path, package: str | None, config_path: Path | None
         return False
     path = config_path or find_config(repo)
     return path is not None and load_config(path).workspace is not None
+
+
+def _plan_in_link(text: str) -> Plan:
+    """The plan the viewer keeps in its URL: JSON of the plan file's shape."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        raise PlanError("the plan in the link is not JSON") from None
+    return plan_from_data(data, "from the link")
 
 
 class ViewerState:
@@ -249,6 +286,10 @@ class ViewerState:
             f"no package {package!r} in workspace {self.workspace.name} (found: {names})"
         )
 
+    def _at_top(self, package: str | None, plan: str | None) -> Workspace | None:
+        """The workspace, where a request is about its top level and not about a package."""
+        return self.workspace if package is None and not plan else None
+
     def _link_plan(self, package: str | None, text: str) -> _Analysis:
         """The code plus the `--plan` file plus the plan in the viewer's URL (JSON of
         the plan file's shape), analysed once and kept for the next few requests."""
@@ -258,11 +299,7 @@ class ViewerState:
             if text in self._link_plans:
                 self._link_plans.move_to_end(text)
                 return self._link_plans[text]
-            try:
-                data = json.loads(text)
-            except ValueError:
-                raise PlanError("the plan in the link is not JSON") from None
-            plan = (self._plan or Plan()) + plan_from_data(data, "from the link")
+            plan = (self._plan or Plan()) + _plan_in_link(text)
             analysis = _analyse(self.project, apply_plan(self.project.model, plan))
             self._link_plans[text] = analysis
             while len(self._link_plans) > LINK_PLANS:
@@ -283,21 +320,19 @@ class ViewerState:
     # ---------- watching (V9) ----------
 
     def _signature(self) -> tuple:
-        parts: list[tuple[str, float]] = [
-            entry
-            for analysis in self._packages.values()
-            for entry in _project_signature(analysis.project)
-        ]
+        projects = (analysis.project for analysis in self._packages.values())
+        own = chain.from_iterable(map(_project_signature, projects))
+        return (*own, *_stamps(p for p in self._own_files() if p and p.is_file()))
+
+    def _own_files(self) -> list[Path | None]:
+        """What to watch that belongs to no package: the workspace's rules and baseline,
+        and the plan."""
+        files = [Path(self._plan_path) if self._plan_path else None]
         if self.workspace is not None:
-            rules = self.workspace.config.workspace
-            extra = [find_config(self.workspace.root)]
-            if rules and rules.baseline:
-                extra.append(self.workspace.root / rules.baseline)
-            parts += [(str(p), p.stat().st_mtime_ns) for p in extra if p and p.is_file()]
-        plan = Path(self._plan_path) if self._plan_path else None
-        if plan is not None and plan.is_file():
-            parts.append((str(plan), plan.stat().st_mtime_ns))
-        return tuple(parts)
+            files.append(find_config(self.workspace.root))
+            if self.workspace.rules.baseline:
+                files.append(self.workspace.root / self.workspace.rules.baseline)
+        return files
 
     def watch(self, interval: float = POLL_SECONDS) -> None:
         """Poll every package's source tree and reanalyze on change, in a daemon thread."""
@@ -336,7 +371,7 @@ class ViewerState:
             "separator": project.model.separator,
             "rules": project.config_path.name if project.config_path else None,
             "rules_error": analysis.rules_error,
-            "modules": sum(1 for n in project.model.nodes if n.file),
+            "modules": _modules(project.model),
             "imports": len(project.model.imports),
             "generation": self.generation,
             "watching": self.watching,
@@ -350,10 +385,7 @@ class ViewerState:
         return found
 
     def _workspace_summary(self, ws: Workspace) -> dict[str, Any]:
-        analyses = [self._packages[p.name] for p in ws.packages]
-        between = self._workspace_report.between if self._workspace_report else None
-        failing = between.failing if between else 0
-        failing += sum(a.report.failing for a in analyses if a.report)
+        models = [self._packages[p.name].project.model for p in ws.packages]
         return {
             "project": ws.name,
             "repo": ws.root.name,
@@ -361,19 +393,26 @@ class ViewerState:
             "separator": None,
             "rules": ws.config.path,
             "rules_error": self._workspace_rules_error,
-            "modules": sum(sum(1 for n in a.project.model.nodes if n.file) for a in analyses),
-            "imports": sum(len(a.project.model.imports) for a in analyses),
+            "modules": sum(map(_modules, models)),
+            "imports": sum(len(m.imports) for m in models),
             "generation": self.generation,
             "watching": self.watching,
             "error": self.error,
-            "failing": failing,
-            "warnings": [asdict(w) for a in analyses for w in a.project.model.warnings],
+            "failing": self._workspace_failing(),
+            "warnings": [asdict(w) for m in models for w in m.warnings],
             "workspace": True,
             "packages": [p.name for p in ws.packages],
         }
 
+    def _workspace_failing(self) -> int:
+        """The failing problems in the packages and between them."""
+        reports = [analysis.report for analysis in self._packages.values()]
+        if self._workspace_report is not None:
+            reports.append(self._workspace_report.between)
+        return sum(report.failing for report in reports if report)
+
     def check(self, package: str | None = None, plan: str | None = None) -> dict[str, Any]:
-        if package is None and self.workspace is not None and not plan:
+        if self._at_top(package, plan):
             if self._workspace_report is None:
                 raise NotFound(self._workspace_rules_error or "no rules file; run `archview init`")
             return workspace_to_dict(self._workspace_report)
@@ -391,8 +430,8 @@ class ViewerState:
         hide_tests: bool,
         plan: str | None = None,
     ) -> tuple[View, dict]:
-        if package is None and self.workspace is not None and not plan:
-            return self._top_view(self.workspace)
+        if workspace := self._at_top(package, plan):
+            return self._top_view(workspace)
         analysis = self._analysis(package, plan)
         root = root or analysis.project.package
         if root not in analysis.parents:
@@ -424,59 +463,43 @@ class ViewerState:
         return self._view(package, root, externals, hide_tests, plan)[1]
 
     def _payload(self, view: View, analysis: _Analysis) -> dict[str, Any]:
-        violations = violating_edges(view, analysis.failing)
+        model = analysis.project.model
         applied = analysis.applied
-        sep = analysis.project.model.separator
-        drawn = with_removals(view, applied.removed, sep) if applied else view
+        drawn = with_removals(view, applied.removed, model.separator) if applied else view
         data = view_to_dict(drawn)
-        for node in data["nodes"]:
-            node["has_children"] = node["id"] in analysis.parents
-            node["tangled"] = node["id"] in analysis.tangled
-        for edge in data["edges"]:
-            edge["violation"] = (edge["source"], edge["target"]) in violations
-            edge["rules"] = line_rules(edge["imports"], analysis.broken)
-            for imp in edge["imports"]:
-                imp["violation"] = (
-                    imp["importer"],
-                    imp["imported"],
-                    imp["line"],
-                ) in analysis.failing
+        _mark_nodes(data, analysis.parents, analysis.tangled)
+        violations = _mark_broken(data, view, analysis.broken)
         marks = _plan_marks(view, data, applied) if applied else {}
         # A package's own root has no parent in its own model; in a workspace, "up"
         # from there leaves the package for the workspace top (ADR 0012).
-        parent = index_of(analysis.project.model).nodes[view.root].parent
+        parent = index_of(model).nodes[view.root].parent
         if parent is None and self.workspace is not None:
             parent = self.workspace.name
-        data["parent"] = parent
-        data["dot"] = to_dot(drawn, analysis.tangled, violations, **marks)
-        data["project"] = analysis.project.package
-        data["separator"] = analysis.project.model.separator
-        data["language"] = analysis.project.model.language
-        data["threshold"] = analysis.project.config.metrics.threshold
-        return data
+        return {
+            **data,
+            "parent": parent,
+            "dot": to_dot(drawn, analysis.tangled, violations, **marks),
+            "project": analysis.project.package,
+            "separator": model.separator,
+            "language": model.language,
+            "threshold": analysis.project.config.metrics.threshold,
+        }
 
     def _top_payload(self, view: View, name: str) -> dict[str, Any]:
         """The workspace's top-level view: each node a package, always drillable."""
-        broken = self._broken_for(None)
-        failing = frozenset(broken)
-        violations = violating_edges(view, failing)
         tangled = {name for name, analysis in self._packages.items() if name in analysis.tangled}
         data = view_to_dict(view)
-        for node in data["nodes"]:
-            node["has_children"] = True
-            node["tangled"] = node["id"] in tangled
-        for edge in data["edges"]:
-            edge["violation"] = (edge["source"], edge["target"]) in violations
-            edge["rules"] = line_rules(edge["imports"], broken)
-            for imp in edge["imports"]:
-                imp["violation"] = (imp["importer"], imp["imported"], imp["line"]) in failing
-        data["parent"] = None
-        data["dot"] = to_dot(view, tangled, violations)
-        data["project"] = name
-        data["separator"] = "."
-        data["language"] = None
-        data["threshold"] = DEFAULT_THRESHOLD
-        return data
+        _mark_nodes(data, {n.id for n in view.nodes}, tangled)
+        violations = _mark_broken(data, view, self._broken_for(None))
+        return {
+            **data,
+            "parent": None,
+            "dot": to_dot(view, tangled, violations),
+            "project": name,
+            "separator": ".",
+            "language": None,
+            "threshold": DEFAULT_THRESHOLD,
+        }
 
     def export(
         self,
@@ -502,10 +525,9 @@ class ViewerState:
         plan: str | None = None,
     ) -> dict[str, Any]:
         """The packages and modules under a root, nested, packages first (V15)."""
-        if package is None and self.workspace is not None and not plan:
+        if self._at_top(package, plan):
             raise NotFound("pick a package: the workspace top level has no file tree")
         analysis = self._analysis(package, plan)
-        added = analysis.applied.added if analysis.applied else frozenset()
         root = root or analysis.project.package
         model = analysis.model(hide_tests)
         index = index_of(model)
@@ -524,7 +546,7 @@ class ViewerState:
                 "tangled": node.id in analysis.tangled,
                 "children": [item(k) for k in kids],
             }
-            if node.id in added:
+            if node.id in analysis.added:
                 found["planned"] = True
             return found
 
@@ -534,25 +556,15 @@ class ViewerState:
         if package is None and self.workspace is not None:
             package = self._owner(module)
         analysis = self._analysis(package)
-        applied = analysis.applied
-        if applied is not None and module in applied.added:
-            raise NotFound(f"{module} is planned; it has no source file yet")
-        index = index_of(analysis.project.model)
-        node = index.nodes.get(module)
-        if node is None or node.file is None:
-            raise NotFound(f"{module} has no source file")
-        path = analysis.project.repo / node.file
+        node, file = analysis.with_file(module)
+        warnings = index_of(analysis.project.model).warnings.get(module, ())
         return {
             "module": module,
-            "file": node.file,
+            "file": file,
             "abstract": node.abstract,
-            "text": path.read_text(errors="replace"),
-            "imports": [
-                {**asdict(i), "violation": (i.importer, i.imported, i.line) in analysis.failing}
-                for i in index.made_by.get(module, ())
-                if not (applied and applied.is_planned(i))
-            ],
-            "warnings": [asdict(w) for w in index.warnings.get(module, ())],
+            "text": (analysis.project.repo / file).read_text(errors="replace"),
+            "imports": analysis.imports_of(module),
+            "warnings": [asdict(w) for w in warnings],
         }
 
     def _owner(self, module: str) -> str:
@@ -564,39 +576,79 @@ class ViewerState:
         raise NotFound(f"{module} has no source file")
 
 
+def _modules(model: Model) -> int:
+    return sum(1 for n in model.nodes if n.file)
+
+
+def _mark_nodes(data: dict[str, Any], parents: Collection[str], tangled: Collection[str]) -> None:
+    """Say on each box whether it opens and whether a cycle is somewhere inside it."""
+    for node in data["nodes"]:
+        node["has_children"] = node["id"] in parents
+        node["tangled"] = node["id"] in tangled
+
+
+def _mark_broken(
+    data: dict[str, Any], view: View, broken: dict[ImportKey, frozenset[BrokenRule]]
+) -> set[tuple[str, str]]:
+    """Say on each line, and each import behind it, whether it breaks a rule and which.
+    Returns the lines that do, for `to_dot`."""
+    violations = violating_edges(view, frozenset(broken))
+    for edge in data["edges"]:
+        edge["violation"] = (edge["source"], edge["target"]) in violations
+        edge["rules"] = line_rules(edge["imports"], broken)
+        for imp in edge["imports"]:
+            imp["violation"] = (imp["importer"], imp["imported"], imp["line"]) in broken
+    return violations
+
+
 def _plan_marks(view: View, data: dict[str, Any], applied: Applied) -> dict[str, Any]:
     """Mark what the plan adds as `planned` and what it takes out as `removing`, in
     `data` (the payload of `view` plus the lines the plan removes), and return the
     same marks for `to_dot`. Keys are only added when true, so a view
     without a plan reads exactly as before."""
-    sep = applied.model.separator
     kept = {(e.source, e.target) for e in view.edges}
-    gone = removed_edges(view, applied.removed, sep)
-    planned_nodes: set[str] = set()
+    gone = removed_edges(view, applied.removed, applied.model.separator)
     planned_edges: set[tuple[str, str]] = set()
     removing: set[tuple[str, str]] = set()
-    for node in data["nodes"]:
-        if node["id"] in applied.added:
-            node["planned"] = True
-            planned_nodes.add(node["id"])
-        if node["id"] in applied.notes:
-            node["note"] = applied.notes[node["id"]]
     for edge in data["edges"]:
         pair = (edge["source"], edge["target"])
         if pair not in kept:
-            edge["removing"] = True
+            _mark_removing(edge)
             removing.add(pair)
-            for imp in edge["imports"]:
-                imp["removing"] = True
             continue
-        for imp in edge["imports"]:
-            key = (imp["importer"], imp["imported"], imp["line"], imp["file"])
-            if key in applied.planned_keys:
-                imp["planned"] = True
-        if all(imp.get("planned") for imp in edge["imports"]):
-            edge["planned"] = True
+        if _mark_planned(edge, applied):
             planned_edges.add(pair)
         edge["imports"] += [
             {**asdict(i), "violation": False, "removing": True} for i in gone.get(pair, [])
         ]
-    return {"planned": planned_nodes, "planned_edges": planned_edges, "removing": removing}
+    planned = _mark_planned_nodes(data, applied)
+    return {"planned": planned, "planned_edges": planned_edges, "removing": removing}
+
+
+def _mark_planned_nodes(data: dict[str, Any], applied: Applied) -> set[str]:
+    """The boxes only the plan has; a note goes on a built one too."""
+    planned = set()
+    for node in data["nodes"]:
+        if node["id"] in applied.added:
+            node["planned"] = True
+            planned.add(node["id"])
+        if node["id"] in applied.notes:
+            node["note"] = applied.notes[node["id"]]
+    return planned
+
+
+def _mark_removing(edge: dict[str, Any]) -> None:
+    edge["removing"] = True
+    for imp in edge["imports"]:
+        imp["removing"] = True
+
+
+def _mark_planned(edge: dict[str, Any], applied: Applied) -> bool:
+    """Mark the planned imports of a line, and the line when it has no others."""
+    for imp in edge["imports"]:
+        if (imp["importer"], imp["imported"], imp["line"], imp["file"]) in applied.planned_keys:
+            imp["planned"] = True
+    every = all(imp.get("planned") for imp in edge["imports"])
+    if every:
+        edge["planned"] = True
+    return every

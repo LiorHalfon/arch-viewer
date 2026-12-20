@@ -136,11 +136,11 @@ def _source_files(package: Path) -> Iterator[Path]:
     regular: set[Path] = set()
     for directory, subdirs, files in os.walk(package, followlinks=True):
         here = Path(directory)
-        if "__init__.py" not in files and here.parent in regular:
-            subdirs.clear()
-            continue
         if "__init__.py" in files:
             regular.add(here)
+        elif here.parent in regular:
+            subdirs.clear()
+            continue
         subdirs[:] = [name for name in subdirs if name.isidentifier()]
         yield from (here / name for name in sorted(files) if _is_module(name))
 

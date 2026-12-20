@@ -28,7 +28,10 @@ archview/
   rules/
     config.py        # archview.toml / [tool.archview] loading + validation with helpful errors
     components.py    # which component a module belongs to
+    edges.py         # the imports grouped by component, less the exceptions
     check.py         # actual edges vs rules -> problems (component, count, imports, hint)
+    notices.py       # what was not checked or does nothing (ADR 0014)
+    report.py        # what a check found, as plain data for render/ and the overlay
     scopes.py        # nested rules files inside sub-packages (ADR 0016)
     init.py          # infer starter rules from the current graph
     baseline.py, overlay.py, qualified.py

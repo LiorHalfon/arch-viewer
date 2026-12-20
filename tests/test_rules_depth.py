@@ -2,10 +2,12 @@
 
 from dataclasses import replace
 
+import pytest
+
 from archview.model.graph import Import, Model, Node
 from archview.rules.baseline import apply_baseline, baseline_of, load_baseline
 from archview.rules.check import check
-from archview.rules.config import Config, Exemption, MetricRules, parse_config
+from archview.rules.config import Config, ConfigError, Exemption, MetricRules, parse_config
 from tests.builders import model
 
 
@@ -108,9 +110,9 @@ def test_an_exception_without_a_kind_still_exempts_anything():
 
 def test_a_new_exception_kind_is_driven_by_one_shared_predicate(monkeypatch):
     """EXCEPTION_KINDS maps a kind name to the predicate that decides it, rather
-    than `_exemption` hardcoding a second, separate condition for `"type_only"`.
+    than `exemption` hardcoding a second, separate condition for `"type_only"`.
     That is what makes adding a kind to the one mapping enough: a kind added here,
-    at the single source of truth, must be honoured by `_exemption` without any
+    at the single source of truth, must be honoured by `exemption` without any
     change of its own - the failure mode this guards against is a kind that parses
     and validates but the checker silently never exempts anything with it."""
     from archview.rules import config as config_module
@@ -309,13 +311,14 @@ def test_warns_when_baseline_entries_are_fixed():
 
 
 def test_new_config_keys_are_validated():
-    import pytest
-
-    from archview.rules.config import ConfigError
-
     with pytest.raises(ConfigError, match="type_checking_imports must be one of"):
         parse_config({"type_checking_imports": "yes"})
     with pytest.raises(ConfigError, match="unknown zone 'sad'"):
         parse_config({"metrics": {"fail_on_zones": ["sad"]}})
     with pytest.raises(ConfigError, match="threshold must be a number"):
         parse_config({"metrics": {"threshold": 3}})
+
+
+def test_a_baseline_that_cannot_be_read_is_named(tmp_path):
+    with pytest.raises(ConfigError, match="cannot read baseline"):
+        load_baseline(tmp_path)  # a folder

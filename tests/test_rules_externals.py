@@ -5,9 +5,10 @@ from __future__ import annotations
 import pytest
 
 from archview.model.graph import Import, Model, Node
-from archview.rules.check import check, component_edges
+from archview.rules.check import check
 from archview.rules.components import ComponentMap
 from archview.rules.config import Config, ConfigError, Exemption, Forbidden
+from archview.rules.edges import component_edges
 from tests.builders import model_with_external
 
 

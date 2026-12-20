@@ -10,8 +10,9 @@ from __future__ import annotations
 import difflib
 import sys
 import tomllib
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
+from itertools import chain, product
 from pathlib import Path
 from typing import Any
 
@@ -50,7 +51,7 @@ class MetricRules:
 
 EXCEPTION_KINDS: Mapping[str, Callable[[Import], bool]] = {"type_only": lambda i: i.type_checking}
 """One predicate per kind: the whole point is that this is the *only* place one is
-written. `_exemption` (check.py) looks a kind up here rather than re-testing it with
+written. `exemption` (edges.py) looks a kind up here rather than re-testing it with
 a second, hand-written condition of its own - so a kind that parses (`_kind` below
 accepts any key of this mapping) is, by construction, a kind the checker can also
 act on. A kind added as a bare name with no predicate here - the shape a tuple used
@@ -120,28 +121,36 @@ class Config:
 
     def all_forbidden(self) -> tuple[Forbidden, ...]:
         """`forbidden`, plus what `layers` and `independent` imply (requirement C8)."""
-        derived = [
-            Forbidden(lower, upper, "layers")
-            for i, layer in enumerate(self.layers)
-            for upper in (c for above in self.layers[:i] for c in above)
-            for lower in layer
-            if lower != upper
-        ]
-        derived += [
-            Forbidden(a, b, "layers")
-            for layer in self.layers
-            for a in layer
-            for b in layer
-            if a != b
-        ]
-        derived += [
-            Forbidden(a, b, "independent")
-            for group in self.independent
-            for a in group
-            for b in group
-            if a != b
-        ]
-        return (*self.forbidden, *derived)
+        return (
+            *self.forbidden,
+            *_upwards(self.layers),
+            *_apart(self.layers, "layers"),
+            *_apart(self.independent, "independent"),
+        )
+
+
+def _upwards(layers: tuple[tuple[str, ...], ...]) -> Iterator[Forbidden]:
+    """No layer may import one above it. They are listed top first."""
+    for i, layer in enumerate(layers):
+        for upper in chain.from_iterable(layers[:i]):
+            yield from (Forbidden(lower, upper, "layers") for lower in layer if lower != upper)
+
+
+def _apart(groups: tuple[tuple[str, ...], ...], origin: str) -> Iterator[Forbidden]:
+    """No member of a group may import another."""
+    for group in groups:
+        yield from (Forbidden(a, b, origin) for a, b in product(group, group) if a != b)
+
+
+def grants(
+    table: Mapping[str, tuple[str, ...] | str] | None,
+) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """Each component an `[allowed]` or `[externals]` table has, sorted, with the names it
+    grants; no names for `ALL`, which is none in particular."""
+    return tuple(
+        (component, () if targets == ALL else tuple(targets))
+        for component, targets in sorted((table or {}).items())
+    )
 
 
 ZONES = ("pain", "useless")
@@ -210,6 +219,11 @@ def find_config(repo: Path) -> Path | None:
     if pyproject.is_file() and "archview" in _read_toml(pyproject).get("tool", {}):
         return pyproject
     return None
+
+
+def config_at(path: Path | None) -> Config:
+    """The rules in the file at `path`, or the defaults where there is none."""
+    return load_config(path) if path else Config()
 
 
 def load_config(path: Path) -> Config:

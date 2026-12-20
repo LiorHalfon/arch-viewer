@@ -9,7 +9,7 @@ at the one package whose view draws it.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
 from archview.model.graph import ExtractionWarning, Import, Model, Node
@@ -22,6 +22,8 @@ class Index:
     everything keeps the model's order."""
 
     nodes: dict[str, Node]
+    external: frozenset[str]
+    """The third-party packages."""
     children: dict[str, tuple[Node, ...]]
     """The nodes directly in a package."""
     files: dict[str, tuple[Node, ...]]
@@ -49,28 +51,35 @@ def own_modules(model: Model, package: str) -> frozenset[str]:
 
 
 def _build(model: Model) -> Index:
-    sep = model.separator
-    external = {n.id for n in model.nodes if n.kind == "external"}
+    external = frozenset(n.id for n in model.nodes if n.kind == "external")
     return Index(
         nodes={n.id: n for n in model.nodes},
+        external=external,
         children=_under((n.parent, n) for n in model.nodes),
-        files=_under(
-            (a, n) for n in model.nodes if n.file is not None for a in ancestors(n.id, sep)
-        ),
-        between=_under(
-            (meeting_point(i.importer, i.imported, sep), i)
-            for i in model.imports
-            if i.imported not in external
-        ),
-        outside=_under(
-            (a, i)
-            for i in model.imports
-            if i.imported in external
-            for a in ancestors(i.importer, sep)
-        ),
+        files=_under(_files(model)),
+        between=_under(_between(model, external)),
+        outside=_under(_outside(model, external)),
         made_by=_under((i.importer, i) for i in model.imports),
         warnings=_under((w.module, w) for w in model.warnings),
     )
+
+
+def _files(model: Model) -> Iterator[tuple[str, Node]]:
+    for node in model.nodes:
+        if node.file is not None:
+            yield from ((a, node) for a in ancestors(node.id, model.separator))
+
+
+def _between(model: Model, external: frozenset[str]) -> Iterator[tuple[str | None, Import]]:
+    for imp in model.imports:
+        if imp.imported not in external:
+            yield meeting_point(imp.importer, imp.imported, model.separator), imp
+
+
+def _outside(model: Model, external: frozenset[str]) -> Iterator[tuple[str, Import]]:
+    for imp in model.imports:
+        if imp.imported in external:
+            yield from ((a, imp) for a in ancestors(imp.importer, model.separator))
 
 
 def _under[T](found: Iterable[tuple[str | None, T]]) -> dict[str, tuple[T, ...]]:

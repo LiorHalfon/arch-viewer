@@ -72,33 +72,35 @@ def _node_line(node: ViewNode, tangled: bool, planned: bool = False) -> str:
     )
 
 
+def _edge_styles(
+    edge: ViewEdge, violating: bool, planned: bool, removing: bool
+) -> list[tuple[str, str]]:
+    """The attributes and the class for each thing a line shows about itself."""
+    if removing:  # faded, and left out of the layout: the line is going away
+        return [(f' color="{REMOVING}" style="dashed" constraint=false', "removing")]
+    styles = []
+    if edge.in_cycle:
+        styles.append((' color="red" penwidth=2', "cycle"))
+    if violating:
+        styles.append((' color="#d9480f" style="dashed" penwidth=2', "violation"))
+    elif edge.type_checking:
+        styles.append((' style="dotted"', "typing"))
+    if planned:  # a broken rule or a cycle keeps its own colour
+        own = violating or edge.in_cycle
+        styles.append(("" if own else f' color="{PLANNED}" style="dashed"', "planned"))
+    return styles
+
+
 def _edge_line(
     edge: ViewEdge, violating: bool, planned: bool = False, removing: bool = False
 ) -> str:
-    attrs, classes = [], []
-    if removing:  # faded, and left out of the layout: the line is going away
-        attrs.append(f'color="{REMOVING}" style="dashed" constraint=false')
-        classes.append("removing")
-    else:
-        if edge.in_cycle:
-            attrs.append('color="red" penwidth=2')
-            classes.append("cycle")
-        if violating:
-            attrs.append('color="#d9480f" style="dashed" penwidth=2')
-            classes.append("violation")
-        elif edge.type_checking:
-            attrs.append('style="dotted"')
-            classes.append("typing")
-        if planned:  # a broken rule or a cycle keeps its own colour
-            if not (violating or edge.in_cycle):
-                attrs.append(f'color="{PLANNED}" style="dashed"')
-            classes.append("planned")
+    styles = _edge_styles(edge, violating, planned, removing)
     if edge.abstract:
-        attrs.append("arrowhead=onormal")
-        classes.append("abstract")
-    extra = "".join(f" {a}" for a in attrs)
-    cls = f' class="{" ".join(classes)}"' if classes else ""
-    return f'  "{edge.source}" -> "{edge.target}" [label="{edge.count}"{extra}{cls}];'
+        styles.append((" arrowhead=onormal", "abstract"))
+    attrs = "".join(attr for attr, _ in styles)
+    classes = " ".join(name for _, name in styles)
+    cls = f' class="{classes}"' if classes else ""
+    return f'  "{edge.source}" -> "{edge.target}" [label="{edge.count}"{attrs}{cls}];'
 
 
 def _node_lines(view: View, tangled: Collection[str], planned: Collection[str] = ()) -> list[str]:
@@ -108,23 +110,19 @@ def _node_lines(view: View, tangled: Collection[str], planned: Collection[str] =
     component lands on that component and an edge to the package lands on the package
     itself - visibly going past the published surface rather than through it.
     """
-    children: dict[str, list[ViewNode]] = defaultdict(list)
-    for node in view.nodes:
-        if node.parent is not None:
-            children[node.parent].append(node)
     lines = []
-    for node in view.nodes:
-        if node.parent is not None:
-            continue
-        inside = children.get(node.id)
+    for node, inside in view.boxes():
+        own = _node_line(node, node.id in tangled, node.id in planned)
         if not inside:
-            lines.append(_node_line(node, node.id in tangled, node.id in planned))
+            lines.append(own)
             continue
-        lines.append(f'  subgraph "cluster_{node.id}" {{')
-        lines.append('    style="rounded"; color="#7890a0"; labelloc=b; label="";')
-        lines.append("  " + _node_line(node, node.id in tangled, node.id in planned).lstrip())
-        lines.extend("  " + _node_line(c, False, c.id in planned).lstrip() for c in inside)
-        lines.append("  }")
+        lines += [
+            f'  subgraph "cluster_{node.id}" {{',
+            '    style="rounded"; color="#7890a0"; labelloc=b; label="";',
+            own,
+            *(_node_line(c, False, c.id in planned) for c in inside),
+            "  }",
+        ]
     return lines
 
 
