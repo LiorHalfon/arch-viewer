@@ -40,8 +40,18 @@ def find_flow(nodes: Iterable[str], lines: Lines, planned: Collection[Import] = 
 def lines_against(
     nodes: Iterable[str], lines: Lines, planned: Collection[Import] = ()
 ) -> frozenset[Pair]:
-    """The lines that point up. Same as `find_flow(...).against`, without the main lines."""
-    return frozenset(_against(tuple(sorted(nodes)), lines, planned))
+    """The lines that point up. Same as `find_flow(...).against`, without the main lines.
+    Only the tangles are searched, so a view without a loop pays nothing."""
+    against: set[Pair] = set()
+    for group in find_cycles(nodes, lines.keys()):
+        members = set(group)
+        inside = {
+            pair: imports
+            for pair, imports in lines.items()
+            if pair[0] in members and pair[1] in members
+        }
+        against |= _against(group, inside, planned)
+    return frozenset(against)
 
 
 def _by_strength(

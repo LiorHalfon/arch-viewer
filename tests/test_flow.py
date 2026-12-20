@@ -4,6 +4,7 @@ import random
 
 import networkx as nx
 
+import archview.model.flow as flow_module
 from archview.model.cycles import digraph
 from archview.model.flow import find_flow, lines_against
 from archview.model.graph import Import
@@ -92,9 +93,36 @@ def test_a_box_that_imports_itself_is_neither_against_nor_main():
     assert main("a>a", "a>b") == {("a", "b")}
 
 
+def test_a_view_without_a_loop_never_searches_for_lines_against(monkeypatch):
+    def refuse(*args):
+        raise AssertionError("searched a view with no loop")
+
+    monkeypatch.setattr("archview.model.flow._against", refuse)
+    nodes, lines, planned = named("a>b", "b>c:typing*2", "a>c:planned", "c>d*3")
+
+    assert find_flow(nodes, lines, planned).against == frozenset()
+
+
+def test_the_search_sees_only_the_tangle_and_its_own_lines(monkeypatch):
+    seen = []
+    original = flow_module._against
+
+    def record(members, inside, planned):
+        seen.append((members, set(inside)))
+        return original(members, inside, planned)
+
+    monkeypatch.setattr(flow_module, "_against", record)
+    nodes, lines, planned = named("top>a", "a>b*2", "b>a", "b>low", "top>low", "alone>low")
+
+    find_flow(nodes, lines, planned)
+
+    assert seen == [(("a", "b"), {("a", "b"), ("b", "a")})]
+
+
 def test_every_small_graph_keeps_the_promises():
     rng = random.Random(1)
-    for _ in range(500):
+    checked = 0
+    while checked < 500:
         count = rng.randint(2, 9)
         names = [f"n{i}" for i in range(count)]
         spec = []
@@ -105,6 +133,7 @@ def test_every_small_graph_keeps_the_promises():
                     spec.append(f"{source}>{target}{kind}*{rng.randint(1, 4)}")
         if not spec:
             continue
+        checked += 1
         nodes, lines, planned = named(*spec)
         flow = find_flow(nodes, lines, planned)
         pairs = set(lines)
