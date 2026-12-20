@@ -52,6 +52,17 @@ A fully tested function scores its complexity. An untested one scores far more.
   is where much of the branching was.
 - **pytest-crap**, which measures the same thing with radon inside pytest. The script is
   about 130 lines, reads coverage CI already has, and makes an exception carry its reason.
+- **[crap4py](https://github.com/gabadi/crap4py)**, which counts as radon does and finds the
+  same 66 functions. Its limit lets more through: a file missing from the coverage report
+  never fails, and a function without branches counts as fully covered, run or not. Functions
+  that share a name in one file get one complexity. It has no exceptions.
+- **[crapper](https://github.com/unclebob/crapper)**, Uncle Bob's own, for seven languages. It
+  leaves out a comprehension without an `if` and adds a nested function to the one around it,
+  which finds 40 of the 66. It has no exceptions, and no release to pin. It also reads
+  JavaScript, so it is the first thing to try there.
+
+  Both were compared by reading their code and applying their rules to this repo, not by
+  running them.
 - **A baseline of today's functions, as `archview check` has.** It was the plan while 66
   functions were over. With none left, there is nothing to put in it.
 
