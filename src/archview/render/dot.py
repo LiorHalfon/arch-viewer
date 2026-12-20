@@ -17,8 +17,7 @@ from collections.abc import Collection
 
 from archview.model.view import View, ViewEdge, ViewNode
 
-HEADER = [
-    "  rankdir=TB; newrank=true; splines=true; nodesep=0.5; ranksep=0.9;",
+STYLES = [
     '  node [shape=box style="rounded,filled" fontname="Helvetica"'
     ' fillcolor="#e2ecf7" color="#7890a0"];',
     '  edge [color="#556677" fontname="Helvetica" fontsize=9];',
@@ -27,6 +26,13 @@ ABSTRACT_FILL = "#dcefd9"
 PLANNED = "#7048e8"
 REMOVING = "#b0b8c0"
 Pair = tuple[str, str]
+
+
+def _header(ranksep: str) -> list[str]:
+    return [
+        f"  rankdir=TB; newrank=true; splines=true; nodesep=0.5; ranksep={ranksep};",
+        *STYLES,
+    ]
 
 
 def _label(node: ViewNode, tangled: bool) -> str:
@@ -80,17 +86,20 @@ def _edge_line(
         attrs.append(f'color="{REMOVING}" style="dashed" constraint=false')
         classes.append("removing")
     else:
+        if edge.against:  # the one kind of line drawn red; the rest of a tangle stays plain
+            attrs.append('color="red" penwidth=2 constraint=false')
         if edge.in_cycle:
-            attrs.append('color="red" penwidth=2')
             classes.append("cycle")
+        if edge.against:
+            classes.append("against")
         if violating:
             attrs.append('color="#d9480f" style="dashed" penwidth=2')
             classes.append("violation")
         elif edge.type_checking:
             attrs.append('style="dotted"')
             classes.append("typing")
-        if planned:  # a broken rule or a cycle keeps its own colour
-            if not (violating or edge.in_cycle):
+        if planned:  # a broken rule or a line against the flow keeps its own colour
+            if not (violating or edge.against):
                 attrs.append(f'color="{PLANNED}" style="dashed"')
             classes.append("planned")
     if edge.abstract:
@@ -138,15 +147,8 @@ def to_dot(
 ) -> str:
     """`tangled`: packages with a cycle somewhere inside; `violations`: edges that break
     rules; `planned`, `planned_edges` and `removing`: what a plan adds and takes out."""
-    by_layer: dict[int, list[ViewNode]] = defaultdict(list)
-    for node in view.nodes:
-        by_layer[node.layer].append(node)
-
-    lines = [f'digraph "{view.root}" {{', *HEADER]
-    for layer in sorted(by_layer):
-        ids = " ".join(f'"{n.id}"' for n in by_layer[layer] if n.parent is None)
-        if ids:
-            lines.append(f"  {{ rank=same; {ids} }}")
+    lines = [f'digraph "{view.root}" {{', *_header("0.9")]
+    lines.extend(_rows(view, with_components=False))
     lines.extend(_node_lines(view, tangled, planned))
     lines.extend(
         _edge_line(
@@ -157,5 +159,39 @@ def to_dot(
         )
         for e in view.edges
     )
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+def _rows(view: View, with_components: bool) -> list[str]:
+    """One `rank=same` line per row: its packages, each followed by its components."""
+    children: dict[str, list[ViewNode]] = defaultdict(list)
+    for node in view.nodes:
+        if node.parent is not None:
+            children[node.parent].append(node)
+    by_layer: dict[int, list[ViewNode]] = defaultdict(list)
+    for node in view.nodes:
+        if node.parent is None:
+            by_layer[node.layer].append(node)
+    lines = []
+    for layer in sorted(by_layer):
+        members = [
+            m for n in by_layer[layer] for m in (n, *(children[n.id] if with_components else ()))
+        ]
+        ids = " ".join(f'"{m.id}"' for m in members)
+        lines.append(f"  {{ rank=same; {ids} }}")
+    return lines
+
+
+def to_layout_dot(view: View, tangled: Collection[str] = (), planned: Collection[str] = ()) -> str:
+    """What the page lays out: boxes, rows and main lines, with no counts or marks.
+
+    The lines that go up and the implied ones are left out, so the order comes from the
+    flow alone. A package's published components are held in its row.
+    """
+    lines = [f'digraph "{view.root}" {{', *_header("0.5")]
+    lines.extend(_rows(view, with_components=True))
+    lines.extend(_node_lines(view, tangled, planned))
+    lines.extend(f'  "{e.source}" -> "{e.target}";' for e in view.edges if e.main)
     lines.append("}")
     return "\n".join(lines) + "\n"

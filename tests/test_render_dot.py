@@ -2,8 +2,8 @@
 
 from dataclasses import replace
 
-from archview.model.view import build_view
-from archview.render.dot import to_dot
+from archview.model.view import View, ViewNode, build_view
+from archview.render.dot import to_dot, to_layout_dot
 from archview.render.mermaid import to_mermaid
 from tests.builders import model
 
@@ -26,13 +26,87 @@ def test_labels_each_edge_with_its_import_count():
     assert '"pkg.api" -> "pkg.domain" [label="2"]' in to_dot(view)
 
 
-def test_draws_cyclic_edges_in_red():
+def test_draws_only_the_line_that_goes_up_in_red():
     view = build_view(model(("pkg.a.x", "pkg.b.y"), ("pkg.b.y", "pkg.a.x")), "pkg")
 
     dot = to_dot(view)
 
-    assert '"pkg.a" -> "pkg.b" [label="1" color="red" penwidth=2 class="cycle"]' in dot
-    assert '"pkg.b" -> "pkg.a" [label="1" color="red" penwidth=2 class="cycle"]' in dot
+    assert (
+        '"pkg.a" -> "pkg.b" [label="1" color="red" penwidth=2 constraint=false'
+        ' class="cycle against"]' in dot
+    )
+    assert '"pkg.b" -> "pkg.a" [label="1" class="cycle"]' in dot
+
+
+def tangle_view():
+    return build_view(
+        model(
+            ("pkg.a.x", "pkg.b.y"),
+            ("pkg.b.y", "pkg.c.z"),
+            ("pkg.a.x", "pkg.c.z"),
+            ("pkg.c.z", "pkg.a.x"),
+        ),
+        "pkg",
+    )
+
+
+def test_the_layout_holds_the_main_lines_and_no_counts():
+    dot = to_layout_dot(tangle_view())
+
+    assert '"pkg.a" -> "pkg.b";' in dot
+    assert '"pkg.b" -> "pkg.c";' in dot
+    assert dot.count(" -> ") == 2
+    assert "nodesep=0.5; ranksep=0.5;" in dot
+    assert 'label="1"' not in dot
+
+
+def test_the_export_keeps_its_wider_gap_between_rows():
+    assert "nodesep=0.5; ranksep=0.9;" in to_dot(tangle_view())
+
+
+def test_published_components_stay_in_their_packages_row():
+    def box(id_, name, layer, parent=None):
+        return ViewNode(id_, name, "package", 1, layer, False, 0, 0, parent=parent)
+
+    view = View(
+        "ws",
+        (
+            box("core", "core", 0),
+            box("core.desk", "desk", 0, "core"),
+            box("core.ports", "ports", 0, "core"),
+            box("app", "app", 1),
+        ),
+        (),
+        (),
+    )
+
+    dot = to_layout_dot(view)
+
+    assert '{ rank=same; "core" "core.desk" "core.ports" }' in dot
+    assert '{ rank=same; "app" }' in dot
+    assert 'subgraph "cluster_core"' in dot
+    assert '{ rank=same; "core" }' in to_dot(view)
+
+
+def test_a_planned_line_against_the_flow_is_red_and_a_planned_loop_alone_purple():
+    view = build_view(model(("pkg.a.x", "pkg.b.y"), ("pkg.b.y", "pkg.a.x")), "pkg")
+    both = {("pkg.a", "pkg.b"), ("pkg.b", "pkg.a")}
+
+    dot = to_dot(view, planned_edges=both)
+
+    assert '"pkg.a" -> "pkg.b" [label="1" color="red" penwidth=2 constraint=false' in dot
+    assert (
+        '"pkg.b" -> "pkg.a" [label="1" color="#7048e8" style="dashed" class="cycle planned"]' in dot
+    )
+
+
+def test_mermaid_colours_only_the_lines_against_the_flow():
+    text = to_mermaid(tangle_view())
+
+    against = [i for i, e in enumerate(tangle_view().edges) if e.against]
+    assert against
+    assert f"linkStyle {','.join(map(str, against))} stroke:#d62828" in text
+    assert "class n_pkg_a" in text
 
 
 def test_is_valid_input_for_graphviz():

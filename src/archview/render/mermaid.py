@@ -71,7 +71,7 @@ def to_mermaid(view: View, violations: Collection[Pair] = ()) -> str:
     ):
         if members:
             lines.append(f"  class {','.join(_id(n.id) for n in members)} {name}")
-    cyclic = [i for i, e in enumerate(view.edges) if e.in_cycle]
+    cyclic = [i for i, e in enumerate(view.edges) if e.against]
     if cyclic:
         lines.append(f"  linkStyle {','.join(map(str, cyclic))} stroke:#d62828,stroke-width:2px")
     return "\n".join(lines) + "\n"
