@@ -31,17 +31,16 @@ from archview.rules.baseline import (
     load_baseline,
 )
 from archview.rules.check import check
-from archview.rules.config import (
+from archview.rules.config import Config, ConfigError
+from archview.rules.edges import component_edges, component_map, present_components
+from archview.rules.report import Notice, Report
+from archview.rules.rules_file import (
     RULES_FILE,
-    Config,
-    ConfigError,
     config_at,
     find_config,
     load_config,
     load_nested_config,
 )
-from archview.rules.edges import component_edges, component_map, present_components
-from archview.rules.report import Notice, Report
 from archview.rules.scopes import check_scope
 
 

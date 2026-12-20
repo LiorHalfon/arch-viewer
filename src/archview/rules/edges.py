@@ -7,13 +7,12 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass, replace
 
-from archview.model.graph import Import, Model, Node
+from archview.model.graph import Import, Model, Node, Pair
 from archview.model.index import index_of, own_modules
 from archview.model.names import within
 from archview.model.patterns import below, matches_name
 from archview.rules.components import ComponentMap
 from archview.rules.config import EXCEPTION_KINDS, Config, Exemption
-from archview.rules.report import Pair, and_join
 
 
 def component_map(config: Config, model: Model, fold: bool = False) -> ComponentMap:
@@ -126,9 +125,6 @@ class Leftover:
 
     packages: tuple[str, ...]
     taken_by: tuple[str, ...]
-
-    def __str__(self) -> str:
-        return f"only the __init__ of {and_join(self.packages)}"
 
 
 def leftovers(model: Model, components: ComponentMap) -> dict[str, Leftover]:

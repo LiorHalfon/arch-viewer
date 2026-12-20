@@ -5,13 +5,9 @@ import textwrap
 
 import pytest
 
-from archview.rules.config import (
-    ALL,
+from archview.rules.config import ALL, Config, ConfigError, Exemption, Forbidden
+from archview.rules.rules_file import (
     ROOT_ONLY_KEYS,
-    Config,
-    ConfigError,
-    Exemption,
-    Forbidden,
     find_config,
     load_config,
     load_nested_config,

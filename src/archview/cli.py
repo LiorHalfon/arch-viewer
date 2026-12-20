@@ -63,19 +63,18 @@ from archview.render.query import (
 from archview.render.workspace import workspace_to_dict, workspace_to_text
 from archview.rules.baseline import Baseline
 from archview.rules.check import check
-from archview.rules.config import (
+from archview.rules.config import Config, ConfigError
+from archview.rules.init import infer_rules, infer_scope_rules
+from archview.rules.overlay import failing_imports, outside_targets, violating_edges
+from archview.rules.report import Report
+from archview.rules.rules_file import (
     RULES_FILE,
-    Config,
-    ConfigError,
     config_at,
     find_config,
     load_config,
     load_nested_config,
     parse_nested_config,
 )
-from archview.rules.init import infer_rules, infer_scope_rules
-from archview.rules.overlay import failing_imports, outside_targets, violating_edges
-from archview.rules.report import Report
 from archview.workspace import (
     Workspace,
     between_baseline,
