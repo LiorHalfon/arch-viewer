@@ -18,6 +18,7 @@ from typing import Any
 
 from archview.model.filter import without_tests
 from archview.model.graph import Model
+from archview.model.index import index_of
 from archview.model.metrics import DEFAULT_THRESHOLD
 from archview.model.names import last
 from archview.model.plan import (
@@ -428,7 +429,6 @@ class ViewerState:
         sep = analysis.project.model.separator
         drawn = with_removals(view, applied.removed, sep) if applied else view
         data = view_to_dict(drawn)
-        by_id = {n.id: n for n in analysis.project.model.nodes}
         for node in data["nodes"]:
             node["has_children"] = node["id"] in analysis.parents
             node["tangled"] = node["id"] in analysis.tangled
@@ -444,7 +444,7 @@ class ViewerState:
         marks = _plan_marks(view, data, applied) if applied else {}
         # A package's own root has no parent in its own model; in a workspace, "up"
         # from there leaves the package for the workspace top (ADR 0012).
-        parent = by_id[view.root].parent
+        parent = index_of(analysis.project.model).nodes[view.root].parent
         if parent is None and self.workspace is not None:
             parent = self.workspace.name
         data["parent"] = parent
@@ -508,16 +508,14 @@ class ViewerState:
         added = analysis.applied.added if analysis.applied else frozenset()
         root = root or analysis.project.package
         model = analysis.model(hide_tests)
-        by_id = {n.id: n for n in model.nodes}
-        if root not in analysis.parents or root not in by_id:
+        index = index_of(model)
+        if root not in analysis.parents or root not in index.nodes:
             raise NotFound(f"{root} is not a package of {analysis.project.package}")
-        children: dict[str, list] = {}
-        for node in model.nodes:
-            if node.parent:
-                children.setdefault(node.parent, []).append(node)
 
         def item(node) -> dict[str, Any]:
-            kids = sorted(children.get(node.id, ()), key=lambda n: (n.kind != "package", n.id))
+            kids = sorted(
+                index.children.get(node.id, ()), key=lambda n: (n.kind != "package", n.id)
+            )
             found = {
                 "id": node.id,
                 "name": last(node.id, model.separator),
@@ -530,7 +528,7 @@ class ViewerState:
                 found["planned"] = True
             return found
 
-        return {**item(by_id[root]), "parent": by_id[root].parent}
+        return {**item(index.nodes[root]), "parent": index.nodes[root].parent}
 
     def source(self, module: str, package: str | None = None) -> dict[str, Any]:
         if package is None and self.workspace is not None:
@@ -539,7 +537,8 @@ class ViewerState:
         applied = analysis.applied
         if applied is not None and module in applied.added:
             raise NotFound(f"{module} is planned; it has no source file yet")
-        node = next((n for n in analysis.project.model.nodes if n.id == module), None)
+        index = index_of(analysis.project.model)
+        node = index.nodes.get(module)
         if node is None or node.file is None:
             raise NotFound(f"{module} has no source file")
         path = analysis.project.repo / node.file
@@ -550,10 +549,10 @@ class ViewerState:
             "text": path.read_text(errors="replace"),
             "imports": [
                 {**asdict(i), "violation": (i.importer, i.imported, i.line) in analysis.failing}
-                for i in analysis.project.model.imports
-                if i.importer == module and not (applied and applied.is_planned(i))
+                for i in index.made_by.get(module, ())
+                if not (applied and applied.is_planned(i))
             ],
-            "warnings": [asdict(w) for w in analysis.project.model.warnings if w.module == module],
+            "warnings": [asdict(w) for w in index.warnings.get(module, ())],
         }
 
     def _owner(self, module: str) -> str:
