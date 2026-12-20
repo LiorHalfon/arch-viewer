@@ -128,7 +128,7 @@ shop.orders.checkout (shop/orders/checkout/archview.toml)  2 problems
     shop/orders/checkout/shipping.py:3   from shop.orders.checkout import discounts  [shop.orders.checkout.discounts]
     why: discounts changes when promotions and coupons change.
          shipping changes when delivery prices or carriers change.
-    hint: break the cycle where it is thinnest: discounts -> shipping (1 import) - invert that dependency or move the code.
+    hint: to break the cycle, start with discounts -> shipping (1 import) - invert that dependency or move the code.
 2 problems in 7 components and 1 nested scope. exit 1
 ```
 

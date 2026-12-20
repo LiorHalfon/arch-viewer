@@ -434,3 +434,46 @@ def test_a_planned_typescript_folder_has_no_file_of_its_own():
 def test_a_plan_is_a_table_of_tables():
     with pytest.raises(PlanError, match="expected tables, got list"):
         plan_from_data([], "from the link")
+
+
+LOOP_PLAN = '[[import]]\nfrom = "{}"\nto = "{}"\n'
+
+
+def test_a_plan_that_closes_a_loop_is_named_by_the_hint(tmp_path, capsys):
+    files = {
+        "archview.toml": (
+            '[archview]\npackage = "app"\n\n[archview.allowed]\na = ["b"]\nb = ["a"]\n'
+        ),
+        "app/__init__.py": "",
+        "app/a.py": "from app import b\n",
+        "app/b.py": "",
+    }
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    plan = plan_file(tmp_path, LOOP_PLAN.format("app.b", "app.a"))
+
+    code, out, _ = run(capsys, "check", str(tmp_path), "--plan", str(plan))
+
+    assert code == 1
+    assert "start with b -> a (1 import)" in out
+
+
+def test_a_plan_that_closes_a_loop_inside_a_nested_rules_file_is_named_too(tmp_path, capsys):
+    files = {
+        "archview.toml": '[archview]\npackage = "app"\n\n[archview.allowed]\nx = []\n',
+        "app/__init__.py": "",
+        "app/x/__init__.py": "",
+        "app/x/archview.toml": '[archview.allowed]\na = ["b"]\nb = ["a"]\n',
+        "app/x/a.py": "from app.x import b\n",
+        "app/x/b.py": "",
+    }
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    plan = plan_file(tmp_path, LOOP_PLAN.format("app.x.b", "app.x.a"))
+
+    code, out, _ = run(capsys, "check", str(tmp_path), "--plan", str(plan))
+
+    assert code == 1
+    assert "start with b -> a (1 import)" in out

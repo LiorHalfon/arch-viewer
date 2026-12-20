@@ -14,6 +14,7 @@ from typing import Literal
 
 from archview.model.chains import Chain, Place, on_the_way, runtime_first
 from archview.model.cycles import find_cycles
+from archview.model.flow import lines_against
 from archview.model.graph import UNREADABLE_FILE, ExtractionWarning, Import, Model
 from archview.model.index import own_modules
 from archview.model.metrics import Metrics, metrics
@@ -296,10 +297,15 @@ def checked_imports(model: Model, config: Config) -> Model:
 
 
 def check(
-    model: Model, config: Config, in_workspace: bool = False, whole: Model | None = None
+    model: Model,
+    config: Config,
+    in_workspace: bool = False,
+    whole: Model | None = None,
+    planned: Collection[Import] = (),
 ) -> Report:
     """`model` against `config`. A nested scope passes the `whole` project too, since a
-    chain between its children may run through the rest of it (ADR 0035)."""
+    chain between its children may run through the rest of it (ADR 0035). `planned` are
+    the imports a plan added: a cycle's hint prefers to name one that closes the loop."""
     whole = checked_imports(whole or model, config)
     model = checked_imports(model, config)
     components = component_map(config, model)
@@ -325,7 +331,7 @@ def check(
                     *_chain_problems(whole, read, components, names, edges.exceptions_used),
                 ]
             ),
-            *_cycle_problems(edges.internal, present, config, table),
+            *_cycle_problems(edges.internal, present, config, table, planned),
             *_zone_problems(measured, config, table),
         ],
         config.change_reason,
@@ -867,13 +873,21 @@ def not_allowed_part(
 
 
 def _cycle_problems(
-    edges: dict[Pair, list[Import]], present: tuple[str, ...], config: Config, table: str
+    edges: dict[Pair, list[Import]],
+    present: tuple[str, ...],
+    config: Config,
+    table: str,
+    planned: Collection[Import] = (),
 ) -> list[Problem]:
+    against = lines_against(present, edges, planned)
     problems = []
     for cycle in find_cycles(present, edges):
         members = set(cycle)
         inside = {pair: imps for pair, imps in edges.items() if set(pair) <= members}
-        weakest = min(inside, key=lambda pair: (len(inside[pair]), pair))
+        weakest = min(
+            (pair for pair in inside if pair in against),
+            key=lambda pair: (len(inside[pair]), pair),
+        )
         problems.append(
             Problem(
                 kind="cycle",
@@ -882,7 +896,7 @@ def _cycle_problems(
                 count=len(inside),
                 imports=tuple(i for imps in inside.values() for i in imps),
                 hint=(
-                    f"break the cycle where it is thinnest: {weakest[0]} -> {weakest[1]} "
+                    f"to break the cycle, start with {weakest[0]} -> {weakest[1]} "
                     f"({_imports(len(inside[weakest]))}) - invert that dependency or move the code."
                 ),
                 fails=config.fail_on_cycles,
