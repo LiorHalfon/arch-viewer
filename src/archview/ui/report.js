@@ -22,7 +22,6 @@ function linkList(edges, pick) {
 }
 
 export function openNode(node) {
-  select(`#graph g.node[data-id="${CSS.escape(node.id)}"]`);
   const view = state.view;
   const incoming = view.edges.filter((e) => e.target === node.id);
   const outgoing = view.edges.filter((e) => e.source === node.id);
@@ -55,6 +54,7 @@ export function openNode(node) {
      <h3>Depends on</h3>${linkList(outgoing, (e) => e.target)}
      <h3>Depended on by</h3>${linkList(incoming, (e) => e.source)}`,
   );
+  select(`#graph g.node[data-id="${CSS.escape(node.id)}"]`);
   const actions = {
     open: () => enterOrOpen(node.id),
     source: () => openSource(node.id),

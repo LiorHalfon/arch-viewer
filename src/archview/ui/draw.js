@@ -70,9 +70,10 @@ function strike(label) {
   return `<path class="strike" d="M${n(x - 9)},${n(y + 5)}L${n(x - 3)},${n(y - 5)}M${n(x + 3)},${n(y + 5)}L${n(x + 9)},${n(y - 5)}"/>`;
 }
 
-function drawEdge(edge, route, weighted, exporting, nameOf) {
+// `marks` are the classes of the page's own state: a quiet line, the open line.
+function drawEdge(edge, route, weighted, exporting, nameOf, marks) {
   const live = !edge.removing;
-  const cls = classes("edge", live && edge.in_cycle && "cycle", live && edge.against && "against", live && edge.violation && "violation", live && !edge.violation && edge.type_checking && "typing", edge.abstract && "abstract", edge.planned && "planned", edge.removing && "removing");
+  const cls = classes("edge", live && edge.in_cycle && "cycle", live && edge.against && "against", live && edge.violation && "violation", live && !edge.violation && edge.type_checking && "typing", edge.abstract && "abstract", edge.planned && "planned", edge.removing && "removing", marks);
   const width = weighted ? edgeWidth(edge.count, { against: edge.against, violation: edge.violation }) : 1;
   const g = edgeGeometry(route, width);
   const look = edgePaint(edge, exporting);
@@ -181,18 +182,33 @@ function exportLegend(view, scheme, box) {
   return { markup: `<g class="legend">${title}${items.join("")}</g>`, height: 28 + rows.length * 18 };
 }
 
+// Below an exported drawing that leaves lines out: how many, in small print.
+function exportNote(view, quiet, box) {
+  const left = view.edges.filter((e) => quiet.has(edgeKey(e.source, e.target))).length;
+  if (!left) return { markup: "", height: 0 };
+  const words = `${left} of ${view.edges.length} dependencies not drawn`;
+  return { markup: `<text class="note" x="${n(box.x + 8)}" y="${n(box.y + box.h + 14)}" fill="${P["--muted"]}" font-size="11">${words}</text>`, height: 22 };
+}
+
+// `quiet` holds the edgeKeys of the lines hidden until asked for: a class on screen, so a
+// focus can bring them back, and left out of an export. `open` is the edgeKey of the line
+// whose panel is open.
 export function drawSvg(view, layout, opts = {}) {
   const positions = opts.positions || {};
   const routes = opts.routes || layout.routes;
   const clusters = opts.clusters || layout.clusters;
   const box = opts.box || { x: 0, y: 0, w: layout.w, h: layout.h };
   const exporting = opts.mode === "export";
+  const quiet = opts.quiet || new Set();
   const parts = clusters.map((c) => drawCluster(c, exporting));
   const names = new Map(view.nodes.map((node) => [node.id, node.name]));
   const nameOf = (id) => names.get(id) ?? shortName(id, view.project, view.separator);
   for (const e of view.edges) {
-    const route = routes[edgeKey(e.source, e.target)];
-    if (route) parts.push(drawEdge(e, route, opts.weighted, exporting, nameOf));
+    const key = edgeKey(e.source, e.target);
+    const route = routes[key];
+    if (!route || (exporting && quiet.has(key))) continue;
+    const marks = exporting ? "" : classes(quiet.has(key) && "quiet", key === opts.open && "selected");
+    parts.push(drawEdge(e, route, opts.weighted, exporting, nameOf, marks));
   }
   const scheme = opts.scheme || "none";
   const keys = classOf(view, scheme);
@@ -205,8 +221,10 @@ export function drawSvg(view, layout, opts = {}) {
     parts.push(drawNode(node, size, positions[node.id] || size, look, exporting, view.edges));
   }
   if (!exporting) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(box.x)} ${n(box.y)} ${n(box.w)} ${n(box.h)}">${parts.join("")}</svg>`;
-  const legend = exportLegend(view, scheme, box);
-  const full = { ...box, w: Math.max(box.w, legend.height ? 220 : 0), h: box.h + legend.height };
+  const note = exportNote(view, quiet, box);
+  const legend = exportLegend(view, scheme, { ...box, h: box.h + note.height });
+  const below = note.height + legend.height;
+  const full = { ...box, w: Math.max(box.w, below ? 220 : 0), h: box.h + below };
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(full.x)} ${n(full.y)} ${n(full.w)} ${n(full.h)}" width="${n(full.w)}" height="${n(full.h)}" font-family="Helvetica, Arial, sans-serif">`
-    + `<rect x="${n(full.x)}" y="${n(full.y)}" width="${n(full.w)}" height="${n(full.h)}" fill="#ffffff"/>${parts.join("")}${legend.markup}</svg>`;
+    + `<rect x="${n(full.x)}" y="${n(full.y)}" width="${n(full.w)}" height="${n(full.h)}" fill="#ffffff"/>${parts.join("")}${note.markup}${legend.markup}</svg>`;
 }

@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { LIGHT } from "../../src/archview/ui/colour.js";
 import { drawSvg, edgeWidth } from "../../src/archview/ui/draw.js";
-import { layoutView } from "../../src/archview/ui/layout.js";
+import { edgeKey, layoutView } from "../../src/archview/ui/layout.js";
 import { loadViz, sampleView } from "./support.mjs";
 
 const sample = async () => {
@@ -230,4 +230,52 @@ test("a planned line that breaks a rule keeps the rule's colour", async () => {
 test("a view without a plan has no data-plan anywhere", async () => {
   const { view, layout } = await sample();
   assert.ok(!drawSvg(view, layout).includes("data-plan"));
+});
+
+// Lines hidden until asked for: on screen a class, so a focus can bring them back; in an
+// export, which has no stylesheet, they are left out.
+const API = 'data-source="app" data-target="core.api"';
+const QUIET = new Set([edgeKey("app", "core.api")]);
+
+test("a quiet line is in the page but not in an export", async () => {
+  const { view, layout } = await sample();
+  const svg = drawSvg(view, layout, { quiet: QUIET });
+  assert.ok(svg.includes(`<g class="edge abstract quiet" ${API}`));
+  assert.ok(svg.includes(`<g class="edge" ${PAIR}`));
+  assert.ok(group(svg, API).includes('data-count="4"') && group(svg, API).includes('aria-label="app imports api: 4 imports'));
+  const file = drawSvg(view, layout, { quiet: QUIET, mode: "export" });
+  assert.equal(count(file, '<g class="edge'), 1);
+  assert.ok(file.includes(PAIR) && !file.includes(API) && !file.includes("quiet"));
+});
+
+test("the open line keeps its mark when drawn again", async () => {
+  const { view, layout } = await sample();
+  const open = edgeKey("app", "core.api");
+  assert.ok(drawSvg(view, layout, { quiet: QUIET, open }).includes(`<g class="edge abstract quiet selected" ${API}`));
+  const svg = drawSvg(view, layout, { open });
+  assert.ok(svg.includes(`<g class="edge abstract selected" ${API}`) && count(svg, "selected") === 1);
+  assert.ok(!drawSvg(view, layout, { open: edgeKey("core", "app") }).includes("selected"), "no such line in this view");
+  assert.ok(!drawSvg(view, layout, { open, mode: "export" }).includes("selected"));
+});
+
+const NOTE = /<text class="note" x="([\d.-]+)" y="([\d.-]+)" fill="(#\w+)" font-size="11">([^<]*)<\/text>/;
+
+test("an export says how many lines it leaves out", async () => {
+  const { view, layout } = await sample();
+  const size = (svg) => svg.match(/viewBox="([\d.-]+) ([\d.-]+) ([\d.]+) ([\d.]+)"/).slice(1).map(Number);
+  for (const scheme of ["role", "none"]) {
+    const plain = drawSvg(view, layout, { mode: "export", scheme });
+    const svg = drawSvg(view, layout, { mode: "export", scheme, quiet: QUIET });
+    const [, , y, fill, words] = svg.match(NOTE);
+    assert.equal(words, "1 of 2 dependencies not drawn");
+    assert.equal(fill, LIGHT["--muted"]);
+    assert.ok(Number(y) > layout.h, `${scheme}: under the drawing`);
+    const [, top, , height] = size(svg);
+    assert.ok(Number(y) < top + height && height > size(plain)[3], `${scheme}: the picture grows to hold it`);
+    const legend = svg.match(/<g class="legend"><text x="[\d.-]+" y="([\d.-]+)"/);
+    if (scheme === "role") assert.ok(Number(legend[1]) >= Number(y) + 14, "above the colour legend, not over it");
+    assert.ok(!NOTE.test(plain), "nothing is said when every line is drawn");
+  }
+  assert.ok(!drawSvg(view, layout, { mode: "export", quiet: new Set() }).includes("not drawn"));
+  assert.ok(!drawSvg(view, layout, { quiet: QUIET }).includes("not drawn"), "on screen the header says it");
 });

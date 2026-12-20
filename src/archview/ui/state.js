@@ -23,6 +23,7 @@ export const state = {
   box: null,            // the drawn svg's viewBox, in layout units
   room: null,           // the room around the drawing on the stage, in pixels (frame)
   sticky: null,         // {ids, label} while a focus is pinned
+  openLine: null,       // the edgeKey of the line whose panel is open
   metricsPanel: null,   // the metrics panel's handle while it is open
   pendingFlash: null,   // a box quick find picked, flashed once its level is shown
   trees: new Map(),     // "package|root|tests" -> tree payload
@@ -32,7 +33,7 @@ export const state = {
   aboutOpen: false,     // the snapshot's note is in the panel
   linkPlan: null,       // the plan made in the viewer, read from the URL hash (plan.js)
   planOpen: false,      // the plan is in the panel
-  options: { tests: false, externals: false, colour: "role", legend: true, tree: true, panel: PANEL_DEFAULT },
+  options: { tests: false, externals: false, everyLine: false, colour: "role", legend: true, tree: true, panel: PANEL_DEFAULT },
   held: {},             // saved options a narrow start overrode, kept until changed here (V22)
   palette: null,        // the theme's colour tokens, read from app.css, for label ink
 };

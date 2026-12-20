@@ -4,9 +4,10 @@
 
 import { api, viewQuery } from "./api.js";
 import { classOf } from "./colour.js";
-import { clearFocus, drawingBox, pin, positions, redraw, resetLayout } from "./diagram.js";
+import { clearFocus, drawingBox, hiddenLines, pin, positions, redraw, resetLayout } from "./diagram.js";
 import { drawSvg } from "./draw.js";
 import { clusterFrames } from "./layout.js";
+import { switchText } from "./lines.js";
 import { enableFold, NARROW } from "./narrow.js";
 import { applyOptions, saveOptions } from "./options.js";
 import { openWarnings } from "./panel.js";
@@ -18,7 +19,9 @@ import { renderLegend } from "./widgets.js";
 // ---------- the header ----------
 
 export function stats(view) {
-  const parts = [plural(view.nodes.length, "box", "boxes"), plural(view.edges.length, "dependency", "dependencies")];
+  const switched = switchText(view, state.options.everyLine);
+  const lines = switched ? `, <button class="link plain" id="show-lines" title="A longer chain of imports already connects these boxes. Point at a box to see all of its lines.">${switched}</button>` : "";
+  const parts = [plural(view.nodes.length, "box", "boxes"), plural(view.edges.length, "dependency", "dependencies") + lines];
   parts.push(view.cycles.length ? `<button class="link bad" id="show-cycles" title="List the cycles at this level">${plural(view.cycles.length, "cycle")}</button>` : "no cycles");
   const violations = view.edges.filter((e) => e.violation).length;
   if (violations) parts.push(`<span class="bad">${plural(violations, "rule break")}</span>`);
@@ -33,6 +36,17 @@ export function stats(view) {
   if (button) button.onclick = openWarnings;
   const cycles = $("show-cycles");
   if (cycles) cycles.onclick = () => openCycles();
+  const every = $("show-lines");
+  if (every) every.onclick = () => showEveryLine(!state.options.everyLine);
+  $("opt-lines-row").hidden = !switched;
+}
+
+// The header's button and the View menu's checkbox are one option. The boxes and the
+// drawing's size never depend on it, so the map stays where it is.
+function showEveryLine(every) {
+  setOption("everyLine", every);
+  redraw();
+  $("show-lines").textContent = switchText(state.view, every);
 }
 
 export function rulesButton() {
@@ -116,13 +130,14 @@ function download(name, blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// The view as drawn: moved boxes, routes and colour scheme, in light colours, with a
-// legend for the scheme.
+// The view as drawn: moved boxes, routes, hidden lines and colour scheme, in light
+// colours, with a legend for the scheme.
 function exportSvg() {
   const at = positions();
   const clusters = clusterFrames(state.layout, at);
   return drawSvg(state.view, state.layout, {
     positions: at, routes: state.routes, clusters, box: drawingBox(at, clusters), weighted: true, scheme: state.options.colour, mode: "export",
+    quiet: hiddenLines(),
   });
 }
 
@@ -171,21 +186,26 @@ export function bindButtons({ onReanalyze }) {
   $("metrics-table").onclick = openMetricsTable;
 }
 
+function setOption(key, value) {
+  state.options[key] = value;
+  delete state.held[key];
+  saveOptions();
+  applyOptions();
+}
+
 // The Export menu, and the View menu's options. `onFilter` shows the view again,
 // fitted, after Hide tests or Show third-party packages changes.
 export function bindMenus({ onFilter }) {
   document.querySelectorAll("[data-export]").forEach((b) => { b.onclick = () => exportView(b.dataset.export); });
   const option = (id, key, refilter) => {
     $(id).onchange = () => {
-      state.options[key] = $(id).checked;
-      delete state.held[key];
-      saveOptions();
-      applyOptions();
+      setOption(key, $(id).checked);
       if (refilter) onFilter();
     };
   };
   option("opt-tests", "tests", true);
   option("opt-externals", "externals", true);
+  $("opt-lines").onchange = () => showEveryLine($("opt-lines").checked);
   document.querySelectorAll('input[name="colour"]').forEach((r) => { r.onchange = () => setScheme(r.value); });
   option("opt-legend", "legend", false);
 }

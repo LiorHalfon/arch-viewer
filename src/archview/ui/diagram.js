@@ -7,6 +7,7 @@ import { enableDrag, layoutKey, loadMoved, saveMoved } from "./drag.js";
 import { drawSvg, edgeGeometry } from "./draw.js";
 import { lit } from "./focus.js";
 import { boxesAt, clearOfBoxes, clusterFrames, edgeKey, extent, layoutView, routesAfterMove, straightLine } from "./layout.js";
+import { quietLines, stillHidden } from "./lines.js";
 import { planSize } from "./plan.js";
 import { drawingAt, frame, handHeld, setZoom } from "./stage.js";
 import { $, centre, nodeById, short, state } from "./state.js";
@@ -34,6 +35,7 @@ export function draw(view) {
   const box = drawingBox(at, clusters);
   graph.innerHTML = drawSvg(view, state.layout, {
     positions: at, routes: state.routes, clusters, box, weighted: true, scheme: state.options.colour, palette: state.palette,
+    quiet: quietLines(view, state.options.everyLine), open: state.openLine,
   });
   state.natural = { w: box.w, h: box.h };
   state.box = box;
@@ -200,6 +202,13 @@ export function focusOn(ids, pinned = null) {
     g.classList.toggle("related", boxes.has(g.dataset.id));
     g.classList.toggle("focus-root", !!pinned && pinned.root === g.dataset.id);
   });
+}
+
+// The lines of the view that are hidden now, for an export to leave out: a pinned focus
+// shows its own, as it does on the page.
+export function hiddenLines() {
+  const pinned = state.sticky && lit(state.view.edges, state.sticky.ids, state.sticky).lines;
+  return stillHidden(quietLines(state.view, state.options.everyLine), pinned, state.openLine);
 }
 
 export function unfocus() {

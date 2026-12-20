@@ -20,3 +20,8 @@ test("only the lines against the flow are red, and a broken rule still wins on t
   assert.ok(all.indexOf(".graph .edge.violation .line") > all.indexOf(".graph .edge.against .line"));
   assert.ok(all.includes(".ln-against") && !all.includes(".ln-cycle"));
 });
+
+test("a quiet line shows only in a focus that holds it, or while its panel is open", () => {
+  const css = readFileSync(new URL("../../src/archview/ui/app.css", import.meta.url), "utf8");
+  assert.match(css, /\.graph svg:not\(\.focusing\) \.edge\.quiet:not\(\.selected\),\n\.graph svg\.focusing \.edge\.quiet:not\(\.related\):not\(\.selected\) \{ display: none; \}/);
+});

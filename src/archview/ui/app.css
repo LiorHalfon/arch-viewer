@@ -186,6 +186,10 @@ main.with-tree.with-panel { grid-template-columns: minmax(200px, 260px) 1fr clam
 .graph .edge:hover .arrow, .graph .edge.selected .arrow { fill: var(--accent); stroke: var(--accent); }
 .graph svg.focusing .edge:not(.related) { opacity: .12; }
 .graph svg.focusing .node:not(.related) { opacity: .45; }
+/* a line a longer chain already makes (lines.js) is hidden until a focus lights it or its
+   panel is open */
+.graph svg:not(.focusing) .edge.quiet:not(.selected),
+.graph svg.focusing .edge.quiet:not(.related):not(.selected) { display: none; }
 .graph svg.focusing .edge.related .count { fill: var(--text); font-weight: 600; }
 /* direction while one box is focused: what it imports blue, what imports it violet;
    lines against the flow and rule-break lines keep their own colours */
@@ -305,12 +309,14 @@ main.with-tree.with-panel { grid-template-columns: minmax(200px, 260px) 1fr clam
 .menu[open] summary, .menu summary:hover { border-color: var(--accent); }
 .menu-body { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px; min-width: 220px; box-shadow: 0 6px 18px rgb(0 0 0 / .15); display: grid; gap: 2px; }
 .menu-body label { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.menu-body label[hidden] { display: none; }
 .menu-body label:hover, .menu-item:hover { background: var(--focus); }
 .menu-body hr { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
 .menu-item { border: none; background: transparent; text-align: left; padding: 4px 6px; border-radius: 4px; width: 100%; }
 #rules.bad { color: var(--danger); border-color: var(--danger); font-weight: 600; }
 .stats button.link { border: none; background: none; padding: 0; color: var(--warn); font-weight: 600; font-size: 12px; cursor: pointer; }
 .stats button.link.bad { color: var(--danger); text-decoration: underline; text-underline-offset: 2px; }
+.stats button.link.plain { color: inherit; font-weight: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
 /* notes footer: cycles, focus */
 .notes {
