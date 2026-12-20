@@ -4,7 +4,8 @@ Date: 2026-09-20
 
 ## Status
 
-Accepted.
+Accepted. Amended 2026-12-20: a `forbidden` target may be a component with a stdlib
+module's name.
 
 ## Context
 
@@ -44,16 +45,31 @@ written. This ADR records the decisions that make it possible and why.
   to enumerate every third-party package every present component already reaches
   before the table can exist at all.
 
-- **A rule naming a stdlib module is rejected at parse time (`ConfigError`), not kept
+- **A rule naming a stdlib module is rejected (`ConfigError`), not kept
   as a rule that silently never fires.** The Python extractor filters the standard
   library out of the graph before the model exists (`extract/python.py`), so an edge
   to `queue` or `subprocess` can never appear in `edges.outside`; a rule constraining
   it would sit in the rules file doing nothing, indistinguishable from a working rule
   until someone tried to rely on it. A rule that looks live but is not is worse than a
-  startup error, so `_reject_stdlib` (`rules/config.py`) raises as soon as the name is
-  read, for both `[archview.externals]` targets and `[[forbidden]]` targets.
+  startup error, so `reject_stdlib` (`rules/config.py`) raises for both
+  `[archview.externals]` targets and `[[forbidden]]` targets.
   `[[exceptions]]` is not checked: an exception names an import the rules already
   tolerate, and a stdlib import cannot appear there to be exempted in the first place.
+
+- **A `[[forbidden]]` target that is one of the project's own components is not a stdlib
+  module** (amended 2026-12-20). `queue`, `logging`, `email` and `types` are common names
+  for components, and a rule against one can fire. Both kinds of target used to be
+  refused as the file was parsed, before archview knew the components, so `to = "queue"`
+  was an error even with `app/queue.py` in the project. Now `[archview.externals]`, which
+  names only outside packages, is still refused there, and `[[forbidden]]` by `check`,
+  with the same message:
+  - The name, or the component a qualified name starts with (`queue.worker`, ADR 0018),
+    must be a component of that rules file. One the file declares in `[components]` or
+    as a key of `[allowed]` counts before it has modules.
+  - In a nested rules file (ADR 0016), a component elsewhere in the project gets the
+    notice any other name from there gets: the rules above it check those imports.
+  - Like the other names `check` refuses (ADRs 0018 and 0037), a stdlib target no longer
+    stops commands that apply no rules, such as `archview graph` and `archview deps`.
 
 - **The stdlib check is gated on *declared* TypeScript — `language = "typescript"` or
   `tsconfig` set — not on `language == "python"`.** Language is frequently
@@ -73,7 +89,9 @@ written. This ADR records the decisions that make it possible and why.
   at the point the rule is parsed. The workaround is to declare `language =
   "typescript"` explicitly. This is a genuine known limitation, not a corner case
   swept under a rug: fixing it would mean running language detection before config
-  parsing, which the current load order does not support.
+  parsing, which the current load order does not support. (`[[forbidden]]` is checked
+  later since the amendment above, but keeps the same gate, so that the two tables
+  agree on what a name means.)
 
 - **A violating outside edge is drawn in the viewer without `--externals`.** Every
   other external node needs `--externals` to appear at all (ADR 0008). A violation you need

@@ -127,8 +127,22 @@ leave a file out, and `exclude` in the rules applies after it has read everythin
 - `init` and `--update-baseline` write down what they saw, so an import in an unread file is
   missing from both. They name the file on stderr.
 - A relative import that climbs out of its package (`from .... import x`) still stops
-  archview. grimp panics on it without naming the file.
+  archview. grimp panics on it without naming the file. (Not since grimp 3.21: see the
+  amendment.)
 - The `ast` pass is a loop now. It recursed, so one expression of a few hundred terms
   stopped archview with a `RecursionError`.
 - A namespace package split over folders (`google/cloud/storage`) is read from the first
   folder with an `__init__.py`, so its absolute imports of itself look like outside ones.
+
+## Amendment, 2026-12-20: grimp 3.21 is the oldest one archview takes
+
+- **The floor goes from 3.16 to 3.21,** the first release that reads a package holding a
+  relative import that climbs out of it. Every release from 3.16 to 3.20 panics on
+  `from .... import x`.
+- **Such an import is not in the model, and no warning names it.** grimp drops it without a
+  word, since Python refuses it too. For one that climbs a single level too far, older
+  releases drew an outside package with no name.
+- **Files are still decoded before grimp sees them.** grimp no longer panics on one it cannot
+  decode, but it still stops, still cannot leave it out, and still knows fewer encodings than
+  Python: it reads `latin-1` now, and not `cp437`.
+- Nothing else moved: 286 installed packages have the same model with 3.17 and with 3.21.

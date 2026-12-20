@@ -117,3 +117,55 @@ def test_marks_an_init_that_defines_nothing_as_bare(tmp_path):
 
     # a module that only holds constants is still code others depend on
     assert bare == {"app", "app.empty", "app.reexports"}
+
+
+# ---------- a package named like a standard library module ----------
+
+
+@pytest.fixture
+def statistics(tmp_path):
+    """Its own modules and the imports between them, beside real standard library ones."""
+    files = {
+        "__init__.py": "MEAN = 1\n",
+        "a.py": "import json\nimport statistics\nfrom statistics import b\nimport os.path\n",
+        "b.py": (
+            "import importlib\n"
+            'importlib.import_module("statistics.a")\n'
+            'importlib.import_module("json.decoder")\n'
+        ),
+    }
+    (tmp_path / "statistics").mkdir()
+    for name, text in files.items():
+        (tmp_path / "statistics" / name).write_text(text)
+    return build_model("statistics", tmp_path)
+
+
+def test_a_package_named_like_a_standard_module_keeps_its_own_modules(statistics):
+    assert [(n.id, n.parent, n.kind) for n in statistics.nodes] == [
+        ("statistics", None, "package"),
+        ("statistics.a", "statistics", "module"),
+        ("statistics.b", "statistics", "module"),
+    ]
+
+
+def test_an_import_of_the_package_itself_is_not_taken_for_the_standard_module(statistics):
+    assert [(i.importer, i.imported, i.line) for i in statistics.imports] == [
+        ("statistics.a", "statistics", 2),
+        ("statistics.a", "statistics.b", 3),
+    ]
+
+
+def test_a_dynamic_import_of_its_own_module_is_still_a_warning(statistics):
+    assert [(w.module, w.target) for w in statistics.warnings] == [("statistics.b", "statistics.a")]
+
+
+def test_an_extra_root_named_like_a_standard_module_is_part_of_the_project(tmp_path):
+    for name, text in {"app/a.py": "import json\nimport profile\n", "profile/b.py": ""}.items():
+        (tmp_path / name).parent.mkdir()
+        (tmp_path / name).parent.joinpath("__init__.py").touch()
+        (tmp_path / name).write_text(text)
+
+    model = build_model("app", tmp_path, extra=(("profile", tmp_path),))
+
+    assert [n.id for n in model.nodes] == ["app", "app.a", "profile", "profile.b"]
+    assert [(i.importer, i.imported) for i in model.imports] == [("app.a", "profile")]
