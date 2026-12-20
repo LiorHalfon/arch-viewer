@@ -13,3 +13,10 @@ test("the header's rules stay off the hover card's metric bars", () => {
   // gives each bar the header's padding and flex, and the fill draws 0px tall.
   assert.deepEqual(selectors().filter((s) => /^\.bar(?![\w-])/.test(s)), []);
 });
+
+test("only the lines against the flow are red, and a broken rule still wins on the page", () => {
+  const all = selectors();
+  assert.ok(all.includes(".graph .edge.against .line") && !all.some((s) => s.includes(".edge.cycle")));
+  assert.ok(all.indexOf(".graph .edge.violation .line") > all.indexOf(".graph .edge.against .line"));
+  assert.ok(all.includes(".ln-against") && !all.includes(".ln-cycle"));
+});

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { LIGHT } from "../../src/archview/ui/colour.js";
 import { drawSvg, edgeWidth } from "../../src/archview/ui/draw.js";
 import { layoutView } from "../../src/archview/ui/layout.js";
 import { loadViz, SAMPLE_DOT, sampleView } from "./support.mjs";
@@ -63,10 +64,40 @@ test("a line's width grows with its import count, up to 6", () => {
   assert.equal(edgeWidth(1e6), 6);
 });
 
-test("cycle and rule-break lines are at least 2 wide", () => {
-  assert.equal(edgeWidth(1, { cycle: true }), 2);
+test("lines against the flow and rule-break lines are at least 2 wide", () => {
+  assert.equal(edgeWidth(1, { against: true }), 2);
   assert.equal(edgeWidth(1, { violation: true }), 2);
-  near(edgeWidth(94, { cycle: true }), 4.64, 0.01);
+  near(edgeWidth(94, { against: true }), 4.64, 0.01);
+});
+
+const PAIR = 'data-source="app" data-target="core"';
+const lineColour = (svg) => group(svg, PAIR).match(/class="line"[^>]*? stroke="(#\w+)"/)[1];
+
+test("a line in a tangle that does not go up is plain: no against class, plain colour, 1 wide", async () => {
+  const { view, layout } = await sample();
+  const plain = lineColour(drawSvg(view, layout, { mode: "export" }));
+  view.edges[1].in_cycle = true;
+  const svg = drawSvg(view, layout, { weighted: true });
+  assert.ok(svg.includes('class="edge cycle"') && !svg.includes("against"));
+  assert.ok(group(svg, PAIR).includes('stroke-width="1.00"'));
+  assert.equal(lineColour(drawSvg(view, layout, { mode: "export" })), plain);
+});
+
+test("a line against the flow is red, on the page and in an export, and at least 2 wide", async () => {
+  const { view, layout } = await sample();
+  view.edges[1].in_cycle = true;
+  view.edges[1].against = true;
+  const svg = drawSvg(view, layout, { weighted: true });
+  assert.ok(svg.includes('class="edge cycle against"') && group(svg, PAIR).includes('stroke-width="2.00"'));
+  assert.equal(lineColour(drawSvg(view, layout, { mode: "export" })), LIGHT["--danger"]);
+});
+
+test("a planned line in a tangle is purple, and red only when it goes up", async () => {
+  const { view, layout } = await planned();
+  view.edges[1].in_cycle = true;
+  assert.equal(lineColour(drawSvg(view, layout, { mode: "export" })), LIGHT["--planned"]);
+  view.edges[1].against = true;
+  assert.equal(lineColour(drawSvg(view, layout, { mode: "export" })), LIGHT["--danger"]);
 });
 
 test("a weighted drawing writes each line's width", async () => {

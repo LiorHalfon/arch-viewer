@@ -45,3 +45,14 @@ test("the mark beside a source line says what is wrong with it", async () => {
     "unresolved import: not resolved",
   ]);
 });
+
+test("a line's badge says when it goes up, and another line in a tangle keeps the short word", async () => {
+  const { openEdge } = await import("../../src/archview/ui/panel.js");
+  const edge = { source: "shop.a", target: "shop.b", count: 1, imports: [], in_cycle: true, against: false };
+  globalThis.document.querySelectorAll = () => [];
+  globalThis.document.querySelector = () => null;
+  openEdge(edge);
+  assert.match(page["panel-title"].innerHTML, /<span class="badge">cycle<\/span>/);
+  openEdge({ ...edge, against: true });
+  assert.match(page["panel-title"].innerHTML, /<span class="badge">in a cycle, against the flow<\/span>/);
+});

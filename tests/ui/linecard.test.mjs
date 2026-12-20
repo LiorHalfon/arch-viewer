@@ -49,3 +49,8 @@ test("a line that starts a chain to a forbidden place says where it leads (ADR 0
   const html = lineCardHtml(edge({ violation: true, rules: [leads] }), short);
   assert.ok(html.includes('<div class="rule">[archview.forbidden]</div><div class="chain">api leads to db: routes → invoice → session</div>'));
 });
+
+test("a line that goes up says so, another line in a tangle keeps the short form", () => {
+  assert.match(lineCardHtml(edge({ in_cycle: true, against: true }), short), /1 import · in a cycle, against the flow/);
+  assert.doesNotMatch(lineCardHtml(edge({ in_cycle: true }), short), /against/);
+});

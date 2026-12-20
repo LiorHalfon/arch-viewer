@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cycleText, esc, grammarName, inProject, num, parentName, plural, shortName, WARNING_LABELS, warningSummary } from "../../src/archview/ui/text.js";
+import { cycleNote, cycleText, esc, grammarName, inProject, num, parentName, plural, shortName, WARNING_LABELS, warningSummary } from "../../src/archview/ui/text.js";
 
 test("escaping covers the five HTML characters", () => {
   assert.equal(esc(`<a href="x">'&'</a>`), "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
@@ -54,4 +54,13 @@ test("the grammar follows the file's extension, Python by default", () => {
   assert.equal(grammarName("lib/x.MJS"), "javascript");
   assert.equal(grammarName("pkg/mod.py"), "python");
   assert.equal(grammarName(null), "python");
+});
+
+test("the note under the map counts the lines that go up inside one tangle", () => {
+  const short = (id) => id.split(".").pop();
+  const up = (source, target) => ({ source, target, against: true });
+  const edges = [up("s.a", "s.b"), up("s.c", "s.a"), { source: "s.a", target: "s.c", against: false }, up("s.a", "s.z")];
+  assert.equal(cycleNote(["s.a", "s.b", "s.c"], edges, short), "tangle of 3 (2 lines go up, in red): a, b, c");
+  assert.equal(cycleNote(["s.a", "s.b", "s.c"], [up("s.a", "s.b")], short), "tangle of 3 (1 line goes up, in red): a, b, c");
+  assert.equal(cycleNote(["s.a", "s.b"], edges, short), "a → b → a");
 });

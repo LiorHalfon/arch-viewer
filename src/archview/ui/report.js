@@ -96,7 +96,8 @@ export function openCycles(tangle = null) {
   const more = tangles.some((t) => t.more);
   const body = openPanel(
     `<h2>Cycles at this level</h2><div class="sub">${plural(view.cycles.length, "cycle")}, made of ${total}${more ? "+" : ""} ${total === 1 && !more ? "loop" : "loops"}</div>`,
-    `<p class="cycles-head"><button id="cycles-all">Highlight all</button> <span class="hint">hover a loop to light it up, click to keep it lit</span></p>
+    `<p class="hint">The boxes are in the order that leaves the fewest imports going up. Those are red. Another order can be just as good.</p>
+     <p class="cycles-head"><button id="cycles-all">Highlight all</button> <span class="hint">hover a loop to light it up, click to keep it lit</span></p>
      ${tangles.map((t, i) => `<section data-tangle="${i}">
        <h3 class="group cycle-row" data-tangle="${i}">${esc(cycleText(t.members, short))}</h3>
        <div class="hint loop-count">${t.more ? `the first ${t.loops.length} loops, shortest first` : plural(t.loops.length, "loop")}</div>

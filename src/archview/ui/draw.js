@@ -14,10 +14,10 @@ const classes = (...names) => names.filter(Boolean).join(" ");
 const planAttr = (item) => (planMark(item) ? ` data-plan="${planMark(item)}"` : "");
 
 // Width in pixels at zoom 1: 1 for one import, about 4.6 for 94, never above 6.
-// Cycle and rule-break lines stay at least 2 wide, as they always were.
-export function edgeWidth(count, { cycle = false, violation = false } = {}) {
+// Lines against the flow and rule-break lines stay at least 2 wide.
+export function edgeWidth(count, { against = false, violation = false } = {}) {
   const width = Math.min(6, 1 + Math.log2(Math.max(1, count)) / 1.8);
-  return cycle || violation ? Math.max(2, width) : width;
+  return against || violation ? Math.max(2, width) : width;
 }
 
 export function edgeGeometry(route, width) {
@@ -40,7 +40,7 @@ export function edgeGeometry(route, width) {
 // each element, so the file needs no stylesheet.
 const P = LIGHT;
 
-// A planned line is purple unless it is in a cycle or breaks a rule, which keep their
+// A planned line is purple unless it goes up against the flow or breaks a rule, which keep their
 // colour so the problem shows; a line the plan removes is faded and struck through.
 function edgePaint(edge, exporting) {
   if (!exporting) return { line: "", arrow: "", count: "" };
@@ -52,10 +52,10 @@ function edgePaint(edge, exporting) {
       count: ` fill="${grey}" font-size="10" text-decoration="line-through" stroke="${P["--bg"]}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`,
     };
   }
-  const purple = edge.planned && !edge.in_cycle && !edge.violation;
-  const colour = edge.in_cycle ? P["--danger"] : edge.violation ? P["--violation"] : purple ? P["--planned"] : P["--edge"];
+  const purple = edge.planned && !edge.against && !edge.violation;
+  const colour = edge.against ? P["--danger"] : edge.violation ? P["--violation"] : purple ? P["--planned"] : P["--edge"];
   const dash = edge.violation || purple ? ' stroke-dasharray="6 4"' : edge.type_checking ? ' stroke-dasharray="2 3"' : "";
-  const countFill = edge.in_cycle ? P["--danger"] : edge.violation ? P["--violation"] : P["--muted"];
+  const countFill = edge.against ? P["--danger"] : edge.violation ? P["--violation"] : P["--muted"];
   return {
     line: ` fill="none" stroke="${colour}"${dash}`,
     arrow: ` fill="${edge.abstract ? P["--surface"] : colour}" stroke="${colour}" stroke-width="1"`,
@@ -72,8 +72,8 @@ function strike(label) {
 
 function drawEdge(edge, route, weighted, exporting, nameOf) {
   const live = !edge.removing;
-  const cls = classes("edge", live && edge.in_cycle && "cycle", live && edge.violation && "violation", live && !edge.violation && edge.type_checking && "typing", edge.abstract && "abstract", edge.planned && "planned", edge.removing && "removing");
-  const width = weighted ? edgeWidth(edge.count, { cycle: edge.in_cycle, violation: edge.violation }) : 1;
+  const cls = classes("edge", live && edge.in_cycle && "cycle", live && edge.against && "against", live && edge.violation && "violation", live && !edge.violation && edge.type_checking && "typing", edge.abstract && "abstract", edge.planned && "planned", edge.removing && "removing");
+  const width = weighted ? edgeWidth(edge.count, { against: edge.against, violation: edge.violation }) : 1;
   const g = edgeGeometry(route, width);
   const look = edgePaint(edge, exporting);
   const stroke = weighted || exporting ? ` stroke-width="${width.toFixed(2)}"` : "";

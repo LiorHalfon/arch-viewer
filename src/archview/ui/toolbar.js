@@ -12,7 +12,7 @@ import { applyOptions, saveOptions } from "./options.js";
 import { openWarnings } from "./panel.js";
 import { openAbout, openCycles, openMetricsPanel, openMetricsTable, openRules } from "./report.js";
 import { $, insideAPackage, sep, short, state, toast } from "./state.js";
-import { cycleText, esc, plural, warningSummary } from "./text.js";
+import { cycleNote, cycleText, esc, plural, warningSummary } from "./text.js";
 import { renderLegend } from "./widgets.js";
 
 // ---------- the header ----------
@@ -59,7 +59,7 @@ export function notes() {
   }
   if (view.cycles.length) {
     sections.push(`<section><h2>Cycles at this level</h2><ul>${view.cycles
-      .map((c, i) => `<li data-cycle="${i}" title="Highlight">${esc(cycleText(c, short))}</li>`).join("")}</ul></section>`);
+      .map((c, i) => `<li data-cycle="${i}" title="Highlight">${esc(cycleNote(c, view.edges, short))}</li>`).join("")}</ul></section>`);
   }
   el.hidden = sections.length === 0;
   el.innerHTML = sections.join("");

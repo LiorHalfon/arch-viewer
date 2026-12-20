@@ -27,7 +27,7 @@ const node = (id, fields) => ({
 });
 
 const edge = (source, target, count, fields = {}) => ({
-  source, target, count, in_cycle: false, abstract: false, type_checking: false, violation: false, imports: [], ...fields,
+  source, target, count, in_cycle: false, against: false, main: true, abstract: false, type_checking: false, violation: false, imports: [], ...fields,
 });
 
 // The view payload that SAMPLE_DOT draws, shaped like /api/view.

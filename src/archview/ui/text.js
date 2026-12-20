@@ -18,6 +18,16 @@ export function cycleText(cycle, short) {
   return names.length === 2 ? `${names[0]} → ${names[1]} → ${names[0]}` : `tangle of ${names.length}: ${names.join(", ")}`;
 }
 
+// The note under the map for one tangle: "a → b → a" for two boxes, and for more the
+// count of lines that go up inside it, which are the red ones.
+export function cycleNote(members, edges, short) {
+  if (members.length === 2) return cycleText(members, short);
+  const inside = new Set(members);
+  const up = edges.filter((e) => e.against && inside.has(e.source) && inside.has(e.target)).length;
+  const lines = up === 1 ? "1 line goes up" : `${up} lines go up`;
+  return `tangle of ${members.length} (${lines}, in red): ${members.map(short).join(", ")}`;
+}
+
 // "indirect, 7 imports lead there", for a rule broken through other code (ADR 0035).
 export const leadThere = (n, word = "import") => `${plural(n, word)} ${n === 1 ? "leads" : "lead"} there`;
 

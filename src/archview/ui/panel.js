@@ -74,7 +74,7 @@ export function openEdge(edge) {
   select(`#graph g.edge[data-source="${CSS.escape(edge.source)}"][data-target="${CSS.escape(edge.target)}"]`);
   const badges = [
     edge.violation && '<span class="badge warn">breaks a rule</span>',
-    edge.in_cycle && '<span class="badge">cycle</span>',
+    edge.in_cycle && `<span class="badge">${edge.against ? "in a cycle, against the flow" : "cycle"}</span>`,
     edge.abstract && '<span class="badge abs">abstraction</span>',
   ].filter(Boolean).join(" ");
   // Each rule the line breaks, with why it matters when the rules file says (ADR 0031).

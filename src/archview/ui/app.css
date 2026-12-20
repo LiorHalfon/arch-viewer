@@ -178,9 +178,9 @@ main.with-tree.with-panel { grid-template-columns: minmax(200px, 260px) 1fr clam
 .graph .edge .line { fill: none; stroke: var(--edge); }
 .graph .edge .arrow { fill: var(--edge); stroke: var(--edge); stroke-width: 1; }
 .graph .edge .count { fill: var(--muted); font: 10px Helvetica, Arial, sans-serif; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
-.graph .edge.cycle .line { stroke: var(--danger); }
-.graph .edge.cycle .arrow { fill: var(--danger); stroke: var(--danger); }
-.graph .edge.cycle .count { fill: var(--danger); }
+.graph .edge.against .line { stroke: var(--danger); }
+.graph .edge.against .arrow { fill: var(--danger); stroke: var(--danger); }
+.graph .edge.against .count { fill: var(--danger); }
 .graph .edge .hit { stroke: transparent; stroke-width: 14; fill: none; }
 .graph .edge:hover .line, .graph .edge.selected .line { stroke: var(--accent); }
 .graph .edge:hover .arrow, .graph .edge.selected .arrow { fill: var(--accent); stroke: var(--accent); }
@@ -188,13 +188,13 @@ main.with-tree.with-panel { grid-template-columns: minmax(200px, 260px) 1fr clam
 .graph svg.focusing .node:not(.related) { opacity: .45; }
 .graph svg.focusing .edge.related .count { fill: var(--text); font-weight: 600; }
 /* direction while one box is focused: what it imports blue, what imports it violet;
-   cycle and rule-break lines keep their own colours */
-.graph svg.focusing .edge.out:not(.cycle):not(.violation) .line { stroke: var(--accent); }
-.graph svg.focusing .edge.out:not(.cycle):not(.violation) .arrow { fill: var(--accent); stroke: var(--accent); }
-.graph svg.focusing .edge.in:not(.cycle):not(.violation) .line { stroke: var(--in); }
-.graph svg.focusing .edge.in:not(.cycle):not(.violation) .arrow { fill: var(--in); stroke: var(--in); }
-.graph svg.focusing .edge.abstract.out:not(.cycle):not(.violation) .arrow,
-.graph svg.focusing .edge.abstract.in:not(.cycle):not(.violation) .arrow { fill: var(--surface); }
+   lines against the flow and rule-break lines keep their own colours */
+.graph svg.focusing .edge.out:not(.against):not(.violation) .line { stroke: var(--accent); }
+.graph svg.focusing .edge.out:not(.against):not(.violation) .arrow { fill: var(--accent); stroke: var(--accent); }
+.graph svg.focusing .edge.in:not(.against):not(.violation) .line { stroke: var(--in); }
+.graph svg.focusing .edge.in:not(.against):not(.violation) .arrow { fill: var(--in); stroke: var(--in); }
+.graph svg.focusing .edge.abstract.out:not(.against):not(.violation) .arrow,
+.graph svg.focusing .edge.abstract.in:not(.against):not(.violation) .arrow { fill: var(--surface); }
 .graph svg.focusing .edge.out .count, .graph svg.focusing .edge.in .count { font-weight: 700; }
 
 .graph .node.abstract .shape { fill: var(--abs-fill); stroke: var(--abs-stroke); }
@@ -206,15 +206,15 @@ main.with-tree.with-panel { grid-template-columns: minmax(200px, 260px) 1fr clam
 .graph .edge.violation .arrow { fill: var(--violation); stroke: var(--violation); }
 .graph .edge.violation .count { fill: var(--violation); font-weight: 600; }
 /* a plan (ADR 0025): what it adds is purple and dashed, unless a line breaks a rule or
-   closes a cycle; what it removes is faded grey and struck through */
+   goes up against the flow; what it removes is faded grey and struck through */
 .graph .node.planned .shape { fill: var(--planned-fill); stroke: var(--planned); stroke-width: 2; stroke-dasharray: 5 4; }
 .graph .node.planned .shape.tab { stroke-dasharray: none; }
 .graph .node.planned text.name, .graph .node.planned text.sub { fill: var(--planned); }
 .graph .node.planned text.name { font-weight: 600; }
 .graph .node.planned:hover .shape, .graph .node.planned.selected .shape { stroke-width: 3; }
-.graph .edge.planned:not(.violation):not(.cycle) .line { stroke: var(--planned); stroke-dasharray: 6 4; }
-.graph .edge.planned:not(.violation):not(.cycle) .arrow { fill: var(--planned); stroke: var(--planned); }
-.graph .edge.planned:not(.violation):not(.cycle) .count { fill: var(--planned); font-weight: 600; }
+.graph .edge.planned:not(.violation):not(.against) .line { stroke: var(--planned); stroke-dasharray: 6 4; }
+.graph .edge.planned:not(.violation):not(.against) .arrow { fill: var(--planned); stroke: var(--planned); }
+.graph .edge.planned:not(.violation):not(.against) .count { fill: var(--planned); font-weight: 600; }
 .graph .edge.removing .line { stroke: var(--removing); stroke-dasharray: 3 4; }
 .graph .edge.removing .arrow { fill: var(--removing); stroke: var(--removing); }
 .graph .edge.removing .count { fill: var(--removing); text-decoration: line-through; }
@@ -288,8 +288,8 @@ main.with-tree.with-panel { grid-template-columns: minmax(200px, 260px) 1fr clam
 .ln-thick { border-top-width: 4px; }
 .ln-thick::after { top: -5.5px; }
 .ln-typing { border-top-style: dotted; }
-.ln-cycle { border-top-color: var(--danger); }
-.ln-cycle::after { border-left-color: var(--danger); }
+.ln-against { border-top-color: var(--danger); }
+.ln-against::after { border-left-color: var(--danger); }
 .ln-violation { border-top: 2px dashed var(--violation); }
 .ln-violation::after { border-left-color: var(--violation); }
 .ln-planned { border-top: 2px dashed var(--planned); }
