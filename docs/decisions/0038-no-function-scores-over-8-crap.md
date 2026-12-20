@@ -4,7 +4,7 @@ Date: 2026-12-20
 
 ## Status
 
-Accepted. Amends N6. Moves what ADR 0012 put in `rules/check.py`.
+Accepted. Amends N6.
 
 ## Context
 
@@ -34,16 +34,13 @@ A fully tested function scores its complexity. An untested one scores far more.
 
   ```toml
   [tool.crap.exceptions]
-  "src/archview/rules/config.py _tables" = { max = 10, reason = "..." }
+  "src/archview/rules/rules_file.py _tables" = { max = 10, reason = "..." }
   ```
 
   The check fails on one without a reason, and on one that no function needs any more. There
   are none today.
 
-- **`rules/check.py` is four modules.** `report.py` is what a check found, as plain data.
-  `edges.py` groups the imports by component. `notices.py` says what was not checked or does
-  nothing, one function per kind. `check.py` holds the imports against the rules. What renders
-  or overlays a report imports `report.py` alone.
+- **`rules/check.py` is split by what makes it change.** ADR 0039 says into what.
 
 ## Rejected approaches
 

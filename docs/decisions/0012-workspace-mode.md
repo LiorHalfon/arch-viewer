@@ -95,7 +95,7 @@ ADR records the decisions that shape it and why.
   An agent's existing parser for a single project's `check --format json` output
   keeps working on each entry; only the wrapper is new.
 
-- **`WorkspaceReport` lives in `rules/check.py`, not `workspace.py`** (since ADR 0038 in
+- **`WorkspaceReport` lives in `rules/check.py`, not `workspace.py`** (since ADR 0039 in
   `rules/report.py`). It is pure
   report data — a name, a list of `(package name, Report)` pairs, and a `Report` for
   the rules between them — with nothing in it that references `workspace.py`. Putting
