@@ -1,7 +1,9 @@
+// The hover cards of a box and of a line.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { lineCardHtml } from "../../src/archview/ui/widgets.js";
+import { cardHtml, lineCardHtml } from "../../src/archview/ui/cardhtml.js";
+import { sampleView } from "./support.mjs";
 
 const short = (id) => id.split(".").pop();
 const edge = (fields = {}) => ({ source: "shop.boxing", target: "shop.dough", count: 1, in_cycle: false, violation: false, abstract: false, type_checking: false, rules: [], ...fields });
@@ -55,4 +57,14 @@ test("a line's card says what kind of import it is, under its ids when no names 
   const html = lineCardHtml(bare);
   assert.match(html, /shop\.boxing → shop\.dough/);
   assert.match(html, /1 import · to an abstraction · for type checking only</);
+});
+
+test("a box's card says what it is, its imports each way and what a click does", () => {
+  const view = sampleView();
+  const [app, core, api] = view.nodes;
+  const words = (node, drag) => cardHtml(node, view, drag).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  assert.equal(words(app, true), "app package, 2 modules · layer 0 imports 2 boxes · 5 imports imported by 0 boxes · 0 imports instability 1.00 abstractness 0.00 distance 0.50 main sequence click to open · drag to move · shift-click for details");
+  assert.match(words(api), /^api abstract module · layer 1 .* click for source · shift-click for details$/);
+  assert.match(cardHtml({ ...core, instability: null, zone: "new" }, view), /width:0%"><\/i><\/span><span>–<.*zone-new">new</s);
+  assert.equal(words({ ...api, kind: "external" }), "api third-party package imports 0 boxes · 0 imports imported by 1 box · 4 imports click for details");
 });

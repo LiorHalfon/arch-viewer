@@ -1,8 +1,10 @@
 // The bars around the diagram: the header's stats and Rules button, the View menu's
 // filters and colour scheme, the Export menu, the legend, and the notes under the
-// diagram (a pinned focus and the cycles at this level).
+// diagram (a pinned focus and the cycles at this level). What they say is made in
+// barshtml.js.
 
 import { api, viewQuery } from "./api.js";
+import { notesHtml, rulesLabel, statsHtml } from "./barshtml.js";
 import { classOf } from "./colour.js";
 import { clearFocus, drawingBox, pin, positions, redraw, resetLayout } from "./diagram.js";
 import { drawSvg } from "./draw.js";
@@ -12,23 +14,13 @@ import { applyOptions, saveOptions } from "./options.js";
 import { openWarnings } from "./panel.js";
 import { openAbout, openCycles, openMetricsPanel, openMetricsTable, openRules } from "./report.js";
 import { $, insideAPackage, sep, short, state, toast } from "./state.js";
-import { cycleText, esc, plural, warningSummary } from "./text.js";
+import { cycleText } from "./text.js";
 import { renderLegend } from "./widgets.js";
 
 // ---------- the header ----------
 
 export function stats(view) {
-  const parts = [plural(view.nodes.length, "box", "boxes"), plural(view.edges.length, "dependency", "dependencies")];
-  parts.push(view.cycles.length ? `<button class="link bad" id="show-cycles" title="List the cycles at this level">${plural(view.cycles.length, "cycle")}</button>` : "no cycles");
-  const violations = view.edges.filter((e) => e.violation).length;
-  if (violations) parts.push(`<span class="bad">${plural(violations, "rule break")}</span>`);
-  const warnings = state.project.warnings;
-  if (warnings.length) {
-    const scoped = insideAPackage();
-    const title = "Imports the analysis could not resolve or follow" + (scoped ? " - workspace-wide, not just this package" : "");
-    parts.push(`<button class="link" id="show-warnings" title="${esc(title)}">⚠ ${scoped ? "workspace: " : ""}${warningSummary(warnings)}</button>`);
-  }
-  $("stats").innerHTML = parts.join(" · ");
+  $("stats").innerHTML = statsHtml(view, state.project.warnings, insideAPackage());
   const button = $("show-warnings");
   if (button) button.onclick = openWarnings;
   const cycles = $("show-cycles");
@@ -37,15 +29,11 @@ export function stats(view) {
 
 export function rulesButton() {
   const button = $("rules");
-  const p = state.project;
-  const scoped = insideAPackage();
-  const prefix = scoped ? "Workspace rules" : "Rules";
-  button.hidden = !p.rules;
-  button.classList.toggle("bad", p.failing > 0 || !!p.rules_error);
-  // On a phone's width the count alone says it, so the crumbs keep their room (V22).
-  button.innerHTML = p.rules_error ? `${prefix} ⚠` : p.failing ? `<span class="wide-only">${prefix}: </span>${p.failing} failing` : `${prefix} ✓`;
-  const base = p.rules_error || `archview check against ${p.rules}`;
-  button.title = scoped ? `${base} - counts every package in the workspace, not just this one` : base;
+  const { html, title, bad } = rulesLabel(state.project, insideAPackage());
+  button.hidden = !state.project.rules;
+  button.classList.toggle("bad", bad);
+  button.innerHTML = html;
+  button.title = title;
 }
 
 // ---------- the notes under the diagram ----------
@@ -53,16 +41,8 @@ export function rulesButton() {
 export function notes() {
   const view = state.view;
   const el = $("notes");
-  const sections = [];
-  if (state.sticky) {
-    sections.push(`<section class="focus-bar">Focus: <strong>${esc(state.sticky.label)}</strong> <button id="clear-focus">Clear</button></section>`);
-  }
-  if (view.cycles.length) {
-    sections.push(`<section><h2>Cycles at this level</h2><ul>${view.cycles
-      .map((c, i) => `<li data-cycle="${i}" title="Highlight">${esc(cycleText(c, short))}</li>`).join("")}</ul></section>`);
-  }
-  el.hidden = sections.length === 0;
-  el.innerHTML = sections.join("");
+  el.innerHTML = notesHtml(state.sticky, view.cycles, short);
+  el.hidden = !el.innerHTML;
   el.querySelectorAll("li[data-cycle]").forEach((li) => {
     const n = Number(li.dataset.cycle);
     const cycle = view.cycles[n];

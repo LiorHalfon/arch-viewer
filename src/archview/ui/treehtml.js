@@ -1,0 +1,45 @@
+// The file drawer's HTML: the rows of the level on screen, the packages opened in place
+// under it, and the way up. Throughout, `at` says what the drawer shows: `expanded` the
+// packages opened in place, `current` the module whose source is in the panel, and
+// `suffix` what a file's name ends with.
+
+import { esc } from "./text.js";
+
+const isPackage = (node) => node.kind === "package";
+
+const rowClasses = (node, at) => ["row", node.kind, node.abstract && "abstract", node.tangled && "tangled", node.planned && "planned", node.id === at.current && "current"].filter(Boolean).join(" ");
+
+function twisty(node, open) {
+  if (!isPackage(node)) return '<span class="twisty"></span>';
+  return `<span class="twisty" data-toggle="${esc(node.id)}" role="button" aria-label="${open ? "Collapse" : "Expand"} ${esc(node.name)}">${open ? "▾" : "▸"}</span>`;
+}
+
+function hint(node) {
+  if (node.planned) return `${node.id}: planned, not built yet`;
+  return isPackage(node) ? `open ${node.id}` : `source of ${node.id}`;
+}
+
+function label(node, at) {
+  const [swatch, end] = isPackage(node) ? ["pkg", "/"] : ["mod", at.suffix];
+  return `<span class="sw sw-${swatch}"></span><span class="name">${esc(node.name)}${end}</span>`;
+}
+
+function treeRow(node, depth, at) {
+  const open = isPackage(node) && at.expanded.has(node.id);
+  return `<li role="treeitem"${isPackage(node) ? ` aria-expanded="${open}"` : ""}>
+      <div class="${rowClasses(node, at)}" style="--depth:${depth}" data-id="${esc(node.id)}" data-kind="${node.kind}"${node.planned ? ' data-plan="add"' : ""} title="${esc(hint(node))}">${twisty(node, open)}${label(node, at)}</div>
+      ${open ? `<ul role="group">${treeRows(node.children, depth + 1, at)}</ul>` : ""}
+    </li>`;
+}
+
+const treeRows = (nodes, depth, at) => nodes.map((node) => treeRow(node, depth, at)).join("");
+
+export const treeHead = (tree) => `<span class="name" title="${esc(tree.id)}">${esc(tree.name)}/</span>`;
+
+export function treeHtml(tree, at) {
+  const up = tree.parent
+    ? `<li><div class="row up" style="--depth:0" data-up="${esc(tree.parent)}" title="Up to ${esc(tree.parent)} (u)"><span class="twisty"></span><span class="name">..</span></div></li>`
+    : "";
+  if (!tree.children.length && !up) return '<p class="hint">Empty.</p>';
+  return `<ul role="tree">${up}${treeRows(tree.children, 0, at)}</ul>`;
+}

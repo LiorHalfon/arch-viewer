@@ -9,6 +9,7 @@ import { applyOptions, saveOptions } from "./options.js";
 import { openSource } from "./panel.js";
 import { $, fileSuffix, state, toast } from "./state.js";
 import { esc } from "./text.js";
+import { treeHead, treeHtml } from "./treehtml.js";
 import { createFinder } from "./widgets.js";
 
 // ---------- file drawer (V15) ----------
@@ -29,32 +30,11 @@ export async function drawTree() {
   renderTree(tree);
 }
 
-function treeRows(nodes, depth) {
-  return nodes.map((node) => {
-    const pkg = node.kind === "package";
-    const open = pkg && state.expanded.has(node.id);
-    const classes = ["row", node.kind, node.abstract && "abstract", node.tangled && "tangled", node.planned && "planned", node.id === state.source && "current"].filter(Boolean).join(" ");
-    const twisty = pkg
-      ? `<span class="twisty" data-toggle="${esc(node.id)}" role="button" aria-label="${open ? "Collapse" : "Expand"} ${esc(node.name)}">${open ? "▾" : "▸"}</span>`
-      : '<span class="twisty"></span>';
-    const hint = node.planned ? `${node.id}: planned, not built yet` : pkg ? `open ${node.id}` : `source of ${node.id}`;
-    return `<li role="treeitem"${pkg ? ` aria-expanded="${open}"` : ""}>
-      <div class="${classes}" style="--depth:${depth}" data-id="${esc(node.id)}" data-kind="${node.kind}"${node.planned ? ' data-plan="add"' : ""} title="${esc(hint)}">${twisty}<span class="sw sw-${pkg ? "pkg" : "mod"}"></span><span class="name">${esc(node.name)}${pkg ? "/" : fileSuffix()}</span></div>
-      ${open ? `<ul role="group">${treeRows(node.children, depth + 1)}</ul>` : ""}
-    </li>`;
-  }).join("");
-}
-
 function renderTree(tree) {
   const body = $("tree-body");
   const scroll = body.scrollTop;
-  $("tree-head").innerHTML = `<span class="name" title="${esc(tree.id)}">${esc(tree.name)}/</span>`;
-  const up = tree.parent
-    ? `<li><div class="row up" style="--depth:0" data-up="${esc(tree.parent)}" title="Up to ${esc(tree.parent)} (u)"><span class="twisty"></span><span class="name">..</span></div></li>`
-    : "";
-  body.innerHTML = tree.children.length || up
-    ? `<ul role="tree">${up}${treeRows(tree.children, 0)}</ul>`
-    : '<p class="hint">Empty.</p>';
+  $("tree-head").innerHTML = treeHead(tree);
+  body.innerHTML = treeHtml(tree, { expanded: state.expanded, current: state.source, suffix: fileSuffix() });
   body.scrollTop = scroll;
   body.onclick = (e) => {
     const toggle = e.target.closest("[data-toggle]");

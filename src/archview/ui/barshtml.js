@@ -1,0 +1,41 @@
+// What the bars around the diagram say: the header's stats, the Rules button, and the
+// notes under the diagram. `scoped` is true inside one package of a workspace, where the
+// project's own counts still cover the whole workspace (ADR 0012) and have to say so.
+
+import { cycleText, esc, plural, warningSummary } from "./text.js";
+
+function warningsButton(warnings, scoped) {
+  const title = `Imports the analysis could not resolve or follow${scoped ? " - workspace-wide, not just this package" : ""}`;
+  return `<button class="link" id="show-warnings" title="${esc(title)}">⚠ ${scoped ? "workspace: " : ""}${warningSummary(warnings)}</button>`;
+}
+
+export function statsHtml(view, warnings, scoped) {
+  const violations = view.edges.filter((e) => e.violation).length;
+  return [
+    plural(view.nodes.length, "box", "boxes"),
+    plural(view.edges.length, "dependency", "dependencies"),
+    view.cycles.length ? `<button class="link bad" id="show-cycles" title="List the cycles at this level">${plural(view.cycles.length, "cycle")}</button>` : "no cycles",
+    violations && `<span class="bad">${plural(violations, "rule break")}</span>`,
+    warnings.length && warningsButton(warnings, scoped),
+  ].filter(Boolean).join(" · ");
+}
+
+// The Rules button's label and tooltip, and whether it is red.
+export function rulesLabel(project, scoped) {
+  const { rules, rules_error: error, failing } = project;
+  const prefix = scoped ? "Workspace rules" : "Rules";
+  const said = error || `archview check against ${rules}`;
+  const title = scoped ? `${said} - counts every package in the workspace, not just this one` : said;
+  if (error) return { html: `${prefix} ⚠`, title, bad: true };
+  // On a phone's width the count alone says it, so the crumbs keep their room (V22).
+  if (failing) return { html: `<span class="wide-only">${prefix}: </span>${failing} failing`, title, bad: true };
+  return { html: `${prefix} ✓`, title, bad: false };
+}
+
+// A section for the pinned focus and one for the cycles at this level, or "".
+export function notesHtml(sticky, cycles, short) {
+  const focus = sticky ? `<section class="focus-bar">Focus: <strong>${esc(sticky.label)}</strong> <button id="clear-focus">Clear</button></section>` : "";
+  if (!cycles.length) return focus;
+  return `${focus}<section><h2>Cycles at this level</h2><ul>${cycles
+    .map((c, i) => `<li data-cycle="${i}" title="Highlight">${esc(cycleText(c, short))}</li>`).join("")}</ul></section>`;
+}
