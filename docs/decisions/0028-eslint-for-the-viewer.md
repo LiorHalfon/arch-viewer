@@ -4,7 +4,8 @@ Date: 2026-12-13
 
 ## Status
 
-Accepted.
+Accepted. Amended by ADR 0040: the root `package.json` also installs jsdom, for the viewer's
+tests.
 
 ## Context
 

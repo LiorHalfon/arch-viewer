@@ -1,18 +1,20 @@
-"""Hold every Python function to a CRAP score: complex code needs tests, and code that is
-too complex needs splitting however well it is tested (ADR 0038).
+"""Hold every function to a CRAP score: complex code needs tests, and code that is too
+complex needs splitting however well it is tested (ADRs 0038 and 0040).
 
     uv run pytest --cov && uv run scripts/crap.py
 
-CRAP = complexity**2 * (1 - coverage)**3 + complexity, per function: radon counts the
-complexity, and coverage.py the lines and branches the last test run went through. The
-limit and the exceptions to it are in pyproject.toml, under [tool.crap]. An exception has a
-limit of its own and a reason, and has to go once its function no longer needs it, so the
-list only gets shorter.
+CRAP = complexity**2 * (1 - coverage)**3 + complexity, per function. For Python, radon
+counts the complexity, and coverage.py the lines and branches the last test run went
+through; for JavaScript, ESLint and V8 do (crap.mjs). The limit and the exceptions to it are
+in pyproject.toml, under [tool.crap], with the folders that hold JavaScript. An exception
+has a limit of its own and a reason, and has to go once its function no longer needs it, so
+the list only gets shorter.
 """
 
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 import tempfile
 import tomllib
@@ -24,6 +26,12 @@ from typing import Any
 import coverage
 from coverage.exceptions import NoDataError
 from radon.visitors import ComplexityVisitor, Function
+
+NODE_COVERAGE = ".coverage-js"  # where tests/conftest.py has Node write it
+
+
+class NotMeasured(Exception):
+    """What has to be run before there is anything to score."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,12 +70,16 @@ def _named(found: Iterable[Function], prefix: str) -> Iterator[tuple[str, int, i
 
 
 def measured() -> list[Found]:
-    """Every function in the files of the last `pytest --cov`, from the folder it ran in."""
+    """Every Python function in the files of the last `pytest --cov`, from the folder it
+    ran in."""
     run = coverage.Coverage()
     run.load()
     with tempfile.TemporaryDirectory() as folder:
         report = Path(folder) / "coverage.json"
-        run.json_report(outfile=str(report))
+        try:
+            run.json_report(outfile=str(report))
+        except NoDataError:
+            raise NotMeasured("no coverage to read; run `uv run pytest --cov` first") from None
         files = json.loads(report.read_text())["files"]
     return [
         Found(file, line, name, complexity, _covered(data["functions"], name))
@@ -80,6 +92,24 @@ def _covered(files_functions: dict[str, Any], name: str) -> float:
     if name not in files_functions:
         return 0.0
     return files_functions[name]["summary"]["percent_covered"] / 100
+
+
+def measured_javascript(folders: list[str], project: Path) -> list[Found]:
+    """Every JavaScript function in `folders` that the project's ESLint config does not
+    ignore, as the Node processes of the last `pytest --cov` ran it."""
+    if not folders:
+        return []
+    if not (project / NODE_COVERAGE).is_dir():
+        raise NotMeasured(
+            "no coverage of the JavaScript to read; run `npm ci` and `uv run pytest --cov` first"
+        )
+    script = Path(__file__).with_name("crap.mjs")
+    result = subprocess.run(
+        ["node", str(script), NODE_COVERAGE, *folders], cwd=project, capture_output=True, text=True
+    )
+    if result.returncode:
+        raise NotMeasured(f"could not score the JavaScript: {result.stderr.strip()}")
+    return [Found(**function) for function in json.loads(result.stdout)]
 
 
 def problems(scores: list[Found], limit: float, exceptions: dict[str, Any]) -> list[str]:
@@ -119,9 +149,9 @@ def main() -> int:
     rules = tomllib.loads(Path("pyproject.toml").read_text())["tool"]["crap"]
     limit, exceptions = rules["max"], rules.get("exceptions", {})
     try:
-        scores = measured()
-    except NoDataError:
-        print("no coverage to read; run `uv run pytest --cov` first", file=sys.stderr)
+        scores = [*measured(), *measured_javascript(rules.get("javascript", []), Path.cwd())]
+    except NotMeasured as error:
+        print(error, file=sys.stderr)
         return 2
     wrong = problems(scores, limit, exceptions)
     if wrong:

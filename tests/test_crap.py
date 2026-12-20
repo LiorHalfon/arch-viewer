@@ -1,12 +1,15 @@
-"""scripts/crap.py holds every function to a CRAP score (ADR 0038)."""
+"""scripts/crap.py holds every function to a CRAP score (ADRs 0038 and 0040)."""
 
 import importlib.util
+import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+
+from tests.typescript_support import requires_node_packages
 
 REPO = Path(__file__).parent.parent
 SCRIPT = REPO / "scripts" / "crap.py"
@@ -148,3 +151,119 @@ def test_the_script_says_so_when_no_tests_were_measured(tmp_path):
 
     assert result.returncode == 2
     assert "pytest --cov" in result.stderr
+
+
+# ---------- JavaScript (ADR 0040) ----------
+
+PAGE = """
+export function pick(n) {
+  if (n === 0) return "none";
+  if (n === 1) return "one";
+  return n === 2 ? "two" : "many";
+}
+
+export const ACTIONS = {
+  close: (box) => { box.open = false; },
+};
+
+export function wire(box, { quiet = false } = {}) {
+  box.onclick = () => box.others?.forEach((other) => (quiet ? other : box));
+}
+"""
+
+
+@pytest.fixture
+def page(tmp_path):
+    """A small project whose only run calls `pick` once and `wire` without a click."""
+    (tmp_path / "ui" / "vendor").mkdir(parents=True)
+    (tmp_path / "ui" / "page.js").write_text(PAGE)
+    (tmp_path / "ui" / "vendor" / "big.js").write_text("export const f = (a) => a || 1;\n")
+    (tmp_path / "package.json").write_text('{"type": "module"}')
+    (tmp_path / "eslint.config.js").write_text(
+        'export default [{ ignores: ["ui/vendor/"] }, { files: ["**/*.js"] }];\n'
+    )
+    (tmp_path / "once.js").write_text(
+        'import { pick, wire } from "./ui/page.js";\npick(0);\nwire({});\n'
+    )
+    return tmp_path
+
+
+def use(project: Path) -> None:
+    env = {**os.environ, "NODE_V8_COVERAGE": str(project / ".coverage-js")}
+    subprocess.run(["node", "once.js"], cwd=project, env=env, check=True)
+
+
+@requires_node_packages
+def test_each_javascript_function_counts_on_its_own_without_third_party_code(page):
+    use(page)
+
+    scored = {f.name: f for f in crap.measured_javascript(["ui"], page)}
+
+    assert {name: f.complexity for name, f in scored.items()} == {
+        "pick": 4,
+        "ACTIONS.close": 1,
+        "wire": 3,  # two defaults; the click counts for itself
+        "wire.box.onclick": 2,
+        "wire.box.onclick.(anonymous)": 2,
+    }
+    assert scored["pick"].file == "ui/page.js"
+    assert scored["pick"].line == 2
+
+
+@requires_node_packages
+def test_javascript_coverage_is_what_ran_of_the_functions_own_code(page):
+    use(page)
+
+    scored = {f.name: f.coverage for f in crap.measured_javascript(["ui"], page)}
+
+    assert 0.2 < scored["pick"] < 0.6  # it stopped at the first return
+    assert scored["ACTIONS.close"] == 0  # on one line with code that did run
+    assert scored["wire"] == 1
+    assert scored["wire.box.onclick"] == 0
+
+
+@requires_node_packages
+def test_javascript_coverage_adds_up_over_several_runs(page):
+    use(page)
+    (page / "once.js").write_text('import { pick } from "./ui/page.js";\n[1, 2, 3].map(pick);\n')
+    use(page)
+
+    scored = {f.name: f.coverage for f in crap.measured_javascript(["ui"], page)}
+
+    assert scored["pick"] == 1
+
+
+@requires_node_packages
+def test_the_script_holds_javascript_to_the_same_limit_and_exceptions(page):
+    use(page)
+    (page / "pkg").mkdir()
+    (page / "pkg" / "__init__.py").write_text("def f():\n    pass\n")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("COV_", "COVERAGE_"))}
+    (page / "pyproject.toml").write_text(PROJECT.format(limit=5) + 'javascript = ["ui"]\n')
+    (page / "once.py").write_text("import pkg\npkg.f()\n")
+    subprocess.run([sys.executable, "-m", "coverage", "run", "once.py"], cwd=page, env=env)
+
+    def script() -> subprocess.CompletedProcess[str]:
+        command = [sys.executable, SCRIPT]
+        return subprocess.run(command, cwd=page, env=env, capture_output=True, text=True)
+
+    result = script()
+    assert result.returncode == 1
+    assert "ui/page.js:2 pick" in result.stdout
+    assert "test it" in result.stdout
+
+    with (page / "pyproject.toml").open("a") as rules:
+        for name in ("pick", "wire.box.onclick", "wire.box.onclick.(anonymous)"):
+            key = json.dumps(f"ui/page.js {name}")
+            rules.write(f'[tool.crap.exceptions.{key}]\nmax = 20\nreason = "a demo"\n')
+    assert script().stdout == "ok: 6 functions, none over 5 without an exception (3)\n"
+
+
+@requires_node_packages
+def test_the_script_says_so_when_no_javascript_test_was_measured(page):
+    with pytest.raises(crap.NotMeasured, match="pytest --cov"):
+        crap.measured_javascript(["ui"], page)
+
+
+def test_a_project_without_javascript_needs_no_node(tmp_path):
+    assert crap.measured_javascript([], tmp_path) == []
