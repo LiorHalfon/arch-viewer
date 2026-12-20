@@ -88,7 +88,7 @@ def test_an_init_that_cannot_be_read_is_not_taken_for_an_empty_one(tmp_path):
 
 
 def test_a_byte_that_is_not_utf_8_costs_only_its_own_file(latin, capfd):
-    """grimp panics on one: not an `Exception`, and with a report of its own on stderr."""
+    """grimp stops on one. Up to 3.17 its Rust also printed a report of its own to stderr."""
     model = open_project(latin).model
 
     assert [n.id for n in model.nodes] == ["shop", "shop.ok", "shop.other"]
