@@ -30,8 +30,13 @@ uv run ruff format --check && uv run ruff check   # formatting and lint
 npm run lint:js                                   # ESLint on the viewer's JavaScript, zero warnings
 uv run mypy                                       # types
 uv run pytest --cov                               # tests, coverage at least 95%
+uv run scripts/crap.py                            # after the tests: no function over 8 CRAP
 uv run archview check                             # archview's own architecture rules
 ```
+
+CRAP is complexity and missing coverage in one number per Python function. When a function is
+over 8, the check says whether to split it or to test it
+([ADR 0038](docs/decisions/0038-no-function-scores-over-8-crap.md)).
 
 `node --test "tests/ui/*.test.mjs"` runs the viewer's JavaScript tests alone; pytest runs
 them too.
