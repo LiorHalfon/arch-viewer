@@ -307,6 +307,8 @@ def check(
     _reject_outside_sources(model, config)
     names = names_of(config, model, components, present)
     _reject_part_keys(config, names)
+    _reject_one_component(whole, config, names)
+    _reject_own_parts(config, names)
     read = replace(config, exceptions=_in_full(config.exceptions, whole, config.scope))
     edges = component_edges(model, components, read)
     table = config.table
@@ -527,18 +529,11 @@ def _indirect_pairs(
         if not f.indirect:
             continue
         if f.source != ALL_COMPONENTS:
-            if f.target not in external:
-                _reject_one_component(f.source, f.target, config, names)
             pairs[(f.source, f.target)] = None
             continue
-        own = None if f.target in external else _component_in(f.target, names)
+        own = None if f.target in external else names.whole(f.target)
         pairs |= {(source, f.target): None for source in importing if source != own}
     return tuple(pairs)
-
-
-def _component_in(name: str, names: Names) -> str:
-    """The component a rule's `name` is, or is a part of."""
-    return owner(name) if names.qualified(name) else name
 
 
 class _Placed:
@@ -558,7 +553,7 @@ class _Placed:
         outside the project of that name, and only that package when the component of that
         name is the one `source` is in: a wrapper named after what it wraps."""
         own, to = self._own(source), self._own(target)
-        if _component_in(source, self._names) == _component_in(target, self._names):
+        if self._names.whole(source) == self._names.whole(target):
             return own, lambda m: self._outside(m, target)
         if not self._names.qualified(source):
             return own, lambda m: to(m) or self._outside(m, target)
@@ -583,20 +578,6 @@ def _ends_of_chains(whole: Model, config: Config, components: ComponentMap) -> s
     return {name for f in rules for name in (f.source, f.target) if name in own} | (
         {f.target for f in rules} & _external(whole)
     )
-
-
-def _reject_one_component(source: str, target: str, config: Config, names: Names) -> None:
-    """Rules see the imports between components, so one with both ends in the same
-    component would check the chains and miss the direct imports."""
-    ends = {_component_in(n, names) for n in (source, target)}
-    if len(ends) == 1:
-        [component] = ends
-        prefix = f"{config.path}: " if config.path else ""
-        raise ConfigError(
-            f"{prefix}[[{config.table}.forbidden]] from = {source!r}, to = {target!r} with "
-            f"indirect = true: both ends are in {component}, and a rule checks the imports "
-            f"between components. Put it in a rules file inside {component}"
-        )
 
 
 def _leads(source: str, target: str, found: tuple[Chain, ...], rule: str, fails: bool) -> Problem:
@@ -939,6 +920,44 @@ def _reject_part_keys(config: Config, names: Names) -> None:
                 f"give {whole} a rules file of its own, with an [archview.externals] table "
                 f"keyed by {whole}'s children"
             )
+
+
+def _reject_one_component(whole: Model, config: Config, names: Names) -> None:
+    """Rules see the imports between components, so one with both ends in the same
+    component would never fire (ADR 0037). A `to` that is also a package outside the
+    project is kept: that is what it means in a rule on the component that wraps it."""
+    external = _external(whole)
+    prefix = f"{config.path}: " if config.path else ""
+    for f in config.all_forbidden():
+        component = names.whole(f.source)
+        if component != names.whole(f.target) or f.target in external:
+            continue
+        if component in names.components:
+            raise ConfigError(
+                f"{prefix}{_ends(f, config.table)}: both ends are in {component}, and a rule "
+                f"checks the imports between components. Put it in a rules file inside {component}"
+            )
+
+
+def _ends(f: Forbidden, table: str) -> str:
+    """A rule as its file says it: only `forbidden` has a `from` and a `to` there."""
+    if f.origin == "forbidden":
+        return f"[[{table}.forbidden]] from = {f.source!r}, to = {f.target!r}"
+    return f"[{table}.{f.origin}] {f.source!r} and {f.target!r}"
+
+
+def _reject_own_parts(config: Config, names: Names) -> None:
+    """A grant that names parts limits an importer to them (ADR 0018). On the component
+    itself it would limit nothing, as rules do not see the imports inside one."""
+    prefix = f"{config.path}: " if config.path else ""
+    for component, targets in sorted((config.allowed or {}).items()):
+        for name in () if targets == ALL else targets:
+            if names.qualified(name) and owner(name) == component:
+                raise ConfigError(
+                    f"{prefix}[{config.table}.allowed.{component}] names {name!r}, a part of "
+                    f"{component} itself, and a rule checks the imports between components. Say "
+                    f"what {component}'s parts may import in a rules file inside {component}"
+                )
 
 
 def _partial_externals_warnings(edges: Edges, config: Config, table: str) -> list[Notice]:

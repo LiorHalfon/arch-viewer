@@ -454,6 +454,13 @@ to   = "openai"
   In Python every dotted name in these places is read as qualified, since an outside
   name is always the top-level package. In TypeScript a dotted name is qualified only
   when it starts with a component, so an npm name like `chart.js` stays an outside name.
+- A rule checks the imports between components, so one with both ends in the same component
+  is a `ConfigError` too: `core.desk` to `core.ports` in `forbidden`, `layers` or
+  `independent`, or `core = ["core.ports"]` in `allowed`. Put it in a rules file inside
+  `core`, as `desk` to `ports` (*Rules inside a sub-package*, below). A `to` that is also a
+  package outside the project means that package, and is fine. See ADR 0037.
+- `from = "*"` is every other component. With `to = "core.desk"`, `core` may still use its
+  own `desk`.
 - The same names work in a nested rules file, relative to its own package, and in
   `layers` and `independent`.
 
@@ -648,7 +655,9 @@ package, a dot, and one of that package's components, the same names `public` us
 In TypeScript a component is a directory or a file below the package's source root,
 written with a dot after the package: `core.ports`, `core.index.ts`. A qualified name
 whose package or component does not exist, in `allowed` or in `forbidden`, stops the
-check with exit 2. A plain name in `forbidden` that is not a package gets an
+check with exit 2. So does a rule with both ends in one package (`core.ports` to
+`core.model`), which belongs in that package's own rules file (ADR 0037).
+A plain name in `forbidden` that is not a package gets an
 `unknown_component` notice, since the rules between packages only see imports between
 them.
 

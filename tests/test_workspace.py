@@ -680,6 +680,42 @@ def test_a_qualified_grant_that_places_nowhere_is_a_config_error(tmp_path):
         check_workspace(open_workspace(root))
 
 
+@pytest.mark.parametrize(
+    ("source", "target"),
+    [
+        ("core.model", "core.ports"),
+        ("core", "core.ports"),
+        ("core.ports", "core"),
+        ("core", "core"),
+    ],
+)
+def test_a_forbidden_rule_inside_one_package_is_a_config_error(tmp_path, source, target):
+    """The rules between packages see no import inside one (ADR 0037)."""
+    root = _prepare_workspace(
+        tmp_path,
+        allowed={"core": (), "plugin": ("core",)},
+        forbidden=[{"from": source, "to": target}],
+    )
+
+    with pytest.raises(ConfigError) as error:
+        check_workspace(open_workspace(root))
+
+    message = str(error.value)
+    assert message.startswith("archview.toml: [[archview.workspace.forbidden]] ")
+    assert f"from = {source!r}, to = {target!r}" in message
+    assert "both ends are in core" in message
+    assert "core's own rules file" in message
+
+
+def test_a_package_granted_a_part_of_itself_is_a_config_error(tmp_path):
+    root = _prepare_workspace(tmp_path, allowed={"core": ("core.ports",), "plugin": ("core",)})
+
+    with pytest.raises(
+        ConfigError, match=r"\[archview\.workspace\.allowed\.core\] .*'core\.ports'"
+    ):
+        check_workspace(open_workspace(root))
+
+
 def test_a_forbidden_rule_naming_no_package_says_it_cannot_fire(tmp_path):
     ws = workspace_with(
         tmp_path,
