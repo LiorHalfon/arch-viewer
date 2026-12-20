@@ -8,9 +8,33 @@ forbids anything.
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
+from dataclasses import replace
 
 from archview.rules.qualified import owner
+from archview.rules.report import Problem
+
+# Problem kinds between two names: their why sets the two ends' reasons side by side.
+PAIR_KINDS = ("not_allowed", "forbidden", "outside", "private")
+
+
+def explained(
+    problems: Iterable[Problem], reasons: Mapping[str, str], whole: Collection[str] = ()
+) -> list[Problem]:
+    """Each problem with why it matters, from the reasons to change of what it ties
+    together (ADR 0031): a pair's two ends, a cycle's members. Others get none. `whole`
+    names the components and outside packages, which never borrow an owner's reason."""
+    if not reasons:
+        return list(problems)
+    return [replace(p, reason=_why(p, reasons, whole)) for p in problems]
+
+
+def _why(problem: Problem, reasons: Mapping[str, str], whole: Collection[str]) -> str | None:
+    if problem.kind in PAIR_KINDS:
+        return pair_why(reasons, problem.components[0], problem.components[1], whole)
+    if problem.kind == "cycle":
+        return cycle_why(reasons, problem.components, whole)
+    return None
 
 
 def normalize(reason: str) -> str:

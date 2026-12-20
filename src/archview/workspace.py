@@ -15,49 +15,34 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 from archview.extract.siblings import resolve_targets
 from archview.model.cycles import components, find_cycles
-from archview.model.graph import ExtractionWarning, Import, Model
+from archview.model.graph import ExtractionWarning, Import, Model, Pair
 from archview.model.layers import assign_layers
 from archview.model.metrics import DEFAULT_THRESHOLD
 from archview.model.query import Cycle, _cycle
 from archview.model.view import View, ViewEdge, ViewNode
 from archview.project import Project, open_project, package_dir, project_report, rules_files
 from archview.rules.baseline import Baseline, apply_baseline, baseline_of, load_baseline
-from archview.rules.check import (
-    Edges,
-    Notice,
-    Pair,
-    Problem,
-    Report,
-    WorkspaceReport,
-    _cycle_problems,
-    _exemption,
-    _forbidden,
-    _rule_problems,
-    checked_imports,
-    component_edges,
-    component_map,
-    explained,
-    no_change_reason,
-    not_allowed_part,
-    unchecked,
-)
 from archview.rules.config import (
-    ALL,
     ALL_COMPONENTS,
-    RULES_FILE,
     Config,
     ConfigError,
     Forbidden,
     WorkspaceRules,
-    _read_toml,
-    find_config,
-    load_config,
+    grants,
+)
+from archview.rules.edges import Edges, checked_imports, component_edges, component_map, exemption
+from archview.rules.notices import no_change_reason, unchecked
+from archview.rules.problems import (
+    cycle_problems,
+    forbidden_problem,
+    not_allowed_part,
+    rule_problems,
 )
 from archview.rules.qualified import (
     SEP,
@@ -68,6 +53,9 @@ from archview.rules.qualified import (
     whole,
     widened,
 )
+from archview.rules.report import Notice, Problem, Report, WorkspaceReport
+from archview.rules.rules_file import RULES_FILE, config_at, find_config, read_toml
+from archview.rules.why import explained
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,7 +93,7 @@ def open_workspace(
     root = Path(root).expanduser().resolve()
     path = config_path or find_config(root)
     if config is None:
-        config = load_config(path) if path else Config()
+        config = config_at(path)
     if config.workspace is None:
         raise ConfigError(f"no [{config.table}.workspace] table in {path or root / RULES_FILE}")
     # Guards a synthetic `config` passed in with a workspace table but no file behind
@@ -146,7 +134,7 @@ def _root_table(path: Path, table: str) -> dict:
     """The raw table `table` names (e.g. "archview" or "tool.archview") in `path`,
     parsed but not validated - so a rejected key can still be seen before `Config`
     would ever carry it."""
-    data = _read_toml(path)
+    data = read_toml(path)
     for key in table.split("."):
         value = data.get(key)
         if not isinstance(value, dict):
@@ -241,34 +229,37 @@ def cross_edges(ws: Workspace) -> CrossEdges:
     """Every package's outside edges (ADR 0011) whose target is a sibling, attributed.
 
     A workspace exception exempts a cross-package import the same way a package's own
-    `[archview.exceptions]` exempt an internal one - `_exemption` is the same helper.
+    `[archview.exceptions]` exempt an internal one - `exemption` is the same helper.
     """
-    exceptions = ws.rules.exceptions
     targets = resolve_targets(_python_roots(ws))
     by_package: dict[Pair, list[Import]] = defaultdict(list)
     by_component: dict[Pair, list[Import]] = defaultdict(list)
     unplaced: list[Import] = []
-    for package in ws.packages:
-        for outside, imports in _outside_imports(package).items():
-            sibling = _owner(outside, package, ws.packages)
-            if sibling is None or sibling == package.name:
-                continue
-            sep = package.project.model.separator
-            surviving = [imp for imp in imports if _exemption(imp, exceptions, sep) is None]
-            if not surviving:
-                continue
-            by_package[(package.name, sibling)] += surviving
-            for imp in surviving:
-                component = _component_of(imp, outside, package, sibling, ws, targets)
-                if component is None:
-                    unplaced.append(imp)
-                else:
-                    by_component[(package.name, component)].append(imp)
+    for package, sibling, imp in _crossing(ws):
+        by_package[(package.name, sibling)].append(imp)
+        component = _component_of(imp, package, sibling, ws, targets)
+        if component is None:
+            unplaced.append(imp)
+        else:
+            by_component[(package.name, component)].append(imp)
     return CrossEdges(
         _sorted_edges(by_package),
         _sorted_edges(by_component),
         tuple(sorted(unplaced, key=lambda i: (i.file, i.line))),
     )
+
+
+def _crossing(ws: Workspace) -> Iterator[tuple[Package, str, Import]]:
+    """Each import from one package into another that no exception exempts, between the
+    package that makes it and the name of the sibling it reaches."""
+    exceptions = ws.rules.exceptions
+    for package in ws.packages:
+        sep = package.project.model.separator
+        for outside, imports in _outside_imports(package).items():
+            sibling = _owner(outside, package, ws.packages)
+            if sibling not in (None, package.name):
+                kept = (imp for imp in imports if exemption(imp, exceptions, sep) is None)
+                yield from ((package, sibling, imp) for imp in kept)
 
 
 def _sorted_edges(edges: dict[Pair, list[Import]]) -> dict[Pair, list[Import]]:
@@ -286,7 +277,6 @@ def _python_roots(ws: Workspace) -> dict[str, Path]:
 
 def _component_of(
     imp: Import,
-    outside: str,
     importer: Package,
     sibling: str,
     ws: Workspace,
@@ -433,8 +423,8 @@ def _check_between(ws: Workspace) -> Report:
     problems = explained(
         [
             *banned,
-            *_rule_problems(edges, present, _package_level(plain, rules), config.table),
-            *_cycle_problems(cross.by_package, present, config, config.table),
+            *rule_problems(edges, present, _package_level(plain, rules)),
+            *cycle_problems(cross.by_package, present, config),
             *_component_problems(_without(cross.by_component, caught), ws, rules, config),
         ],
         rules.change_reason,
@@ -485,24 +475,30 @@ def _part_forbidden(
     reached = {imp: target for (_, target), imps in cross.by_component.items() for imp in imps}
     problems: list[Problem] = []
     caught: set[Import] = set()
+    rule_name = f"{config.table}.forbidden"
     for rule in rules:
-        hits: dict[Pair, list[Import]] = defaultdict(list)
-        for (source, package), imports in cross.by_package.items():
-            sep = _package_by_name(ws, source).project.model.separator
-            for imp in imports:
-                if imp in caught:
-                    continue
-                if _matches(rule.source, source, _qualified(imp.importer, source, sep)) and (
-                    _matches(rule.target, package, reached.get(imp))
-                ):
-                    hits[(_side(rule.source, source), _side(rule.target, package))].append(imp)
+        hits = _caught_by(rule, _without(cross.by_package, caught), reached, ws)
         for (source, target), imports in sorted(hits.items()):
-            rule_name = f"{config.table}.forbidden"
             problems.append(
-                _forbidden(source, target, imports, rule_name, config.fail_on_violations)
+                forbidden_problem(source, target, imports, rule_name, config.fail_on_violations)
             )
             caught.update(imports)
     return problems, caught
+
+
+def _caught_by(
+    rule: Forbidden, by_package: dict[Pair, list[Import]], reached: dict[Import, str], ws: Workspace
+) -> dict[Pair, list[Import]]:
+    """The imports that break `rule`, by the two ends as a problem names them."""
+    hits: dict[Pair, list[Import]] = defaultdict(list)
+    for (source, package), imports in by_package.items():
+        sep = _package_by_name(ws, source).project.model.separator
+        for imp in imports:
+            if _matches(rule.source, source, _qualified(imp.importer, source, sep)) and (
+                _matches(rule.target, package, reached.get(imp))
+            ):
+                hits[(_side(rule.source, source), _side(rule.target, package))].append(imp)
+    return hits
 
 
 def _matches(name: str, package: str, part: str | None) -> bool:
@@ -532,39 +528,45 @@ def _components(package: Package) -> tuple[str, ...]:
     return tuple(sorted(n.id[cut:] for n in model.nodes if n.parent == model.project))
 
 
+def _names_used(rules: WorkspaceRules, table: str) -> Iterator[tuple[str, str]]:
+    """(key, name) for every name in an `allowed` value or a `forbidden` rule."""
+    for source, targets in grants(rules.allowed):
+        yield from ((f"[{table}.allowed.{source}]", name) for name in targets)
+    for f in rules.forbidden:
+        yield f"[[{table}.forbidden]] from", f.source
+        yield f"[[{table}.forbidden]] to", f.target
+
+
+def _prefix(ws: Workspace) -> str:
+    """The rules file, as the start of a message about what is in it."""
+    return f"{ws.config.path}: " if ws.config.path else ""
+
+
 def _place_names(ws: Workspace, rules: WorkspaceRules) -> None:
     """Every qualified name in the workspace's `allowed` values and `forbidden` rules
     must name a package and one of its components; otherwise it is a `ConfigError`,
     as ADR 0018 made it in a single package. A rule that names nothing archview can
     place would never fire (issue #19)."""
     packages = {p.name: p for p in ws.packages}
-    table = f"{ws.config.table}.workspace"
-    used = [
-        (f"[{table}.allowed.{source}]", name)
-        for source, targets in sorted((rules.allowed or {}).items())
-        if targets != ALL
-        for name in targets
-    ]
-    for f in rules.forbidden:
-        used += [(f"[[{table}.forbidden]] from", f.source), (f"[[{table}.forbidden]] to", f.target)]
-    prefix = f"{ws.config.path}: " if ws.config.path else ""
-    for where, name in used:
-        if not is_qualified(name, packages):
-            continue
-        package, component = name.split(SEP, 1)
-        said = f"{prefix}{where} names {name!r}"
-        if package not in packages:
-            known = ", ".join(sorted(packages))
-            raise ConfigError(
-                f"{said}, but {package!r} is not a package of the workspace ({known}); a "
-                "qualified name is a package, a dot, and one of its components"
-            )
-        components = _components(packages[package])
-        if component not in components:
-            raise ConfigError(
-                f"{said}, but {package} has no component {component!r}; it has: "
-                f"{', '.join(components) or 'none'}"
-            )
+    for where, name in _names_used(rules, f"{ws.config.table}.workspace"):
+        if is_qualified(name, packages):
+            _place(name, f"{_prefix(ws)}{where} names {name!r}", packages)
+
+
+def _place(name: str, said: str, packages: dict[str, Package]) -> None:
+    package, component = name.split(SEP, 1)
+    if package not in packages:
+        known = ", ".join(sorted(packages))
+        raise ConfigError(
+            f"{said}, but {package!r} is not a package of the workspace ({known}); a "
+            "qualified name is a package, a dot, and one of its components"
+        )
+    components = _components(packages[package])
+    if component not in components:
+        raise ConfigError(
+            f"{said}, but {package} has no component {component!r}; it has: "
+            f"{', '.join(components) or 'none'}"
+        )
 
 
 def _reject_one_package(ws: Workspace, rules: WorkspaceRules) -> None:
@@ -573,23 +575,29 @@ def _reject_one_package(ws: Workspace, rules: WorkspaceRules) -> None:
     nothing (ADR 0037)."""
     packages = {p.name for p in ws.packages}
     table = f"{ws.config.table}.workspace"
-    prefix = f"{ws.config.path}: " if ws.config.path else ""
     for f in rules.forbidden:
         package = whole(f.source, packages)
         if package in packages and package == whole(f.target, packages):
             raise ConfigError(
-                f"{prefix}[[{table}.forbidden]] from = {f.source!r}, to = {f.target!r}: both "
+                f"{_prefix(ws)}[[{table}.forbidden]] from = {f.source!r}, to = {f.target!r}: both "
                 f"ends are in {package}, and a rule here checks the imports between packages. "
                 f"Put it in {package}'s own rules file"
             )
-    for package, targets in sorted((rules.allowed or {}).items()):
-        for name in () if targets == ALL else targets:
-            if is_qualified(name, packages) and owner(name) == package:
-                raise ConfigError(
-                    f"{prefix}[{table}.allowed.{package}] names {name!r}, a part of {package} "
-                    "itself, and a rule here checks the imports between packages. Say what "
-                    f"{package}'s components may import in {package}'s own rules file"
-                )
+    for package, name in _granted_parts(rules, packages):
+        if owner(name) == package:
+            raise ConfigError(
+                f"{_prefix(ws)}[{table}.allowed.{package}] names {name!r}, a part of {package} "
+                "itself, and a rule here checks the imports between packages. Say what "
+                f"{package}'s components may import in {package}'s own rules file"
+            )
+
+
+def _granted_parts(
+    rules: WorkspaceRules, packages: Collection[str] = ()
+) -> Iterator[tuple[str, str]]:
+    """(package, part) for every grant that names a part of a package."""
+    for source, targets in grants(rules.allowed):
+        yield from ((source, name) for name in targets if is_qualified(name, packages))
 
 
 def _no_package_warnings(
@@ -662,18 +670,25 @@ def _reject_unpublished_grants(ws: Workspace, rules: WorkspaceRules) -> None:
     the reasoning ADR 0011 used for a stdlib target. A deliberate one-off belongs in
     `[[archview.workspace.exceptions]]`, which already requires a written reason.
     """
-    for source, targets in sorted((rules.allowed or {}).items()):
-        for target in () if targets == ALL else targets:
-            if not is_qualified(target):
-                continue
-            published = _published(ws, owner(target))
-            if published is not None and target.split(".", 1)[1] not in published:
-                package = owner(target)
-                may = ", ".join(f"{package}.{n}" for n in published) or "nothing"
-                raise ConfigError(
-                    f"[{ws.config.table}.workspace.allowed.{source}] names {target!r}, "
-                    f"which {package} does not publish. {package} publishes: {may}"
-                )
+    for source, target in _granted_parts(rules):
+        package = owner(target)
+        published = _published(ws, package)
+        if published is not None and not _is_published(target, published):
+            raise ConfigError(
+                f"[{ws.config.table}.workspace.allowed.{source}] names {target!r}, "
+                f"which {package} does not publish. {package} publishes: "
+                f"{_publishes(package, published)}"
+            )
+
+
+def _is_published(target: str, published: tuple[str, ...]) -> bool:
+    """Whether `target`, a `package.component`, is one of the components `published` names.
+    The package itself, with no component, never is."""
+    return target.partition(SEP)[2] in published
+
+
+def _publishes(package: str, published: tuple[str, ...]) -> str:
+    return ", ".join(f"{package}{SEP}{name}" for name in published) or "nothing"
 
 
 def _component_problems(
@@ -688,20 +703,13 @@ def _component_problems(
     for (source, target), imports in by_component.items():
         package = owner(target)
         published = _published(ws, package)
-        component = target.split(".", 1)[1] if "." in target else None
-        if published is not None and (component is None or component not in published):
-            holder = next(p for p in ws.packages if p.name == package)
-            problems.append(
-                _private(source, target, imports, published, holder.project.config.table, config)
-            )
+        if published is not None and not _is_published(target, published):
+            table = _package_by_name(ws, package).project.config.table
+            problems.append(_private(source, target, imports, published, table, config))
             continue
         parts = narrowing(allowed.get(source), package)
         if parts and not admitted(target, parts):
-            problems.append(
-                not_allowed_part(
-                    source, target, imports, parts, config.table, config.fail_on_violations
-                )
-            )
+            problems.append(not_allowed_part(source, target, imports, parts, config))
     return problems
 
 
@@ -714,7 +722,6 @@ def _private(
     config: Config,
 ) -> Problem:
     package = owner(target)
-    may = ", ".join(f"{package}.{name}" for name in published) or "nothing"
     return Problem(
         kind="private",
         rule=f"{owner_table}.public",
@@ -723,14 +730,15 @@ def _private(
         imports=tuple(imports),
         hint=(
             f"{target} is not part of {package}'s public surface. {package} publishes: "
-            f"{may}. Import one of those, or ask {package}'s owner to publish it."
+            f"{_publishes(package, published)}. Import one of those, or ask {package}'s "
+            "owner to publish it."
         ),
         fails=config.fail_on_violations,
     )
 
 
 def _between_config(root: Config, rules: WorkspaceRules) -> Config:
-    """A `Config` carrying just what `_rule_problems`/`_cycle_problems` need. `table`
+    """A `Config` carrying just what `rule_problems`/`cycle_problems` need. `table`
     derives from the root rules file's own table, exactly as every other rule name
     does, so a `pyproject.toml`-based workspace ("tool.archview") does not report
     problems against "archview.workspace", an identifier that does not exist there."""
@@ -830,23 +838,21 @@ def _drawn_edges(cross: CrossEdges, ws: Workspace) -> dict[Pair, list[Import]]:
     An import that reaches a private component keeps the package as its target, so it
     is drawn going past the ports rather than through one.
     """
-    published = {
-        p.name: p.project.config.public for p in ws.packages if p.project.config.public is not None
-    }
-    seps = {p.name: p.project.model.separator for p in ws.packages}
     component_of = {imp: target for (_, target), imps in cross.by_component.items() for imp in imps}
     drawn: dict[Pair, list[Import]] = defaultdict(list)
-    for (source, package), imports in cross.by_package.items():
+    for (source, name), imports in cross.by_package.items():
+        package = _package_by_name(ws, name)
         for imp in imports:
-            target = component_of.get(imp)
-            surface = published.get(package)
-            reaches = target.split(SEP, 1)[1] if target and SEP in target else None
-            if surface is not None and reaches in surface:
-                landing = f"{package}{seps[package]}{reaches}"  # the published node's id
-            else:
-                landing = package
-            drawn[(source, landing)].append(imp)
+            drawn[(source, _landing(package, component_of.get(imp, "")))].append(imp)
     return _sorted_edges(drawn)
+
+
+def _landing(package: Package, target: str) -> str:
+    """The id of the box a line to `target` ends at: the published component, or else the
+    package."""
+    if not _is_published(target, package.project.config.public or ()):
+        return package.name
+    return f"{package.name}{package.project.model.separator}{target.partition(SEP)[2]}"
 
 
 def _package_node(

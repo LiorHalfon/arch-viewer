@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import suppress
 from functools import partial
 from pathlib import Path
 from typing import Any
 
+from archview.model.graph import Node
 from archview.server.app import UI
 from archview.server.state import NotFound, ViewerState
 
@@ -45,29 +46,36 @@ def answers(state: ViewerState) -> dict[str, Any]:
     project = state.project
     if state.workspace is not None or project is None:
         raise ValueError("a workspace snapshot is not supported")
-    nodes = project.model.nodes
-    roots = sorted({n.parent for n in nodes if n.parent})
     baked: dict[str, Any] = {"project": state.summary()}
-
-    def bake(k: str, answer: Callable[[], Any]) -> None:
+    for asked, answer in _questions(state, project.model.nodes):
         with suppress(NotFound):
-            baked[k] = answer()
+            baked[asked] = answer()
+    return dict(sorted(baked.items()))
 
-    bake("check", state.check)
-    for root in roots:
-        for externals, hide_tests in SETTINGS:
-            q = {"root": root, **_flags(externals, hide_tests)}
-            bake(key("view", q), partial(state.view, root, externals, hide_tests))
-            for fmt in ("dot", "mermaid"):
-                export = partial(state.export, root, fmt, externals, hide_tests)
-                bake(key("export", {**q, "format": fmt}), export)
-        for hide_tests in (False, True):
-            q = {"root": root, **_flags(False, hide_tests)}
-            bake(key("tree", q), partial(state.tree, root, hide_tests))
+
+Question = tuple[str, Callable[[], Any]]
+
+
+def _questions(state: ViewerState, nodes: tuple[Node, ...]) -> Iterator[Question]:
+    """Every request the UI can make, as its key and what answers it."""
+    yield "check", state.check
+    for root in sorted({n.parent for n in nodes if n.parent}):
+        yield from _about_package(state, root)
     for node in nodes:
         if node.file:
-            bake(key("source", {"module": node.id}), partial(state.source, node.id))
-    return dict(sorted(baked.items()))
+            yield key("source", {"module": node.id}), partial(state.source, node.id)
+
+
+def _about_package(state: ViewerState, root: str) -> Iterator[Question]:
+    for externals, hide_tests in SETTINGS:
+        q = {"root": root, **_flags(externals, hide_tests)}
+        yield key("view", q), partial(state.view, root, externals, hide_tests)
+        for fmt in ("dot", "mermaid"):
+            export = partial(state.export, root, fmt, externals, hide_tests)
+            yield key("export", {**q, "format": fmt}), export
+    for hide_tests in (False, True):
+        q = {"root": root, **_flags(False, hide_tests)}
+        yield key("tree", q), partial(state.tree, root, hide_tests)
 
 
 def write_site(state: ViewerState, out: Path, about: str | None = None, head: str = TITLE) -> None:

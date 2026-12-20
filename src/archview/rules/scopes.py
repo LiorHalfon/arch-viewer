@@ -7,9 +7,10 @@ from dataclasses import replace
 from archview.model.filter import scoped_model
 from archview.model.graph import Model
 from archview.model.names import within
-from archview.rules.check import Notice, Report, check
+from archview.rules.check import check
 from archview.rules.config import Config
 from archview.rules.qualified import owner
+from archview.rules.report import Notice, Report
 
 
 def check_scope(model: Model, scope: str, config: Config, in_workspace: bool = False) -> Report:

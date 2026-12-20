@@ -26,12 +26,20 @@ archview/
     plan.py          # a plan (ADR 0025): read, validate, apply to the model as code plus plan
     filter.py, names.py, patterns.py, query.py, serialize.py
   rules/
-    config.py        # archview.toml / [tool.archview] loading + validation with helpful errors
+    config.py        # the rules as plain data: what a rules file can say
+    rules_file.py    # find, read and validate archview.toml / [tool.archview], with helpful errors
     components.py    # which component a module belongs to
-    check.py         # actual edges vs rules -> problems (component, count, imports, hint)
+    edges.py         # the imports grouped by component, less the exceptions
+    check.py         # one project or nested scope against its rules -> a report
+    refused.py       # rules that could never fire
+    problems.py      # grouped imports vs rules -> problems; also between a workspace's packages
+    indirect.py      # rules with `indirect = true`, along chains of imports (ADR 0035)
+    notices.py       # what was not checked or does nothing (ADR 0014)
+    report.py        # what a check found, as plain data for render/ and the overlay
     scopes.py        # nested rules files inside sub-packages (ADR 0016)
     init.py          # infer starter rules from the current graph
-    baseline.py, overlay.py, qualified.py
+    baseline.py, overlay.py, qualified.py, why.py
+    archview.toml    # what these modules may import from each other (ADR 0039)
   render/            # text, JSON, DOT and Mermaid output for the CLI and the server
   project.py         # open a repo: its rules, its package, the filtered model
   workspace.py       # several packages checked and drawn as one architecture (ADR 0012)

@@ -5,9 +5,10 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from itertools import chain
 
 from archview.model.cycles import components, find_cycles
-from archview.model.graph import Import, Kind, Model
+from archview.model.graph import Import, Kind, Model, Node
 from archview.model.index import index_of, own_modules
 from archview.model.layers import assign_layers
 from archview.model.metrics import DEFAULT_THRESHOLD, metrics
@@ -59,6 +60,14 @@ class View:
     edges: tuple[ViewEdge, ...]
     cycles: tuple[tuple[str, ...], ...]
 
+    def boxes(self) -> list[tuple[ViewNode, list[ViewNode]]]:
+        """Each top-level box with the ones drawn inside it: the components a package of a
+        workspace publishes (ADR 0013)."""
+        inside: dict[str | None, list[ViewNode]] = defaultdict(list)
+        for node in self.nodes:
+            inside[node.parent].append(node)
+        return [(node, inside[node.id]) for node in inside[None]]
+
 
 def _owner(module: str, children: frozenset[str], sep: str) -> str | None:
     """The child of the root that `module` belongs to, if any: its nearest ancestor among
@@ -74,6 +83,13 @@ def _folded(model: Model, root: str, internal: frozenset[str]) -> frozenset[str]
     touched = any(root in (i.importer, i.imported) for i in index_of(model).between.get(root, ()))
     kept = internal - own
     return kept | {root} if own or touched else kept
+
+
+def _outside(model: Model, root: str, keep: frozenset[str] | None) -> tuple[Import, ...]:
+    """The imports `root` and what is below it make of third-party packages: of all of
+    them, or only of those in `keep`."""
+    found = index_of(model).outside.get(root, ())
+    return found if keep is None else tuple(i for i in found if i.imported in keep)
 
 
 def _grouped_imports(
@@ -101,22 +117,20 @@ def build_view(
     the third-party packages the subtree imports become boxes too, and `keep` names
     outside packages to show even without `externals` (a rule broken by reaching one).
     With `fold`, the root's own modules are one child, the root itself (issue #25)."""
-    index = index_of(model)
-    internal = frozenset(n.id for n in index.children.get(root, ()))
+    internal = frozenset(n.id for n in index_of(model).children.get(root, ()))
     if fold:
         internal = _folded(model, root, internal)
-    outside = index.outside.get(root, ())
-    found = frozenset(i.imported for i in outside)
-    shown = found if externals else (found & keep)
+    outside = _outside(model, root, None if externals else keep)
+    shown = frozenset(i.imported for i in outside)
     children = internal | shown
-    crossing = (*index.between.get(root, ()), *(i for i in outside if i.imported in shown))
+    crossing = (*index_of(model).between.get(root, ()), *outside)
     grouped = _grouped_imports(crossing, children, model.separator)
     counts = {pair: len(imports) for pair, imports in grouped.items()}
 
     component = components(children, counts)
     layer = assign_layers(children, counts)
     cycles = find_cycles(children, counts)
-    cyclic = {name for cycle in cycles for name in cycle}
+    cyclic = frozenset(chain.from_iterable(cycles))
     incoming, outgoing = _ends(grouped)
 
     nodes = tuple(
@@ -130,21 +144,25 @@ def build_view(
             child in cyclic,
             threshold,
         )
-        for child in sorted(children, key=lambda c: (index.nodes[c].kind == "external", c))
+        for child in sorted(children, key=lambda c: (c in shown, c))
     )
     edges = tuple(
-        ViewEdge(
-            source=s,
-            target=t,
-            count=len(imports),
-            in_cycle=component[s] == component[t],
-            imports=tuple(imports),
-            abstract=all(_is_abstract(model, i.imported) for i in imports),
-            type_checking=all(i.type_checking for i in imports),
-        )
-        for (s, t), imports in sorted(grouped.items())
+        _edge(model, pair, imports, in_cycle=component[pair[0]] == component[pair[1]])
+        for pair, imports in sorted(grouped.items())
     )
     return View(root=root, nodes=nodes, edges=edges, cycles=cycles)
+
+
+def _edge(model: Model, pair: tuple[str, str], imports: list[Import], in_cycle: bool) -> ViewEdge:
+    return ViewEdge(
+        source=pair[0],
+        target=pair[1],
+        count=len(imports),
+        in_cycle=in_cycle,
+        imports=tuple(imports),
+        abstract=all(_is_abstract(model, i.imported) for i in imports),
+        type_checking=all(i.type_checking for i in imports),
+    )
 
 
 def _ends(
@@ -174,30 +192,21 @@ def _node(
     in_cycle: bool,
     threshold: float,
 ) -> ViewNode:
-    index = index_of(model)
-    node = index.nodes[node_id]
-    files = index.files.get(node_id, ())
-    if node_id == root:  # folded: the root's own file and its own modules
-        own = own_modules(model, root) | {root}
-        files = tuple(n for n in files if n.id in own)
-    coded = [n for n in files if not n.bare]
-    abstract = sum(1 for n in coded if n.abstract)
-    internal_out = [
-        i
-        for i in outgoing
-        if i.imported in index.nodes and index.nodes[i.imported].kind != "external"
-    ]
-    m = metrics(
-        ca=len({i.importer for i in incoming}),
-        ce=len({i.imported for i in internal_out}),
-        abstract=abstract,
-        modules=len(coded),
-        threshold=threshold,
-    )
+    node = index_of(model).nodes[node_id]
     if node.kind == "external":
         return ViewNode(
             node.id, node.id, "external", 0, layer, in_cycle, len(incoming), 0, zone="external"
         )
+    files = _files(model, node_id, root)
+    coded = [n for n in files if not n.bare]
+    abstract = sum(n.abstract for n in coded)
+    m = metrics(
+        ca=len({i.importer for i in incoming}),
+        ce=len(_own_modules_reached(model, outgoing)),
+        abstract=abstract,
+        modules=len(coded),
+        threshold=threshold,
+    )
     name = last(root, model.separator) if node_id == root else node.id[len(root) + 1 :]
     return ViewNode(
         id=node.id,
@@ -214,6 +223,23 @@ def _node(
         distance=m.distance,
         zone=m.zone,
     )
+
+
+def _own_modules_reached(model: Model, outgoing: Sequence[Import]) -> set[str]:
+    """What the imports reach in the project itself, not in third-party packages."""
+    index = index_of(model)
+    reached = {i.imported for i in outgoing} - index.external
+    return {name for name in reached if name in index.nodes}
+
+
+def _files(model: Model, node_id: str, root: str) -> tuple[Node, ...]:
+    """The nodes with a file that a box stands for: everything below it, or for a folded
+    root, its own file and its own modules."""
+    files = index_of(model).files.get(node_id, ())
+    if node_id != root:
+        return files
+    own = own_modules(model, root) | {root}
+    return tuple(n for n in files if n.id in own)
 
 
 def tangled_packages(model: Model) -> frozenset[str]:

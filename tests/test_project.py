@@ -16,8 +16,8 @@ from archview.project import (
     scope_dir,
 )
 from archview.rules.baseline import BASELINE_FILE, baseline_of
-from archview.rules.check import Notice
 from archview.rules.config import ConfigError
+from archview.rules.report import Notice
 from tests.typescript_support import TS_SAMPLE, requires_typescript
 
 NESTED = Path(__file__).parent / "fixtures" / "nested"

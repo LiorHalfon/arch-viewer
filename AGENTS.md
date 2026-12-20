@@ -15,7 +15,8 @@ a declared dependency structure.
   a file that cannot be read is left out and named (0034).
 - `model/` builds views, cycles, layers, metrics and the agent queries (ADRs 0003, 0008,
   0009), and applies a plan of components and imports not built yet (ADR 0025).
-- `rules/` is the checker (ADR 0006), with layers, zones and a baseline. Rules can name a
+- `rules/` is the checker (ADR 0006), with layers, zones and a baseline. Its own
+  `archview.toml` says what each module is for and may import (0039). Rules can name a
   package outside the project (0011) and reach test code, exceptions can cover type-only
   imports (0015), rules files can sit inside sub-packages (0016, 0021), and a rule can
   name part of a component (0018, 0020) or follow indirect imports (0035). `check` says
@@ -67,6 +68,7 @@ Read in this order:
 - Python 3.12+, `uv` for envs/locking, `pytest`, `ruff` (format + lint), type hints in modern style (`str | None`).
 - The viewer's JavaScript: plain ES modules, ESLint's recommended rules with no `eslint-disable` comments (ADR 0028).
 - Layout: `src/archview/{extract,model,rules,render,server,ui,cli.py}`; `tests/` with fixture projects under `tests/fixtures/` and golden JSON outputs.
+- No Python function over 8 CRAP, and no exception without a reason (ADR 0038).
 - Small functions, tests first for the core, deterministic output (sort by name wherever there is a tie).
 - The repo commits its own `archview.toml`; `archview check` must pass on this code base (CI).
 - Keep this file short; put details in `docs/`.
@@ -101,6 +103,7 @@ uv run archview check --package core               # at a workspace root: check 
 uv run archview graph --package core               # ditto for the view; drop --package for the whole workspace
 npm ci --prefix tests/fixtures/ts-sample           # once, for the TypeScript tests
 uv run pytest && uv run ruff check
+uv run pytest --cov && uv run scripts/crap.py     # CRAP per Python function, at most 8
 node --test "tests/ui/*.test.mjs"                 # the viewer's JS modules alone (pytest runs them too)
 npm ci && npm run lint:js                          # ESLint on the viewer's JS, zero warnings (ADR 0028)
 UPDATE_GOLDEN=1 uv run pytest                      # accept new golden files, then read the diff

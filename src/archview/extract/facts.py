@@ -13,11 +13,13 @@ The source is parsed, never executed (N2).
 from __future__ import annotations
 
 import ast
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 ABSTRACT_BASES = frozenset({"Protocol", "ABC"})
 DEFINITIONS = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 Context = frozenset[str]  # what a statement sits inside: "type_checking", "lazy"
+LAZY = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)  # what they hold runs later
 LEAVES = (ast.Name, ast.Constant, ast.expr_context, ast.operator)  # nothing below to read
 
 
@@ -55,10 +57,12 @@ def _is_abstract_class(node: ast.ClassDef) -> bool:
         return True
     if any(k.arg == "metaclass" and _name(k.value) == "ABCMeta" for k in node.keywords):
         return True
-    return any(
-        isinstance(item, ast.FunctionDef | ast.AsyncFunctionDef)
-        and any(_name(d) == "abstractmethod" for d in item.decorator_list)
-        for item in node.body
+    return any(_is_abstract_method(item) for item in node.body)
+
+
+def _is_abstract_method(node: ast.stmt) -> bool:
+    return isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and any(
+        _name(d) == "abstractmethod" for d in node.decorator_list
     )
 
 
@@ -87,33 +91,47 @@ def scan(source: str) -> FileFacts:
     except (SyntaxError, ValueError, RecursionError, MemoryError):
         return FileFacts()
     facts = FileFacts(defines=False)
-    dynamic: list[tuple[int, int, ast.Call]] = []
+    dynamic: list[ast.Call] = []
     todo: list[tuple[ast.AST, Context]] = [(tree, frozenset())]
     while todo:
         node, inside = todo.pop()
         if isinstance(node, ast.Import | ast.ImportFrom):
             facts.contexts.setdefault(node.lineno, set()).update(inside)
             continue
-        if isinstance(node, DEFINITIONS):
-            facts.defines = True
-        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda):
-            inside = inside | {"lazy"}
-        elif isinstance(node, ast.ClassDef) and _is_abstract_class(node):
-            facts.abstract = True
-        elif isinstance(node, ast.Call) and _is_dynamic_import(node):
-            dynamic.append((node.lineno, node.col_offset, node))
-        elif isinstance(node, ast.If) and _guarded(node):
-            todo += [(child, inside | {"type_checking"}) for child in node.body]
-            todo += [(child, inside) for child in node.orelse]
-            continue
-        for name in node._fields:
-            value = getattr(node, name, None)
-            if isinstance(value, list):
-                todo += [(child, inside) for child in value if isinstance(child, ast.AST)]
-            elif isinstance(value, ast.AST) and not isinstance(value, LEAVES):
-                todo.append((value, inside))
+        if isinstance(node, ast.Call) and _is_dynamic_import(node):
+            dynamic.append(node)
+        _note_definition(node, facts)
+        todo += _below(node, inside)
     facts.dynamic = tuple(
-        DynamicImport(line, ast.get_source_segment(source, call) or "", _dynamic_target(call))
-        for line, _, call in sorted(dynamic, key=lambda found: found[:2])
+        DynamicImport(
+            call.lineno, ast.get_source_segment(source, call) or "", _dynamic_target(call)
+        )
+        for call in sorted(dynamic, key=lambda call: (call.lineno, call.col_offset))
     )
     return facts
+
+
+def _note_definition(node: ast.AST, facts: FileFacts) -> None:
+    if isinstance(node, DEFINITIONS):
+        facts.defines = True
+    if isinstance(node, ast.ClassDef) and _is_abstract_class(node):
+        facts.abstract = True
+
+
+def _below(node: ast.AST, inside: Context) -> list[tuple[ast.AST, Context]]:
+    """What to read next: the nodes in `node`, each with the context it sits in."""
+    if isinstance(node, ast.If) and _guarded(node):
+        typed = inside | {"type_checking"}
+        return [*((child, typed) for child in node.body), *((e, inside) for e in node.orelse)]
+    if isinstance(node, LAZY):
+        inside = inside | {"lazy"}
+    return [(child, inside) for child in _children(node)]
+
+
+def _children(node: ast.AST) -> Iterator[ast.AST]:
+    for name in node._fields:
+        value = getattr(node, name, None)
+        if isinstance(value, list):
+            yield from (child for child in value if isinstance(child, ast.AST))
+        elif isinstance(value, ast.AST) and not isinstance(value, LEAVES):
+            yield value

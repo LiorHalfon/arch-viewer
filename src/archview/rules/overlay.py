@@ -7,8 +7,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from archview.model.chains import Chain, type_only
+from archview.model.graph import Pair
 from archview.model.view import View
-from archview.rules.check import Pair, Report
+from archview.rules.report import Report
 
 ImportKey = tuple[str, str, int]
 DRAWN_ELSEWHERE = ("cycle", "zone")

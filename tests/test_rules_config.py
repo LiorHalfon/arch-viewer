@@ -1,16 +1,13 @@
 """The rules file: loading, defaults and helpful errors (C1, C11)."""
 
+import re
 import textwrap
 
 import pytest
 
-from archview.rules.config import (
-    ALL,
+from archview.rules.config import ALL, Config, ConfigError, Exemption, Forbidden
+from archview.rules.rules_file import (
     ROOT_ONLY_KEYS,
-    Config,
-    ConfigError,
-    Exemption,
-    Forbidden,
     find_config,
     load_config,
     load_nested_config,
@@ -104,6 +101,26 @@ def test_names_the_key_it_does_not_know_and_suggests_the_right_one():
 def test_rejects_an_allowed_entry_that_is_not_a_list():
     with pytest.raises(ConfigError, match=r"archview.allowed.api\] must be a list of strings"):
         parse_config({"allowed": {"api": "domain"}})
+
+
+@pytest.mark.parametrize(
+    ("table", "message"),
+    [
+        ({"package": 3}, "[archview] package must be a string"),
+        ({"fail_on_cycles": "no"}, "[archview] fail_on_cycles must be true or false"),
+        ({"layers": "api"}, "[archview.layers] must be a list"),
+        ({"metrics": []}, "[archview.metrics] must be a table"),
+        ({"allowed": []}, "[archview.allowed] must be a table: component = [components it may"),
+        ({"externals": []}, "[archview.externals] must be a table: component = [packages outside"),
+        ({"components": []}, "[archview.components] must be a table: component = [module patterns"),
+        ({"forbidden": {"from": "a"}}, "[[archview.forbidden]] must be an array of tables"),
+        ({"forbidden": ["a"]}, "[[archview.forbidden]] must be an array of tables"),
+        ({"workspace": []}, "[archview.workspace] must be a table"),
+    ],
+)
+def test_says_what_shape_a_key_must_have(table, message):
+    with pytest.raises(ConfigError, match=re.escape(message)):
+        parse_config(table)
 
 
 def test_a_bad_externals_undeclared_value_is_an_error(tmp_path):
