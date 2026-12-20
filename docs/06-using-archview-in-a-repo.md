@@ -356,13 +356,16 @@ package's model alone (ADR 0011). `[[archview.forbidden]]` can target one too, a
 rule is enforced whether or not `[archview.externals]` declares anything. `from`
 always names a component (or `"*"`); an outside name there is a `ConfigError`, since
 nothing archview can see imports *out of* a third-party package. Naming a stdlib
-module in `to` is a separate `ConfigError` at load time, since the extractor already
-drops stdlib imports from the graph and such a rule could never fire; that check is
+module in `to` is a separate `ConfigError`, since the extractor already drops stdlib
+imports from the graph and such a rule could never fire. A component of your own with a
+stdlib module's name is not refused: with `app/queue.py` in the project, `to = "queue"`
+means that component, and so does a part of it, `to = "queue.worker"`. The check is
 skipped for a repo that has declared `language = "typescript"` or a `tsconfig`, since
 npm has packages named `queue` or `string` that collide with Python stdlib module
-names. `archview init --externals` writes `[archview.externals]` from today's
-imports, the same freeze-then-delete starting point `init` already gives
-`[archview.allowed]`; a plain `archview init` leaves the table out.
+names. `[archview.externals]` names only packages outside the project, so there a stdlib
+name is refused even when a component has it too. `archview init --externals` writes
+`[archview.externals]` from today's imports, the same freeze-then-delete starting point
+`init` already gives `[archview.allowed]`; a plain `archview init` leaves the table out.
 
 `type_checking_imports` defaults to `"include"`: a type-only import (`if
 TYPE_CHECKING:` in Python, `import type` in TypeScript) is checked exactly like a
