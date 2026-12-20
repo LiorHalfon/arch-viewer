@@ -21,6 +21,7 @@ from pathlib import Path
 
 from archview.extract.siblings import resolve_targets
 from archview.model.cycles import components, find_cycles
+from archview.model.flow import find_flow
 from archview.model.graph import ExtractionWarning, Import, Model
 from archview.model.layers import assign_layers
 from archview.model.metrics import DEFAULT_THRESHOLD
@@ -762,34 +763,38 @@ def workspace_view(ws: Workspace, threshold: float = DEFAULT_THRESHOLD) -> View:
     "isolated" and the metric fields at their defaults, exactly as an external node
     does today. `threshold` is accepted only for signature parity with `build_view`;
     it plays no part here.
+
+    The cycles and the order are worked out between packages, so a line to a published
+    component is marked as the line between the two packages is.
     """
     by_name = {p.name: p for p in ws.packages}
     children = frozenset(by_name)
     cross = cross_edges(ws)
     grouped = cross.by_package
-    counts = {pair: len(imports) for pair, imports in grouped.items()}
 
-    component = components(children, counts)
-    layer = assign_layers(children, counts)
-    cycles = find_cycles(children, counts)
+    component = components(children, grouped)
+    cycles = find_cycles(children, grouped)
     cyclic = {name for cycle in cycles for name in cycle}
+    flow = find_flow(children, grouped)
+    layer = assign_layers(children, grouped.keys() - flow.against)
 
     nodes = [
         _package_node(by_name[name], grouped, layer[name], name in cyclic)
         for name in sorted(children)
     ]
     nodes += _public_nodes(ws, layer)
-    drawn = _drawn_edges(cross, ws)
     edges = tuple(
         ViewEdge(
             source=s,
             target=t,
             count=len(imports),
-            in_cycle=component[s] == component.get(owner(t), s),
+            in_cycle=component[s] == component[package],
             imports=tuple(imports),
             type_checking=all(i.type_checking for i in imports),
+            against=(s, package) in flow.against,
+            main=(s, package) in flow.main,
         )
-        for (s, t), imports in sorted(drawn.items())
+        for (s, t), package, imports in _drawn_edges(cross, ws)
     )
     return View(root=ws.name, nodes=tuple(nodes), edges=edges, cycles=cycles)
 
@@ -824,8 +829,9 @@ def _public_nodes(ws: Workspace, layer: dict[str, int]) -> list[ViewNode]:
     return found
 
 
-def _drawn_edges(cross: CrossEdges, ws: Workspace) -> dict[Pair, list[Import]]:
-    """Cross-package edges, landing on a published component where there is one.
+def _drawn_edges(cross: CrossEdges, ws: Workspace) -> list[tuple[Pair, str, list[Import]]]:
+    """Cross-package edges, landing on a published component where there is one: the two
+    boxes each one connects, the package it lands in, and its imports.
 
     An import that reaches a private component keeps the package as its target, so it
     is drawn going past the ports rather than through one.
@@ -836,6 +842,7 @@ def _drawn_edges(cross: CrossEdges, ws: Workspace) -> dict[Pair, list[Import]]:
     seps = {p.name: p.project.model.separator for p in ws.packages}
     component_of = {imp: target for (_, target), imps in cross.by_component.items() for imp in imps}
     drawn: dict[Pair, list[Import]] = defaultdict(list)
+    lands_in: dict[str, str] = {}
     for (source, package), imports in cross.by_package.items():
         for imp in imports:
             target = component_of.get(imp)
@@ -846,7 +853,8 @@ def _drawn_edges(cross: CrossEdges, ws: Workspace) -> dict[Pair, list[Import]]:
             else:
                 landing = package
             drawn[(source, landing)].append(imp)
-    return _sorted_edges(drawn)
+            lands_in[landing] = package
+    return [(pair, lands_in[pair[1]], imps) for pair, imps in _sorted_edges(drawn).items()]
 
 
 def _package_node(

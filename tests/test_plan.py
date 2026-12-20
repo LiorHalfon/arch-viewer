@@ -329,6 +329,46 @@ def test_the_view_marks_what_the_plan_adds_and_removes(shop_copy, monkeypatch):
     assert 'constraint=false class="removing"' in view["dot"]
 
 
+@pytest.fixture
+def two_packages(tmp_path):
+    """`app`, whose package `a` imports its package `b`."""
+    files = {"a/__init__.py": "", "b/__init__.py": "", "b/y.py": "", "__init__.py": ""}
+    for name, text in {**files, "a/x.py": "from app.b import y\n"}.items():
+        path = tmp_path / "app" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    return tmp_path
+
+
+@pytest.mark.parametrize("hide_tests", [False, True])
+@pytest.mark.parametrize("from_link", [False, True])
+def test_a_planned_import_that_closes_a_loop_is_the_line_against(
+    two_packages, from_link, hide_tests
+):
+    # Without the plan's word for it the two lines tie, and `a -> b` is the one to go up.
+    (two_packages / "app" / "a" / "test_x.py").write_text("from app.a import x\n")
+    path = plan_file(two_packages, '[[import]]\nfrom = "app.b.y"\nto = "app.a.x"\n')
+    link = json.dumps({"import": [{"from": "app.b.y", "to": "app.a.x"}]})
+    state = ViewerState(two_packages, plan_path=None if from_link else path)
+
+    view = state.view(hide_tests=hide_tests, plan=link if from_link else None)
+
+    assert [(e["source"], e["against"], e["main"]) for e in view["edges"]] == [
+        ("app.a", False, True),
+        ("app.b", True, False),
+    ]
+    assert {n["id"]: n["layer"] for n in view["nodes"]} == {"app.a": 0, "app.b": 1}
+
+
+def test_a_line_the_plan_removes_is_no_part_of_the_order(two_packages):
+    plan = json.dumps({"remove": [{"from": "app.a", "to": "app.b"}]})
+
+    [edge] = ViewerState(two_packages).view(plan=plan)["edges"]
+
+    assert edge["removing"] is True
+    assert (edge["in_cycle"], edge["against"], edge["main"]) == (False, False, False)
+
+
 def test_a_view_without_a_plan_is_as_it_always_was(shop_copy):
     view = ViewerState(shop_copy).view(root=CHECKOUT)
     text = json.dumps(view)

@@ -19,7 +19,7 @@ from archview.extract.discover import find_named, find_packages, has_init, top_p
 from archview.extract.errors import ExtractionError
 from archview.extract.python import build_model
 from archview.model.filter import scoped_model, without_files
-from archview.model.graph import Model
+from archview.model.graph import Import, Model
 from archview.model.names import stripped_source_root, within
 from archview.model.query import Cycle, all_cycles, cycles_among
 from archview.rules.baseline import (
@@ -65,6 +65,7 @@ class Project:
     config_path: Path | None
     model: Model
     opened: str | None = None  # the package inside `package` that the path is (ADR 0034)
+    planned: frozenset[Import] = frozenset()  # the imports in `model` that a plan added
 
 
 @dataclass(frozen=True, slots=True)

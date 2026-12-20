@@ -3,7 +3,8 @@ digraph "sample" {
   node [shape=box style="rounded,filled" fontname="Helvetica" fillcolor="#e2ecf7" color="#7890a0"];
   edge [color="#556677" fontname="Helvetica" fontsize=9];
   { rank=same; "sample.api" }
-  { rank=same; "sample.infra" "sample.services" }
+  { rank=same; "sample.services" }
+  { rank=same; "sample.infra" }
   { rank=same; "sample.domain" }
   "sample.api" [label="api\n(2 modules)" shape=component style="filled" class="package"];
   "sample.domain" [label="domain\n(3 modules)" shape=component style="filled" class="package zone-pain"];

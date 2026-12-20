@@ -263,7 +263,7 @@ def _check(args: argparse.Namespace) -> int:
     planned = None
     if args.plan:
         applied = apply_plan(project.model, load_plan(args.plan))
-        project = replace(project, model=applied.model)
+        project = replace(project, model=applied.model, planned=frozenset(applied.new_imports))
         planned = applied.not_built()
     report = project_report(project)
     if args.format == "json":

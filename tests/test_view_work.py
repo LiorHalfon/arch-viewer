@@ -85,6 +85,21 @@ def test_every_view_of_twice_the_project_takes_twice_the_reads(every_view):
     assert reads(80) < 2.2 * reads(40)
 
 
+def test_finding_tangled_packages_orders_nothing(monkeypatch):
+    m = model(
+        ("pkg.core.a.x", "pkg.core.b.y"),
+        ("pkg.core.b.y", "pkg.core.a.x"),
+        ("pkg.api.routes", "pkg.core.a.x"),
+    )
+
+    def ordered(*_):
+        raise AssertionError("the order of a view is not needed to find its cycles")
+
+    monkeypatch.setattr("archview.model.view.find_flow", ordered)
+
+    assert tangled_packages(m) == frozenset({"pkg", "pkg.core"})
+
+
 def test_a_snapshot_of_twice_the_project_takes_twice_the_reads(tmp_path, monkeypatch):
     monkeypatch.setattr(
         viewer, "open_project", lambda *a, **k: _with_counted_model(open_project(*a, **k))

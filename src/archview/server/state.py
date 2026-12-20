@@ -108,7 +108,7 @@ class _Analysis:
 
 def _analyse(project: Project, applied: Applied | None = None) -> _Analysis:
     if applied is not None:
-        project = replace(project, model=applied.model)
+        project = replace(project, model=applied.model, planned=frozenset(applied.new_imports))
     report, rules_error = None, None
     if project.config_path is not None:
         try:
@@ -400,9 +400,15 @@ class ViewerState:
         key = (package, root, externals, hide_tests, plan or None)
         with self._lock:
             if key not in self._views:
-                threshold = analysis.project.config.metrics.threshold
-                model = analysis.model(hide_tests)
-                view = build_view(model, root, externals, threshold, keep=analysis.keep)
+                project = analysis.project
+                view = build_view(
+                    analysis.model(hide_tests),
+                    root,
+                    externals,
+                    project.config.metrics.threshold,
+                    keep=analysis.keep,
+                    planned=project.planned,
+                )
                 self._views[key] = (view, self._payload(view, analysis))
             return self._views[key]
 

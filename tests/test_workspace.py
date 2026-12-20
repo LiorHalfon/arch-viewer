@@ -788,6 +788,48 @@ def test_an_edge_to_a_private_component_lands_on_the_package(tmp_path):
     assert ("plugin", "core") in [(e.source, e.target) for e in view.edges]
 
 
+def edge_marks(view) -> dict[tuple[str, str], tuple[bool, bool, bool]]:
+    """Whether each line is in a cycle, points up, and is a main line."""
+    return {(e.source, e.target): (e.in_cycle, e.against, e.main) for e in view.edges}
+
+
+def rows(view) -> dict[str, int]:
+    return {n.id: n.layer for n in view.nodes}
+
+
+def test_a_red_line_may_land_on_a_published_component(tmp_path):
+    """Its package is what is in the cycle, so the line is marked as its package's line."""
+    root = _prepare_workspace(tmp_path, allowed={"core": (), "plugin": ("core",)})
+    core_rules(root, '["ports"]')
+    plugin_imports(root, "from core.ports import Port\nfrom core.ports import Port as P")
+    (root / "core" / "src" / "core" / "uses_plugin.py").write_text("from plugin import Adapter\n")
+
+    view = workspace_view(open_workspace(root))
+
+    assert edge_marks(view) == {
+        ("core", "plugin"): (True, True, False),
+        ("plugin", "core.ports"): (True, False, True),
+    }
+    assert rows(view) == {"plugin": 0, "core": 1, "core.ports": 1}
+
+
+def test_the_line_against_the_flow_may_be_the_one_to_a_published_component(tmp_path):
+    root = _prepare_workspace(tmp_path, allowed={"core": (), "plugin": ("core",)})
+    core_rules(root, '["ports"]')
+    plugin_imports(root, "from core.ports import Port")
+    (root / "core" / "src" / "core" / "uses_plugin.py").write_text(
+        "from plugin import Adapter\nfrom plugin import adapter\n"
+    )
+
+    view = workspace_view(open_workspace(root))
+
+    assert edge_marks(view) == {
+        ("core", "plugin"): (True, False, True),
+        ("plugin", "core.ports"): (True, True, False),
+    }
+    assert rows(view) == {"core": 0, "core.ports": 0, "plugin": 1}
+
+
 def test_a_package_without_public_draws_as_one_node(tmp_path):
     root = _prepare_workspace(tmp_path, allowed={"core": (), "plugin": ("core",)})
     view = workspace_view(open_workspace(root))
@@ -877,6 +919,31 @@ def test_a_typescript_import_of_a_published_file_lands_on_it(tmp_path):
 
     assert not check_workspace(open_workspace(root)).failed
     assert ("web", "core/other.ts") in [(e.source, e.target) for e in view.edges]
+
+
+@requires_typescript
+def test_a_line_to_a_published_typescript_file_is_in_a_cycle_only_if_its_package_is(tmp_path):
+    view = workspace_view(open_workspace(_ts_with_other(tmp_path, '["other.ts"]')))
+
+    assert view.cycles == ()
+    assert edge_marks(view) == {("web", "core/other.ts"): (False, False, True)}
+
+
+@requires_typescript
+def test_a_red_line_may_land_on_a_published_typescript_file(tmp_path):
+    root = _ts_with_other(tmp_path, '["other.ts"]')
+    (root / "web" / "src" / "second.ts").write_text(TS_OTHER)
+    (root / "core" / "src" / "uses_web.ts").write_text(
+        'import { y } from "../../web/src/index";\nexport const z = y;\n'
+    )
+
+    view = workspace_view(open_workspace(root))
+
+    assert edge_marks(view) == {
+        ("core", "web"): (True, True, False),
+        ("web", "core/other.ts"): (True, False, True),
+    }
+    assert rows(view) == {"web": 0, "core": 1, "core/other.ts": 1}
 
 
 @requires_typescript

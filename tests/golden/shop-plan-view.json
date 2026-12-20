@@ -6,7 +6,7 @@
       "name": "cart",
       "kind": "module",
       "module_count": 1,
-      "layer": 5,
+      "layer": 6,
       "in_cycle": false,
       "fan_in": 3,
       "fan_out": 0,
@@ -24,7 +24,7 @@
       "name": "discounts",
       "kind": "module",
       "module_count": 1,
-      "layer": 4,
+      "layer": 5,
       "in_cycle": true,
       "fan_in": 2,
       "fan_out": 2,
@@ -136,6 +136,8 @@
       "target": "shop.orders.checkout.cart",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": true,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -159,6 +161,8 @@
       "target": "shop.orders.checkout.shipping",
       "count": 1,
       "in_cycle": true,
+      "against": true,
+      "main": false,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -182,6 +186,8 @@
       "target": "shop.orders.checkout.payment",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": true,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -212,6 +218,8 @@
       "target": "shop.orders.checkout.tax",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": true,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -235,6 +243,8 @@
       "target": "shop.orders.checkout.cart",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": false,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -260,6 +270,8 @@
       "target": "shop.orders.checkout.loyalty",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": true,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -290,6 +302,8 @@
       "target": "shop.orders.checkout.payment",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": false,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -313,6 +327,8 @@
       "target": "shop.orders.checkout.cart",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": false,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -336,6 +352,8 @@
       "target": "shop.orders.checkout.discounts",
       "count": 1,
       "in_cycle": true,
+      "against": false,
+      "main": true,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -359,6 +377,8 @@
       "target": "shop.orders.checkout.cart",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": false,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -382,6 +402,8 @@
       "target": "shop.orders.checkout.discounts",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": false,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -405,6 +427,8 @@
       "target": "shop.orders.checkout.shipping",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": true,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -431,7 +455,7 @@
     ]
   ],
   "parent": "shop.orders",
-  "dot": "digraph \"shop.orders.checkout\" {\n  rankdir=TB; newrank=true; splines=true; nodesep=0.5; ranksep=0.9;\n  node [shape=box style=\"rounded,filled\" fontname=\"Helvetica\" fillcolor=\"#e2ecf7\" color=\"#7890a0\"];\n  edge [color=\"#556677\" fontname=\"Helvetica\" fontsize=9];\n  { rank=same; \"shop.orders.checkout.receipt\" }\n  { rank=same; \"shop.orders.checkout.loyalty\" }\n  { rank=same; \"shop.orders.checkout.payment\" }\n  { rank=same; \"shop.orders.checkout.tax\" }\n  { rank=same; \"shop.orders.checkout.discounts\" \"shop.orders.checkout.shipping\" }\n  { rank=same; \"shop.orders.checkout.cart\" }\n  \"shop.orders.checkout.cart\" [label=\"cart\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module zone-pain\"];\n  \"shop.orders.checkout.discounts\" [label=\"discounts\" fontcolor=\"red\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module cycle zone-pain\"];\n  \"shop.orders.checkout.loyalty\" [label=\"loyalty\" fillcolor=\"#f7f7f7\" penwidth=2 color=\"#7048e8\" fontcolor=\"#7048e8\" style=\"rounded,dashed\" class=\"module zone-pain planned\"];\n  \"shop.orders.checkout.payment\" [label=\"payment\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module zone-pain\"];\n  \"shop.orders.checkout.receipt\" [label=\"receipt\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module\"];\n  \"shop.orders.checkout.shipping\" [label=\"shipping\" fontcolor=\"red\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module cycle zone-pain\"];\n  \"shop.orders.checkout.tax\" [label=\"tax\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module\"];\n  \"shop.orders.checkout.discounts\" -> \"shop.orders.checkout.cart\" [label=\"1\"];\n  \"shop.orders.checkout.discounts\" -> \"shop.orders.checkout.shipping\" [label=\"1\" color=\"red\" penwidth=2 class=\"cycle\"];\n  \"shop.orders.checkout.loyalty\" -> \"shop.orders.checkout.payment\" [label=\"1\" color=\"#d9480f\" style=\"dashed\" penwidth=2 class=\"violation planned\"];\n  \"shop.orders.checkout.payment\" -> \"shop.orders.checkout.tax\" [label=\"1\"];\n  \"shop.orders.checkout.receipt\" -> \"shop.orders.checkout.cart\" [label=\"1\" color=\"#b0b8c0\" style=\"dashed\" constraint=false class=\"removing\"];\n  \"shop.orders.checkout.receipt\" -> \"shop.orders.checkout.loyalty\" [label=\"1\" color=\"#d9480f\" style=\"dashed\" penwidth=2 class=\"violation planned\"];\n  \"shop.orders.checkout.receipt\" -> \"shop.orders.checkout.payment\" [label=\"1\"];\n  \"shop.orders.checkout.shipping\" -> \"shop.orders.checkout.cart\" [label=\"1\"];\n  \"shop.orders.checkout.shipping\" -> \"shop.orders.checkout.discounts\" [label=\"1\" color=\"red\" penwidth=2 class=\"cycle\"];\n  \"shop.orders.checkout.tax\" -> \"shop.orders.checkout.cart\" [label=\"1\"];\n  \"shop.orders.checkout.tax\" -> \"shop.orders.checkout.discounts\" [label=\"1\"];\n  \"shop.orders.checkout.tax\" -> \"shop.orders.checkout.shipping\" [label=\"1\"];\n}\n",
+  "dot": "digraph \"shop.orders.checkout\" {\n  rankdir=TB; newrank=true; splines=true; nodesep=0.5; ranksep=0.9;\n  node [shape=box style=\"rounded,filled\" fontname=\"Helvetica\" fillcolor=\"#e2ecf7\" color=\"#7890a0\"];\n  edge [color=\"#556677\" fontname=\"Helvetica\" fontsize=9];\n  { rank=same; \"shop.orders.checkout.receipt\" }\n  { rank=same; \"shop.orders.checkout.loyalty\" }\n  { rank=same; \"shop.orders.checkout.payment\" }\n  { rank=same; \"shop.orders.checkout.tax\" }\n  { rank=same; \"shop.orders.checkout.shipping\" }\n  { rank=same; \"shop.orders.checkout.discounts\" }\n  { rank=same; \"shop.orders.checkout.cart\" }\n  \"shop.orders.checkout.cart\" [label=\"cart\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module zone-pain\"];\n  \"shop.orders.checkout.discounts\" [label=\"discounts\" fontcolor=\"red\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module cycle zone-pain\"];\n  \"shop.orders.checkout.loyalty\" [label=\"loyalty\" fillcolor=\"#f7f7f7\" penwidth=2 color=\"#7048e8\" fontcolor=\"#7048e8\" style=\"rounded,dashed\" class=\"module zone-pain planned\"];\n  \"shop.orders.checkout.payment\" [label=\"payment\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module zone-pain\"];\n  \"shop.orders.checkout.receipt\" [label=\"receipt\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module\"];\n  \"shop.orders.checkout.shipping\" [label=\"shipping\" fontcolor=\"red\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module cycle zone-pain\"];\n  \"shop.orders.checkout.tax\" [label=\"tax\" fillcolor=\"#f7f7f7\" penwidth=2 class=\"module\"];\n  \"shop.orders.checkout.discounts\" -> \"shop.orders.checkout.cart\" [label=\"1\"];\n  \"shop.orders.checkout.discounts\" -> \"shop.orders.checkout.shipping\" [label=\"1\" color=\"red\" penwidth=2 class=\"cycle\"];\n  \"shop.orders.checkout.loyalty\" -> \"shop.orders.checkout.payment\" [label=\"1\" color=\"#d9480f\" style=\"dashed\" penwidth=2 class=\"violation planned\"];\n  \"shop.orders.checkout.payment\" -> \"shop.orders.checkout.tax\" [label=\"1\"];\n  \"shop.orders.checkout.receipt\" -> \"shop.orders.checkout.cart\" [label=\"1\" color=\"#b0b8c0\" style=\"dashed\" constraint=false class=\"removing\"];\n  \"shop.orders.checkout.receipt\" -> \"shop.orders.checkout.loyalty\" [label=\"1\" color=\"#d9480f\" style=\"dashed\" penwidth=2 class=\"violation planned\"];\n  \"shop.orders.checkout.receipt\" -> \"shop.orders.checkout.payment\" [label=\"1\"];\n  \"shop.orders.checkout.shipping\" -> \"shop.orders.checkout.cart\" [label=\"1\"];\n  \"shop.orders.checkout.shipping\" -> \"shop.orders.checkout.discounts\" [label=\"1\" color=\"red\" penwidth=2 class=\"cycle\"];\n  \"shop.orders.checkout.tax\" -> \"shop.orders.checkout.cart\" [label=\"1\"];\n  \"shop.orders.checkout.tax\" -> \"shop.orders.checkout.discounts\" [label=\"1\"];\n  \"shop.orders.checkout.tax\" -> \"shop.orders.checkout.shipping\" [label=\"1\"];\n}\n",
   "project": "shop",
   "separator": ".",
   "language": "python",

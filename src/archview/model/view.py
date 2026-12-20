@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from archview.model.cycles import components, find_cycles
+from archview.model.flow import Pair, find_flow
 from archview.model.graph import Import, Kind, Model
 from archview.model.index import index_of, own_modules
 from archview.model.layers import assign_layers
@@ -41,6 +42,8 @@ class ViewEdge:
 
     `abstract`: every import lands on an abstract module (UML realisation arrow).
     `type_checking`: every import is for type checkers only.
+    `against`: it points up inside a tangle. `main`: it points down, and no longer chain
+    of lines connects the same two boxes.
     """
 
     source: str
@@ -50,6 +53,8 @@ class ViewEdge:
     imports: tuple[Import, ...] = field(default_factory=tuple)
     abstract: bool = False
     type_checking: bool = False
+    against: bool = False
+    main: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,9 +83,9 @@ def _folded(model: Model, root: str, internal: frozenset[str]) -> frozenset[str]
 
 def _grouped_imports(
     imports: Iterable[Import], children: frozenset[str], sep: str
-) -> dict[tuple[str, str], list[Import]]:
+) -> dict[Pair, list[Import]]:
     """The imports rolled up to the pair of children each one connects."""
-    grouped: dict[tuple[str, str], list[Import]] = defaultdict(list)
+    grouped: dict[Pair, list[Import]] = defaultdict(list)
     for imp in imports:
         source = _owner(imp.importer, children, sep)
         target = _owner(imp.imported, children, sep)
@@ -89,18 +94,15 @@ def _grouped_imports(
     return grouped
 
 
-def build_view(
+def _rolled_up(
     model: Model,
     root: str,
     externals: bool = False,
-    threshold: float = DEFAULT_THRESHOLD,
     keep: frozenset[str] = frozenset(),
     fold: bool = False,
-) -> View:
-    """The children of `root` and the counted edges between them; with `externals`,
-    the third-party packages the subtree imports become boxes too, and `keep` names
-    outside packages to show even without `externals` (a rule broken by reaching one).
-    With `fold`, the root's own modules are one child, the root itself (issue #25)."""
+) -> tuple[frozenset[str], dict[Pair, list[Import]]]:
+    """The children of `root`, and the imports between them by the pair they connect. The
+    options are `build_view`'s."""
     index = index_of(model)
     internal = frozenset(n.id for n in index.children.get(root, ()))
     if fold:
@@ -110,13 +112,30 @@ def build_view(
     shown = found if externals else (found & keep)
     children = internal | shown
     crossing = (*index.between.get(root, ()), *(i for i in outside if i.imported in shown))
-    grouped = _grouped_imports(crossing, children, model.separator)
-    counts = {pair: len(imports) for pair, imports in grouped.items()}
+    return children, _grouped_imports(crossing, children, model.separator)
 
-    component = components(children, counts)
-    layer = assign_layers(children, counts)
-    cycles = find_cycles(children, counts)
+
+def build_view(
+    model: Model,
+    root: str,
+    externals: bool = False,
+    threshold: float = DEFAULT_THRESHOLD,
+    keep: frozenset[str] = frozenset(),
+    fold: bool = False,
+    planned: Collection[Import] = (),
+) -> View:
+    """The children of `root` and the counted edges between them; with `externals`,
+    the third-party packages the subtree imports become boxes too, and `keep` names
+    outside packages to show even without `externals` (a rule broken by reaching one).
+    With `fold`, the root's own modules are one child, the root itself (issue #25).
+    `planned` are the imports a plan added: they go against the flow before the code's."""
+    index = index_of(model)
+    children, grouped = _rolled_up(model, root, externals, keep, fold)
+    component = components(children, grouped)
+    cycles = find_cycles(children, grouped)
     cyclic = {name for cycle in cycles for name in cycle}
+    flow = find_flow(children, grouped, planned)
+    layer = assign_layers(children, grouped.keys() - flow.against)
     incoming, outgoing = _ends(grouped)
 
     nodes = tuple(
@@ -141,6 +160,8 @@ def build_view(
             imports=tuple(imports),
             abstract=all(_is_abstract(model, i.imported) for i in imports),
             type_checking=all(i.type_checking for i in imports),
+            against=(s, t) in flow.against,
+            main=(s, t) in flow.main,
         )
         for (s, t), imports in sorted(grouped.items())
     )
@@ -148,7 +169,7 @@ def build_view(
 
 
 def _ends(
-    grouped: dict[tuple[str, str], list[Import]],
+    grouped: dict[Pair, list[Import]],
 ) -> tuple[dict[str, list[Import]], dict[str, list[Import]]]:
     """The imports that arrive at each child, and the ones that leave it."""
     incoming: dict[str, list[Import]] = defaultdict(list)
@@ -219,7 +240,7 @@ def _node(
 def tangled_packages(model: Model) -> frozenset[str]:
     """Packages that have a cycle among their children, or anywhere further down (V6)."""
     with_cycles = [
-        n.id for n in model.nodes if n.kind == "package" and build_view(model, n.id).cycles
+        n.id for n in model.nodes if n.kind == "package" and find_cycles(*_rolled_up(model, n.id))
     ]
     tangled: set[str] = set()
     for package in with_cycles:
