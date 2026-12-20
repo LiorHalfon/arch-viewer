@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from archview.model.view import View, ViewNode, build_view
+from archview.model.view import View, ViewEdge, ViewNode, build_view
 from archview.render.dot import to_dot, to_layout_dot
 from archview.render.mermaid import to_mermaid
 from tests.builders import model
@@ -64,10 +64,11 @@ def test_the_export_keeps_its_wider_gap_between_rows():
     assert "nodesep=0.5; ranksep=0.9;" in to_dot(tangle_view())
 
 
-def test_published_components_stay_in_their_packages_row():
-    def box(id_, name, layer, parent=None):
-        return ViewNode(id_, name, "package", 1, layer, False, 0, 0, parent=parent)
+def box(id_, name, layer, parent=None):
+    return ViewNode(id_, name, "package", 1, layer, False, 0, 0, parent=parent)
 
+
+def test_published_components_stay_in_their_packages_row():
     view = View(
         "ws",
         (
@@ -80,12 +81,23 @@ def test_published_components_stay_in_their_packages_row():
         (),
     )
 
-    dot = to_layout_dot(view)
+    for dot in (to_layout_dot(view), to_dot(view)):
+        assert '{ rank=same; "core" "core.desk" "core.ports" }' in dot
+        assert '{ rank=same; "app" }' in dot
+        assert 'subgraph "cluster_core"' in dot
 
-    assert '{ rank=same; "core" "core.desk" "core.ports" }' in dot
-    assert '{ rank=same; "app" }' in dot
-    assert 'subgraph "cluster_core"' in dot
-    assert '{ rank=same; "core" }' in to_dot(view)
+
+def test_a_component_that_only_a_line_going_up_reaches_is_held_in_its_packages_row():
+    """Such a line has `constraint=false`, so nothing else would hold the component down."""
+    up = ViewEdge("plugin", "core.ports", 1, in_cycle=True, against=True)
+    down = ViewEdge("core", "plugin", 3, in_cycle=True, main=True)
+    boxes = (box("core", "core", 0), box("core.ports", "ports", 0, "core"))
+    view = View("ws", (*boxes, box("plugin", "plugin", 1)), (down, up), (("core", "plugin"),))
+
+    dot = to_dot(view)
+
+    assert '"plugin" -> "core.ports" [label="1" color="red" penwidth=2 constraint=false' in dot
+    assert '{ rank=same; "core" "core.ports" }' in dot
 
 
 def test_a_planned_line_against_the_flow_is_red_and_a_planned_loop_alone_purple():

@@ -110,6 +110,15 @@ def _edge_line(
     return f'  "{edge.source}" -> "{edge.target}" [label="{edge.count}"{extra}{cls}];'
 
 
+def _components(view: View) -> dict[str, list[ViewNode]]:
+    """The published components of each package that has some, by the package's id."""
+    inside: dict[str, list[ViewNode]] = defaultdict(list)
+    for node in view.nodes:
+        if node.parent is not None:
+            inside[node.parent].append(node)
+    return inside
+
+
 def _node_lines(view: View, tangled: Collection[str], planned: Collection[str] = ()) -> list[str]:
     """Node lines, with a package that publishes components drawn as a cluster.
 
@@ -117,15 +126,12 @@ def _node_lines(view: View, tangled: Collection[str], planned: Collection[str] =
     component lands on that component and an edge to the package lands on the package
     itself - visibly going past the published surface rather than through it.
     """
-    children: dict[str, list[ViewNode]] = defaultdict(list)
-    for node in view.nodes:
-        if node.parent is not None:
-            children[node.parent].append(node)
+    components = _components(view)
     lines = []
     for node in view.nodes:
         if node.parent is not None:
             continue
-        inside = children.get(node.id)
+        inside = components.get(node.id)
         if not inside:
             lines.append(_node_line(node, node.id in tangled, node.id in planned))
             continue
@@ -148,7 +154,7 @@ def to_dot(
     """`tangled`: packages with a cycle somewhere inside; `violations`: edges that break
     rules; `planned`, `planned_edges` and `removing`: what a plan adds and takes out."""
     lines = [f'digraph "{view.root}" {{', *_header("0.9")]
-    lines.extend(_rows(view, with_components=False))
+    lines.extend(_rows(view))
     lines.extend(_node_lines(view, tangled, planned))
     lines.extend(
         _edge_line(
@@ -163,21 +169,17 @@ def to_dot(
     return "\n".join(lines) + "\n"
 
 
-def _rows(view: View, with_components: bool) -> list[str]:
-    """One `rank=same` line per row: its packages, each followed by its components."""
-    children: dict[str, list[ViewNode]] = defaultdict(list)
-    for node in view.nodes:
-        if node.parent is not None:
-            children[node.parent].append(node)
+def _rows(view: View) -> list[str]:
+    """One `rank=same` line per row: its packages, each followed by its components. A line
+    that goes up holds nothing in place, so the row has to hold a component itself."""
+    components = _components(view)
     by_layer: dict[int, list[ViewNode]] = defaultdict(list)
     for node in view.nodes:
         if node.parent is None:
             by_layer[node.layer].append(node)
     lines = []
     for layer in sorted(by_layer):
-        members = [
-            m for n in by_layer[layer] for m in (n, *(children[n.id] if with_components else ()))
-        ]
+        members = [m for n in by_layer[layer] for m in (n, *components.get(n.id, ()))]
         ids = " ".join(f'"{m.id}"' for m in members)
         lines.append(f"  {{ rank=same; {ids} }}")
     return lines
@@ -190,7 +192,7 @@ def to_layout_dot(view: View, tangled: Collection[str] = (), planned: Collection
     flow alone. A package's published components are held in its row.
     """
     lines = [f'digraph "{view.root}" {{', *_header("0.5")]
-    lines.extend(_rows(view, with_components=True))
+    lines.extend(_rows(view))
     lines.extend(_node_lines(view, tangled, planned))
     lines.extend(f'  "{e.source}" -> "{e.target}";' for e in view.edges if e.main)
     lines.append("}")

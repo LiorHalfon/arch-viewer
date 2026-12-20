@@ -42,8 +42,8 @@ class ViewEdge:
 
     `abstract`: every import lands on an abstract module (UML realisation arrow).
     `type_checking`: every import is for type checkers only.
-    `against`: it points up inside a tangle. `main`: it points down, and no longer chain
-    of lines connects the same two boxes.
+    `against`: it points up inside a tangle. `main`: it points down, and it is the only way
+    down from its source to its target: no lines through other boxes lead there too.
     """
 
     source: str
