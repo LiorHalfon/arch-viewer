@@ -15,8 +15,9 @@ from typing import Literal
 from archview.model.chains import Chain, Place, on_the_way, runtime_first
 from archview.model.cycles import find_cycles
 from archview.model.graph import UNREADABLE_FILE, ExtractionWarning, Import, Model
+from archview.model.index import own_modules
 from archview.model.metrics import Metrics, metrics
-from archview.model.names import own_modules, within
+from archview.model.names import within
 from archview.model.patterns import below, matches_name
 from archview.rules.components import ComponentMap
 from archview.rules.config import (

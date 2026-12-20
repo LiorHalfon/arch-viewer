@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
 from archview.model.cycles import components, find_cycles
-from archview.model.graph import Import, Kind, Model, Node
+from archview.model.graph import Import, Kind, Model
+from archview.model.index import index_of, own_modules
 from archview.model.layers import assign_layers
 from archview.model.metrics import DEFAULT_THRESHOLD, metrics
-from archview.model.names import ancestors, last, own_modules, within
+from archview.model.names import ancestors, last
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,46 +66,27 @@ def _owner(module: str, children: frozenset[str], sep: str) -> str | None:
     return next((c for c in reversed(ancestors(module, sep)) if c in children), None)
 
 
-def _in_subtree(node_id: str, model: Model) -> list[Node]:
-    return [n for n in model.nodes if within(n.id, node_id, model.separator)]
-
-
 def _folded(model: Model, root: str, internal: frozenset[str]) -> frozenset[str]:
     """`internal` with the root's own modules counted as one child: the root itself,
     standing for them and its own file. It is left out when there is nothing to stand
     for - no own module, and a root file that no import in the subtree touches."""
     own = own_modules(model, root)
-    sep = model.separator
-    touched = any(
-        root in (i.importer, i.imported)
-        and within(i.importer, root, sep)
-        and within(i.imported, root, sep)
-        for i in model.imports
-    )
+    touched = any(root in (i.importer, i.imported) for i in index_of(model).between.get(root, ()))
     kept = internal - own
     return kept | {root} if own or touched else kept
 
 
-def _grouped_imports(model: Model, children: frozenset[str]) -> dict[tuple[str, str], list[Import]]:
-    """Every import in the root's subtree, rolled up to the pair of children it connects."""
+def _grouped_imports(
+    imports: Iterable[Import], children: frozenset[str], sep: str
+) -> dict[tuple[str, str], list[Import]]:
+    """The imports rolled up to the pair of children each one connects."""
     grouped: dict[tuple[str, str], list[Import]] = defaultdict(list)
-    for imp in model.imports:
-        source = _owner(imp.importer, children, model.separator)
-        target = _owner(imp.imported, children, model.separator)
+    for imp in imports:
+        source = _owner(imp.importer, children, sep)
+        target = _owner(imp.imported, children, sep)
         if source is not None and target is not None and source != target:
             grouped[(source, target)].append(imp)
     return grouped
-
-
-def _externals(model: Model, root: str) -> set[str]:
-    """External packages imported from inside `root`."""
-    kinds = {n.id: n.kind for n in model.nodes}
-    inside = frozenset({root})
-    return {
-        imp.imported
-        for imp in model.imports
-        if kinds.get(imp.imported) == "external" and _owner(imp.importer, inside, model.separator)
-    }
 
 
 def build_view(
@@ -118,25 +101,36 @@ def build_view(
     the third-party packages the subtree imports become boxes too, and `keep` names
     outside packages to show even without `externals` (a rule broken by reaching one).
     With `fold`, the root's own modules are one child, the root itself (issue #25)."""
-    by_id = {n.id: n for n in model.nodes}
-    internal = frozenset(n.id for n in model.nodes if n.parent == root and n.kind != "external")
+    index = index_of(model)
+    internal = frozenset(n.id for n in index.children.get(root, ()))
     if fold:
         internal = _folded(model, root, internal)
-    found = _externals(model, root)
+    outside = index.outside.get(root, ())
+    found = frozenset(i.imported for i in outside)
     shown = found if externals else (found & keep)
-    children = internal | frozenset(shown)
-    grouped = _grouped_imports(model, children)
+    children = internal | shown
+    crossing = (*index.between.get(root, ()), *(i for i in outside if i.imported in shown))
+    grouped = _grouped_imports(crossing, children, model.separator)
     counts = {pair: len(imports) for pair, imports in grouped.items()}
 
     component = components(children, counts)
     layer = assign_layers(children, counts)
     cycles = find_cycles(children, counts)
     cyclic = {name for cycle in cycles for name in cycle}
-    abstract_ids = {n.id for n in model.nodes if n.abstract}
+    incoming, outgoing = _ends(grouped)
 
     nodes = tuple(
-        _node(model, by_id, child, root, grouped, layer[child], child in cyclic, threshold)
-        for child in sorted(children, key=lambda c: (by_id[c].kind == "external", c))
+        _node(
+            model,
+            child,
+            root,
+            incoming.get(child, ()),
+            outgoing.get(child, ()),
+            layer[child],
+            child in cyclic,
+            threshold,
+        )
+        for child in sorted(children, key=lambda c: (index.nodes[c].kind == "external", c))
     )
     edges = tuple(
         ViewEdge(
@@ -145,7 +139,7 @@ def build_view(
             count=len(imports),
             in_cycle=component[s] == component[t],
             imports=tuple(imports),
-            abstract=all(i.imported in abstract_ids for i in imports),
+            abstract=all(_is_abstract(model, i.imported) for i in imports),
             type_checking=all(i.type_checking for i in imports),
         )
         for (s, t), imports in sorted(grouped.items())
@@ -153,28 +147,45 @@ def build_view(
     return View(root=root, nodes=nodes, edges=edges, cycles=cycles)
 
 
+def _ends(
+    grouped: dict[tuple[str, str], list[Import]],
+) -> tuple[dict[str, list[Import]], dict[str, list[Import]]]:
+    """The imports that arrive at each child, and the ones that leave it."""
+    incoming: dict[str, list[Import]] = defaultdict(list)
+    outgoing: dict[str, list[Import]] = defaultdict(list)
+    for (source, target), imports in grouped.items():
+        outgoing[source] += imports
+        incoming[target] += imports
+    return incoming, outgoing
+
+
+def _is_abstract(model: Model, module: str) -> bool:
+    node = index_of(model).nodes.get(module)
+    return node is not None and node.abstract
+
+
 def _node(
     model: Model,
-    by_id: dict[str, Node],
     node_id: str,
     root: str,
-    grouped: dict[tuple[str, str], list[Import]],
+    incoming: Sequence[Import],
+    outgoing: Sequence[Import],
     layer: int,
     in_cycle: bool,
     threshold: float,
 ) -> ViewNode:
-    node = by_id[node_id]
+    index = index_of(model)
+    node = index.nodes[node_id]
+    files = index.files.get(node_id, ())
     if node_id == root:  # folded: the root's own file and its own modules
         own = own_modules(model, root) | {root}
-        files = [n for n in model.nodes if n.id in own and n.file is not None]
-    else:
-        files = [n for n in _in_subtree(node.id, model) if n.file is not None]
+        files = tuple(n for n in files if n.id in own)
     coded = [n for n in files if not n.bare]
     abstract = sum(1 for n in coded if n.abstract)
-    incoming = [i for (_, t), imps in grouped.items() if t == node.id for i in imps]
-    outgoing = [i for (s, t), imps in grouped.items() if s == node.id for i in imps]
     internal_out = [
-        i for i in outgoing if i.imported in by_id and by_id[i.imported].kind != "external"
+        i
+        for i in outgoing
+        if i.imported in index.nodes and index.nodes[i.imported].kind != "external"
     ]
     m = metrics(
         ca=len({i.importer for i in incoming}),

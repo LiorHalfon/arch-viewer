@@ -17,6 +17,7 @@ archview/
     errors.py        # ExtractionError: one sentence about code that cannot be read
   model/
     graph.py         # language-agnostic: a tree of nodes plus the imports between them
+    index.py         # where things are in a model, built once, so a view reads only its own package
     view.py          # aggregation for one root: boxes, counted edges, layers, cycles
     cycles.py        # SCCs, cycle listing
     layers.py        # topological layering of the condensation DAG (stable, name-sorted)

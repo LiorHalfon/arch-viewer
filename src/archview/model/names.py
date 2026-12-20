@@ -25,9 +25,10 @@ def ancestors(name: str, sep: str) -> list[str]:
     return [sep.join(parts[: i + 1]) for i in range(len(parts))]
 
 
-def own_modules(model: Model, package: str) -> frozenset[str]:
-    """The modules directly in `package`, not in a sub-package of it (issue #25)."""
-    return frozenset(n.id for n in model.nodes if n.parent == package and n.kind == "module")
+def meeting_point(one: str, other: str, sep: str) -> str | None:
+    """The deepest name that both lie at or below: `a.b` for `a.b.c` and `a.b.d.e`."""
+    pairs = zip(ancestors(one, sep), ancestors(other, sep), strict=False)
+    return next((a for a, b in reversed(list(pairs)) if a == b), None)
 
 
 def last(name: str, sep: str) -> str:

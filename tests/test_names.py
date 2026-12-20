@@ -3,7 +3,15 @@
 import pytest
 
 from archview.model.graph import Model, Node
-from archview.model.names import ancestors, last, parent, stripped_source_root, truncate, within
+from archview.model.names import (
+    ancestors,
+    last,
+    meeting_point,
+    parent,
+    stripped_source_root,
+    truncate,
+    within,
+)
 from tests.builders import model
 
 
@@ -30,6 +38,21 @@ def test_parent_ancestors_last_and_truncate_split_on_the_given_separator():
     assert last("app/ui/Button.web.tsx", "/") == "Button.web.tsx"
     assert last("app.api.routes", ".") == "routes"
     assert truncate("app/ui/Button.tsx", 2, "/") == "app/ui"
+
+
+@pytest.mark.parametrize(
+    ("one", "other", "sep", "expected"),
+    [
+        ("a.b.c", "a.b.d.e", ".", "a.b"),
+        ("a.b", "a.b.c", ".", "a.b"),
+        ("a.b", "a.bc", ".", "a"),
+        ("a.b", "x.b", ".", None),
+        ("app/ui/Button.tsx", "app/ui/Button.web.tsx", "/", "app/ui"),
+    ],
+)
+def test_two_names_meet_at_the_deepest_package_that_holds_both(one, other, sep, expected):
+    assert meeting_point(one, other, sep) == expected
+    assert meeting_point(other, one, sep) == expected
 
 
 def test_stripped_source_root_is_the_directory_the_ids_lost():
