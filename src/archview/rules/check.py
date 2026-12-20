@@ -23,7 +23,9 @@ from archview.rules.config import (
     Config,
     ConfigError,
     Forbidden,
+    checks_stdlib,
     grants,
+    reject_stdlib,
 )
 from archview.rules.edges import (
     Edges,
@@ -55,6 +57,7 @@ def check(
     components = component_map(config, model)
     present = present_components(model, components)
     left = leftovers(model, components)
+    _reject_stdlib_targets(whole, model, config, components)
     _reject_outside_sources(model, config)
     names = names_of(config, model, components, present)
     _reject_part_keys(config, names)
@@ -660,6 +663,33 @@ def _cycle_problems(
 
 def _imports(count: int) -> str:
     return "1 import" if count == 1 else f"{count} imports"
+
+
+def _reject_stdlib_targets(
+    whole: Model, model: Model, config: Config, components: ComponentMap
+) -> None:
+    """The extractor drops stdlib imports, so a `to` that names a stdlib module would never
+    fire, unless the project has a component of that name (ADR 0011)."""
+    if not checks_stdlib(config.language, config.tsconfig):
+        return
+    own = _own_names(whole, model, config, components)
+    prefix = f"{config.path}: " if config.scope else ""
+    for f in config.forbidden:
+        if f.target not in own and owner(f.target) not in own:
+            reject_stdlib(f.target, f"{config.table}.forbidden", prefix)
+
+
+def _own_names(
+    whole: Model, model: Model, config: Config, components: ComponentMap
+) -> set[str | None]:
+    """The names that mean the project's own code in `config`: its components, those it
+    declares before they have modules, and in a nested rules file the project's direct
+    children, which `check_scope` says are checked by the rules above."""
+    own = {components.of(n.id) for n in model.nodes if n.kind != "external"}
+    if whole.project != model.project:
+        above = component_map(Config(), whole)
+        own |= {above.of(n.id) for n in whole.nodes if n.kind != "external"}
+    return own | {*config.components, *(config.allowed or {})}
 
 
 def _reject_outside_sources(model: Model, config: Config) -> None:
