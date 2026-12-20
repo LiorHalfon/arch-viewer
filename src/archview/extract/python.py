@@ -39,6 +39,12 @@ def _is_internal(module: str, roots: frozenset[str]) -> bool:
     return module.split(".")[0] in roots
 
 
+def _is_stdlib(module: str, roots: frozenset[str]) -> bool:
+    """True if `module` is the standard library's. The analysed code comes first: a
+    project may be a package called `statistics`, and then that name is its own."""
+    return module.split(".")[0] in STDLIB and not _is_internal(module, roots)
+
+
 def _kind(module: str, roots: frozenset[str], graph: grimp.ImportGraph) -> Kind:
     if not _is_internal(module, roots):
         return "external"
@@ -81,7 +87,7 @@ def build_model(
     graph, unread = import_graph(roots)
 
     internal_first = lambda m: (not _is_internal(m, names), m)  # noqa: E731
-    modules = sorted((m for m in graph.modules if m not in STDLIB), key=internal_first)
+    modules = sorted((m for m in graph.modules if not _is_stdlib(m, names)), key=internal_first)
     files = {
         m: _source_file(m, roots[m.split(".")[0]], base) if _is_internal(m, names) else None
         for m in modules
@@ -95,7 +101,7 @@ def build_model(
         project=package,
         nodes=nodes,
         imports=_imports(graph, names, files, facts),
-        warnings=_warnings(files, facts, unread, base),
+        warnings=_warnings(names, files, facts, unread, base),
     )
 
 
@@ -116,7 +122,7 @@ def _imports(graph, roots: frozenset[str], files, facts) -> tuple[Import, ...]:
         if not _is_internal(importer, roots):
             continue
         for imported in graph.find_modules_directly_imported_by(importer):
-            if imported in STDLIB:
+            if _is_stdlib(imported, roots):
                 continue
             for detail in graph.get_import_details(importer=importer, imported=imported):
                 flags = facts[importer].flags(detail["line_number"]) if importer in facts else set()
@@ -135,7 +141,7 @@ def _imports(graph, roots: frozenset[str], files, facts) -> tuple[Import, ...]:
 
 
 def _warnings(
-    files, facts, unread: tuple[Unread, ...], base: Path
+    roots: frozenset[str], files, facts, unread: tuple[Unread, ...], base: Path
 ) -> tuple[ExtractionWarning, ...]:
     """Dynamic imports whose target is not a stdlib module (A5), and the files that could
     not be read (A16), by module and line."""
@@ -152,7 +158,7 @@ def _warnings(
     ]
     for module, file_facts in facts.items():
         for dynamic in file_facts.dynamic:
-            if dynamic.target is not None and dynamic.target.split(".")[0] in STDLIB:
+            if dynamic.target is not None and _is_stdlib(dynamic.target, roots):
                 continue
             found.append(
                 ExtractionWarning(

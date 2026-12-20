@@ -108,6 +108,19 @@ def test_leaves_out_what_the_server_refuses(tmp_path):
     assert key("view", {"root": "sample.tests", "hide_tests": "true"}) in baked
 
 
+@pytest.mark.parametrize("name", ["statistics", "html", "encodings"])
+def test_bakes_a_package_named_like_a_standard_module(tmp_path, name):
+    (tmp_path / name).mkdir()
+    for file, text in {"__init__": "", "a": f"from {name} import b\n", "b": "import os\n"}.items():
+        (tmp_path / name / f"{file}.py").write_text(text)
+
+    baked = answers(ViewerState(tmp_path, package=name, language="python"))
+    view = baked[key("view", {"root": name})]
+
+    assert [n["id"] for n in view["nodes"]] == [f"{name}.a", f"{name}.b"]
+    assert [(e["source"], e["target"]) for e in view["edges"]] == [(f"{name}.a", f"{name}.b")]
+
+
 def test_a_workspace_is_not_baked():
     with pytest.raises(ValueError, match="workspace"):
         answers(ViewerState(REPO / "tests" / "fixtures" / "workspace"))
