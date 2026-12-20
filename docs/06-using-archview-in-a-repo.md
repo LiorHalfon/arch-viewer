@@ -900,8 +900,9 @@ package. Then:
    code and the plan both lack is refused with the file and line (exit 2).
 3. `archview . --plan /tmp/plan-billing.toml` (or `archview serve --plan ...`) opens
    the viewer with the plan drawn: planned boxes purple with a dashed outline, planned
-   lines purple and dashed, a planned line that breaks a rule orange, removed lines
-   faded and struck through. Reanalyze, or `--watch`, reads the plan again.
+   lines purple and dashed, a planned line that breaks a rule orange, one that only closes
+   a loop red, removed lines faded and struck through. Reanalyze, or `--watch`, reads the
+   plan again.
 4. The agent waits for your OK. You can try changes in the **Plan** panel: add a box in
    the package on screen or a line between two boxes. Those live only in the page's
    link (copy it to send it back to the agent), never in the repo or the browser's

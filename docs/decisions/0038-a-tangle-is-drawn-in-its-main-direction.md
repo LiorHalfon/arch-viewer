@@ -109,6 +109,8 @@ page. The two can still disagree, because they can look at different graphs:
 - `check` counts the project's own `__init__` as a component when it imports or is imported.
 - `check` leaves out excepted imports, and type-only ones when the rules say so.
 - The page leaves out tests when Hide tests is on.
+- `check` uses the component names of the rules file, and the page the packages' own. When
+  two lines are equally good to cut, the names decide, so `check` can pick the other one.
 
 Making them one graph is a bigger change, and nobody has asked for it.
 
