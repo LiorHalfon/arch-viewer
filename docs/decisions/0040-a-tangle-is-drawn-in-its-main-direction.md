@@ -1,4 +1,4 @@
-# 38. A tangle is drawn in its main direction
+# 40. A tangle is drawn in its main direction
 
 Date: 2026-12-20
 

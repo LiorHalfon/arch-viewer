@@ -6,7 +6,7 @@ The pizzeria this names became `examples/shop` (ADR 0030).
 
 ## Status
 
-Accepted. Adds V24. Amended by ADR 0038: of the planned lines in a cycle, only those that
+Accepted. Adds V24. Amended by ADR 0040: of the planned lines in a cycle, only those that
 go against the flow are red.
 
 ## Context

@@ -1,4 +1,4 @@
-"""The main direction of a tangle: which lines point up, which are main lines (A8, ADR 0038)."""
+"""The main direction of a tangle: which lines point up, which are main lines (A8, ADR 0040)."""
 
 import random
 

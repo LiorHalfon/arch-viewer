@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import shutil
 from pathlib import Path
@@ -10,7 +11,7 @@ import pytest
 
 from archview.cli import main
 from archview.render.workspace import workspace_to_text
-from archview.rules.check import Report, WorkspaceReport
+from archview.rules.report import Report, WorkspaceReport
 from tests.test_golden import check as golden
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -57,6 +58,16 @@ def test_check_at_a_workspace_root_fails_on_a_cross_package_violation(tmp_path, 
 
     assert main(["check", str(root)]) == 1
     assert "plugin -> core" in capsys.readouterr().out
+
+
+def test_the_stop_hook_blocks_on_a_cross_package_violation(tmp_path, capsys, monkeypatch):
+    root = workspace_dir(tmp_path, allowed={"core": (), "plugin": ()})
+    monkeypatch.setattr("sys.stdin", io.StringIO("{}"))
+
+    code = main(["check", "--stop-hook", str(root)])
+
+    assert code == 2
+    assert "plugin -> core" in capsys.readouterr().err
 
 
 def test_the_json_envelope(tmp_path, capsys):

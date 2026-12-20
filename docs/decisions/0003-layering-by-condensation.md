@@ -5,7 +5,7 @@ Date: 2026-09-06
 ## Status
 
 Accepted for the first version; revisit if the viewer needs to name the edge that causes a cycle.
-Replaced by ADR 0038: the boxes of a tangle take an order that leaves few imports going up,
+Replaced by ADR 0040: the boxes of a tangle take an order that leaves few imports going up,
 and only those imports are red.
 
 ## Context

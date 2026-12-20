@@ -10,8 +10,10 @@ import pytest
 
 from archview.model.graph import Model
 from archview.project import Project
+from archview.render.dot import to_dot
+from archview.render.mermaid import to_mermaid
 from archview.rules.baseline import baseline_of
-from archview.rules.config import Config, ConfigError
+from archview.rules.config import Config, ConfigError, WorkspaceRules
 from archview.workspace import (
     Package,
     _owner,
@@ -369,7 +371,7 @@ def test_a_type_checking_only_cross_package_import_counts_when_included(tmp_path
 
 
 def test_a_type_only_workspace_exception_exempts_a_type_only_cross_package_import(tmp_path):
-    """`_exemption` is shared by the package-level and workspace-level paths, so a
+    """`exemption` is shared by the package-level and workspace-level paths, so a
     `kind = "type_only"` exception works here too (issue #8)."""
     root = _prepare_workspace(
         tmp_path,
@@ -830,6 +832,28 @@ def test_the_line_against_the_flow_may_be_the_one_to_a_published_component(tmp_p
     assert rows(view) == {"core": 0, "core.ports": 0, "plugin": 1}
 
 
+def test_dot_draws_a_published_component_inside_its_packages_box(tmp_path):
+    lines = to_dot(published_view(tmp_path, "from core.ports import Port")).splitlines()
+
+    start = lines.index('  subgraph "cluster_core" {')
+    box = lines[start + 1 : lines.index("  }", start)]
+    assert [line.split('"')[1] for line in box if "[label=" in line] == ["core", "core.ports"]
+    assert any(line.startswith('  "plugin" -> "core.ports" ') for line in lines)
+    assert not any("cluster_plugin" in line for line in lines)
+
+
+def test_mermaid_draws_a_published_component_inside_its_packages_box(tmp_path):
+    lines = to_mermaid(published_view(tmp_path, "from core.ports import Port")).splitlines()
+
+    start = lines.index('  subgraph sg_n_core[" "]')
+    assert lines[start + 1 : start + 4] == [
+        '    n_core["core<br/>3 modules"]',
+        '    n_core_ports["ports"]',
+        "  end",
+    ]
+    assert "  n_plugin -- 1 --> n_core_ports" in lines
+
+
 def test_a_package_without_public_draws_as_one_node(tmp_path):
     root = _prepare_workspace(tmp_path, allowed={"core": (), "plugin": ("core",)})
     view = workspace_view(open_workspace(root))
@@ -958,3 +982,28 @@ def test_a_typescript_qualified_forbidden_target_fires(tmp_path):
     report = check_workspace(open_workspace(root))
 
     assert kinds(report.between) == [("forbidden", ("web", "core.other.ts"))]
+
+
+def test_a_config_with_no_file_behind_it_opens_its_packages_from_the_root(tmp_path):
+    shutil.copytree(FIXTURE, tmp_path, dirs_exist_ok=True)
+    (tmp_path / "archview.toml").unlink()
+
+    ws = open_workspace(
+        tmp_path, config=Config(workspace=WorkspaceRules(packages=("plugin", "core")))
+    )
+
+    assert [p.name for p in ws.packages] == ["core", "plugin"]
+    assert ws.name == tmp_path.name
+
+
+def test_any_package_may_be_the_source_of_a_rule_about_a_part(tmp_path):
+    root = _prepare_workspace(tmp_path, forbidden=[{"from": "*", "to": "core.model"}])
+    plugin_imports(root, "from core.model import Thing\nfrom core.ports import Port")
+
+    [problem] = check_workspace(open_workspace(root)).between.problems
+
+    assert (problem.kind, problem.components, problem.count) == (
+        "forbidden",
+        ("plugin", "core.model"),
+        1,
+    )

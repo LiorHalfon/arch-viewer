@@ -1,7 +1,9 @@
 """The viewer's HTTP API (V1-V6, V9, V13)."""
 
+import os
 import re
 import shutil
+import time
 from pathlib import Path
 
 import pytest
@@ -324,8 +326,6 @@ def test_does_not_serve_files_outside_the_ui_folder(client):
 
 
 def test_watch_reanalyzes_when_a_file_changes(repo):
-    import time
-
     state = ViewerState(repo)
     state.watch(interval=0.05)
     first = state.generation
@@ -739,3 +739,54 @@ def test_a_line_shows_a_chain_at_runtime_before_a_shorter_type_only_one(chained_
     [edge] = [e for e in view["edges"] if (e["source"], e["target"]) == ("app.api", "app.web")]
     assert edge["rules"][0]["chain"][0] == "app.api.routes"
     assert len(edge["rules"][0]["chain"]) == 4
+
+
+# ---------- a workspace's own rules ----------
+
+
+def workspace_rules(repo, text: str) -> None:
+    (repo / "archview.toml").write_text(
+        f'[archview.workspace]\npackages = ["core", "plugin"]\n{text}\n'
+    )
+
+
+def test_a_workspace_with_broken_rules_is_drawn_and_says_what_is_wrong(workspace_repo):
+    workspace_rules(workspace_repo, '[archview.workspace.allowed]\nplugin = ["core.nope"]')
+    client = client_for(workspace_repo)
+
+    assert "core.nope" in client.get("/api/project").json()["rules_error"]
+    assert [n["id"] for n in client.get("/api/view").json()["nodes"]] == ["core", "plugin"]
+    refused = client.get("/api/check")
+    assert refused.status_code == 404 and "core.nope" in refused.json()["detail"]
+
+
+def test_the_workspace_top_level_has_no_file_tree():
+    refused = client_for(WORKSPACE).get("/api/tree")
+
+    assert refused.status_code == 404 and "pick a package" in refused.json()["detail"]
+
+
+@pytest.mark.parametrize("changed", ["archview.toml", "known.json"])
+def test_watch_notices_a_workspaces_rules_and_baseline_changing(workspace_repo, changed):
+    (workspace_repo / "known.json").write_text('{"archview_baseline": 1, "entries": []}')
+    workspace_rules(workspace_repo, 'baseline = "known.json"')
+    state = ViewerState(workspace_repo)
+    before = state._signature()
+
+    os.utime(workspace_repo / changed, (1, 1))
+
+    assert state._signature() != before
+
+
+def test_watch_keeps_the_last_good_analysis_when_the_code_stops_opening(repo):
+    state = ViewerState(repo)
+    state.watch(interval=0.01)
+
+    (repo / "archview.toml").write_text("[archview\n")
+    (repo / "sample" / "api" / "views.py").write_text("")
+    deadline = time.monotonic() + 5
+    while state.error is None and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+    assert state.error is not None and state.error.startswith("reanalysis failed: ")
+    assert state.view()["root"] == "sample"

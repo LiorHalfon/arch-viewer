@@ -13,7 +13,7 @@ from archview.cli import _with_default_command, build_parser, main
 from archview.model.plan import PlanError, apply_plan, load_plan, parse_plan, plan_from_data
 from archview.project import open_project
 from archview.server.app import create_app
-from archview.server.state import NotFound, ViewerState
+from archview.server.state import LINK_PLANS, NotFound, ViewerState
 from tests.builders import model
 from tests.typescript_support import TS_SAMPLE, requires_typescript
 
@@ -483,3 +483,40 @@ def test_a_plan_that_closes_a_loop_inside_a_nested_rules_file_is_named_too(tmp_p
 
     assert code == 1
     assert "start with b -> a (1 import)" in out
+
+
+def test_the_last_plans_asked_for_through_the_link_stay_analysed(shop_copy):
+    state = ViewerState(shop_copy)
+    links = [
+        json.dumps({"component": [{"id": f"{CHECKOUT}.new{n}"}]}) for n in range(LINK_PLANS + 1)
+    ]
+    for link in links[:-1]:
+        state.check(plan=link)
+
+    state.check(plan=links[0])  # asked for again, so the second is now the oldest
+    state.check(plan=links[-1])
+
+    assert list(state._link_plans) == [*links[2:-1], links[0], links[-1]]
+
+
+def test_a_plan_in_the_link_needs_one_package():
+    with pytest.raises(PlanError, match="works on one package, not a workspace"):
+        ViewerState(WORKSPACE).view(plan="{}")
+
+
+def test_watch_notices_the_plan_changing(shop_copy, tmp_path):
+    plan = plan_file(tmp_path, f'[[component]]\nid = "{CHECKOUT}.loyalty"\n')
+    state = ViewerState(shop_copy, plan_path=plan)
+    before = state._signature()
+
+    os.utime(plan, (1, 1))
+
+    assert state._signature() != before
+
+
+def test_check_says_when_the_code_has_everything_in_the_plan(capsys, tmp_path):
+    plan = plan_file(tmp_path, f'[[component]]\nid = "{CHECKOUT}.cart"\n')
+
+    _, out, _ = run(capsys, "check", str(SHOP), "--plan", str(plan))
+
+    assert f"plan {plan}: all built" in out

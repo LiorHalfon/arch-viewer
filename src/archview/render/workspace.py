@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from archview.render.check import RED, RESET, but_unread, report_to_dict, report_to_text
-from archview.rules.check import Report, WorkspaceReport
+from archview.rules.report import Report, WorkspaceReport
 
 BETWEEN = "between packages"
 

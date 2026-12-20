@@ -67,6 +67,10 @@ def read_facts(repo: Path, tsconfig: Path) -> dict[str, Any]:
         raise ExtractionError(f"{SCRIPT.name} printed no JSON: {error}") from None
 
 
+# The kinds of target that become a warning instead of an import, and that warning's kind.
+WARNED = {"dynamic": "dynamic_import", "unresolved": "unresolved_import"}
+
+
 @dataclass(frozen=True, slots=True)
 class Target:
     """Where one import goes: `internal` (a repo file), `external` (an npm package),
@@ -134,27 +138,15 @@ def _below(file: str, root: str) -> bool:
 def build_model(facts: dict[str, Any], project: str, source_root: str | None = None) -> Model:
     """The model of one TypeScript project; `source_root` (relative to the repo) is
     found with `find_source_root` when not given, and files outside it are left out."""
-    files = {
-        f["file"]: f
-        for f in facts["files"]
-        if not ROOT_CONFIG.match(f["file"]) and not f["file"].startswith(OUTSIDE)
-    }
+    files = {f["file"]: f for f in facts["files"] if _is_own(f["file"])}
     targets = {
         (file, index): classify(fact)
         for file, entry in files.items()
         for index, fact in enumerate(entry["imports"])
     }
-    internal = set(files) | {
-        t.name
-        for t in targets.values()
-        if t.kind == "internal" and t.name and not ROOT_CONFIG.match(t.name)
-    }
+    internal = set(files) | _reached_files(targets.values())
     root = find_source_root(internal) if source_root is None else source_root.strip(SEP)
-    ids = {
-        file: f"{project}{SEP}{file[len(root) + 1 :] if root else file}"
-        for file in sorted(internal)
-        if _below(file, root)
-    }
+    ids = _ids(internal, project, root)
     imports, warnings = _imports(files, targets, ids, project)
     externals = sorted({i.imported for i in imports} - set(ids.values()))
     return Model(
@@ -165,6 +157,25 @@ def build_model(facts: dict[str, Any], project: str, source_root: str | None = N
         warnings=tuple(sorted(warnings, key=lambda w: (w.module, w.line))),
         separator=SEP,
     )
+
+
+def _is_own(file: str) -> bool:
+    return not ROOT_CONFIG.match(file) and not file.startswith(OUTSIDE)
+
+
+def _reached_files(targets: Iterable[Target]) -> set[str]:
+    """The repo's own files that an import reaches, read or not."""
+    names = {t.name for t in targets if t.kind == "internal" and t.name}
+    return {name for name in names if not ROOT_CONFIG.match(name)}
+
+
+def _ids(files: Iterable[str], project: str, root: str) -> dict[str, str]:
+    """Each file below `root` with its id: the project, then its path below `root`."""
+    return {
+        file: f"{project}{SEP}{file[len(root) + 1 :] if root else file}"
+        for file in sorted(files)
+        if _below(file, root)
+    }
 
 
 def _tree(project: str, ids: dict[str, str], files: dict[str, Any]) -> list[Node]:
@@ -185,11 +196,15 @@ def _imports(files, targets, ids, project) -> tuple[list[Import], list[Extractio
         importer = ids[file]
         for index, fact in enumerate(files[file]["imports"]):
             target = targets[(file, index)]
-            if target.kind in ("dynamic", "unresolved"):
-                kind = "dynamic_import" if target.kind == "dynamic" else "unresolved_import"
+            if target.kind in WARNED:
                 warnings.append(
                     ExtractionWarning(
-                        kind, importer, file, fact["line"], fact["text"], fact["specifier"]
+                        WARNED[target.kind],
+                        importer,
+                        file,
+                        fact["line"],
+                        fact["text"],
+                        fact["specifier"],
                     )
                 )
                 continue

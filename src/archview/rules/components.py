@@ -65,7 +65,7 @@ class ComponentMap:
         ]
         if not hits:
             return None
-        best = max(score for score, _ in hits)
+        best, _ = max(hits)
         return min(name for score, name in hits if score == best)
 
     def _default(self, module: str) -> str | None:

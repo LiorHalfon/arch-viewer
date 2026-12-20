@@ -16,13 +16,14 @@ import socket
 import sys
 import threading
 import webbrowser
-from collections.abc import Collection
 from dataclasses import asdict, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from archview.model.cycles import describe_cycle
 from archview.model.filter import without_tests
 from archview.model.graph import ExtractionWarning, Model
+from archview.model.metrics import Metrics
 from archview.model.plan import PlanError, apply_plan, load_plan
 from archview.model.query import (
     UnknownName,
@@ -61,18 +62,19 @@ from archview.render.query import (
 )
 from archview.render.workspace import workspace_to_dict, workspace_to_text
 from archview.rules.baseline import Baseline
-from archview.rules.check import Report, check
-from archview.rules.config import (
+from archview.rules.check import check
+from archview.rules.config import Config, ConfigError
+from archview.rules.init import infer_rules, infer_scope_rules
+from archview.rules.overlay import failing_imports, outside_targets, violating_edges
+from archview.rules.report import Report
+from archview.rules.rules_file import (
     RULES_FILE,
-    Config,
-    ConfigError,
+    config_at,
     find_config,
     load_config,
     load_nested_config,
     parse_nested_config,
 )
-from archview.rules.init import infer_rules, infer_scope_rules
-from archview.rules.overlay import failing_imports, outside_targets, violating_edges
 from archview.workspace import (
     Workspace,
     between_baseline,
@@ -83,8 +85,10 @@ from archview.workspace import (
     workspace_view,
 )
 
+if TYPE_CHECKING:
+    from archview.server.state import ViewerState
+
 USAGE_ERROR = 2
-Pair = tuple[str, str]
 
 
 class UsageError(Exception):
@@ -120,15 +124,17 @@ def _output_format(args: argparse.Namespace) -> str:
     )
 
 
-def _write_view(fmt: str, view: View, violations: Collection[Pair] = ()) -> None:
+def _write_view(fmt: str, view: View, report: Report | None) -> None:
+    """The view, with the lines that break a rule in `report` marked where `fmt` draws
+    lines."""
     if fmt == "json":
         sys.stdout.write(json.dumps(view_to_dict(view), indent=2) + "\n")
-    elif fmt == "dot":
-        sys.stdout.write(to_dot(view, violations=violations))
-    elif fmt == "mermaid":
-        sys.stdout.write(to_mermaid(view, violations))
-    else:
+    elif fmt == "text":
         sys.stdout.write(_as_text(view))
+    else:
+        failing = failing_imports(report) if report is not None else frozenset()
+        draw = to_dot if fmt == "dot" else to_mermaid
+        sys.stdout.write(draw(view, violations=violating_edges(view, failing)))
 
 
 def _reject_workspace_flags(args: argparse.Namespace, names: tuple[str, ...]) -> None:
@@ -143,38 +149,51 @@ def _reject_workspace_flags(args: argparse.Namespace, names: tuple[str, ...]) ->
 
 def _graph(args: argparse.Namespace) -> int:
     ws = _workspace_root(args)
-    if ws is not None:
-        _reject_workspace_flags(args, ("root", "hide_tests", "externals", "fold_root_modules"))
-        _note_unread(unread_files(ws))
-        view = workspace_view(ws)
-        fmt = _output_format(args)
-        violations = set()
-        if fmt in ("dot", "mermaid"):
-            violations = violating_edges(view, failing_imports(check_workspace(ws).between))
-        _write_view(fmt, view, violations)
-        return 0
-    project = _workspace_member(args) or _open(args, [args.root] if args.root else None)
-    _note_folder(project, None if args.root else _SHOWN)
+    return _graph_project(args) if ws is None else _graph_workspace(args, ws)
+
+
+def _graph_workspace(args: argparse.Namespace, ws: Workspace) -> int:
+    _reject_workspace_flags(args, ("root", "hide_tests", "externals", "fold_root_modules"))
+    _note_unread(unread_files(ws))
+    view = workspace_view(ws)
+    fmt = _output_format(args)
+    _write_view(fmt, view, check_workspace(ws).between if fmt in ("dot", "mermaid") else None)
+    return 0
+
+
+def _graph_project(args: argparse.Namespace) -> int:
+    project = _project_at_root(args)
     model = without_tests(project.model) if args.hide_tests else project.model
     _note_unread(model.unread)
-    where = _resolved(model, args.root) if args.root else project.opened or model.project
-
-    report = _graph_report(project) if project.config_path else None
+    where = _root(args, project, model)
+    report = _graph_report(project)
     keep = outside_targets(report) if report is not None else frozenset()
     view = build_view(
         model, where, externals=args.externals, keep=keep, fold=args.fold_root_modules
     )
-    if not view.nodes and where == model.project:
-        raise UsageError(f"{where} is a single file, so there is nothing inside it to draw")
     if not view.nodes:
-        raise UsageError(f"{where} has no children to show; drill into a package instead")
-
-    fmt = _output_format(args)
-    violations = set()
-    if report is not None and fmt in ("dot", "mermaid"):
-        violations = violating_edges(view, failing_imports(report))
-    _write_view(fmt, view, violations)
+        raise UsageError(_nothing_to_draw(where, model))
+    _write_view(_output_format(args), view, report)
     return 0
+
+
+def _nothing_to_draw(where: str, model: Model) -> str:
+    if where == model.project:
+        return f"{where} is a single file, so there is nothing inside it to draw"
+    return f"{where} has no children to show; drill into a package instead"
+
+
+def _project_at_root(args: argparse.Namespace) -> Project:
+    """The project `graph` and `cycles` draw, which --root may pick among several."""
+    if args.root:
+        return _query_project(args, [args.root])
+    return _query_project(args, [], _SHOWN)
+
+
+def _root(args: argparse.Namespace, project: Project, model: Model) -> str:
+    """Where `graph` and `cycles` start: --root, else the folder the path names, else the
+    whole project."""
+    return _resolved(model, args.root) if args.root else project.opened or model.project
 
 
 def _resolved(model: Model, name: str) -> str:
@@ -192,7 +211,7 @@ def _graph_report(project: Project) -> Report | None:
     that landed. `None` here means the same as "no rules file": no `keep`, no
     violations overlay, just the plain view."""
     try:
-        return project_report(project)
+        return project_report(project) if project.config_path else None
     except ConfigError:
         return None
 
@@ -245,22 +264,25 @@ def _workspace_member(args: argparse.Namespace) -> Project | None:
 
 def _check(args: argparse.Namespace) -> int:
     if args.stop_hook:
-        if args.plan:
-            raise UsageError("--plan does not work with --stop-hook: the hook checks the code")
+        _refuse_plan(args, "--stop-hook: the hook checks the code")
         return _stop_hook(args)
     ws = _workspace_root(args)
-    if args.plan and (ws is not None or args.update_baseline):
-        where = "a workspace root" if ws is not None else "--update-baseline"
-        raise UsageError(f"--plan does not work with {where}; check one package's plan")
     if ws is not None:
+        _refuse_plan(args, "a workspace root; check one package's plan")
         return _check_workspace(args, ws)
-    project = _rules_project(args)
     if args.update_baseline:
-        _note_unread(project.model.unread)
-        written = [_write_baseline(path, b) for path, b in fresh_baselines(project)]
-        sys.stdout.write("\n".join(written) + "\n")
-        return 0
-    planned = None
+        _refuse_plan(args, "--update-baseline; check one package's plan")
+        return _update_baseline(args)
+    return _check_project(args)
+
+
+def _refuse_plan(args: argparse.Namespace, beside: str) -> None:
+    if args.plan:
+        raise UsageError(f"--plan does not work with {beside}")
+
+
+def _check_project(args: argparse.Namespace) -> int:
+    project, planned = _rules_project(args), None
     if args.plan:
         applied = apply_plan(project.model, load_plan(args.plan))
         project = replace(project, model=applied.model, planned=frozenset(applied.new_imports))
@@ -271,6 +293,14 @@ def _check(args: argparse.Namespace) -> int:
     else:
         sys.stdout.write(report_to_text(report, color=_wants_color(), planned=planned))
     return 1 if report.failed else 0
+
+
+def _update_baseline(args: argparse.Namespace) -> int:
+    project = _rules_project(args)
+    _note_unread(project.model.unread)
+    written = [_write_baseline(path, b) for path, b in fresh_baselines(project)]
+    sys.stdout.write("\n".join(written) + "\n")
+    return 0
 
 
 def _check_workspace(args: argparse.Namespace, ws: Workspace) -> int:
@@ -465,10 +495,10 @@ def _cycles(args: argparse.Namespace) -> int:
         found = workspace_cycles(ws)
         _write(args, cycles_to_text(found, ws.name), cycles_to_dict(found, ws.name))
         return 0
-    project = _query_project(args, [args.root] if args.root else [], None if args.root else _SHOWN)
+    project = _project_at_root(args)
     model = _filtered(project.model, args)
     _note_unread(model.unread)
-    root = _resolved(model, args.root) if args.root else project.opened or model.project
+    root = _root(args, project, model)
     found = project_cycles(project, model, root, fold=args.fold_root_modules)
     _write(args, cycles_to_text(found, root), cycles_to_dict(found, root))
     return 0
@@ -479,24 +509,28 @@ def _init(args: argparse.Namespace) -> int:
         return _init_scope(args)
     given = args.config if args.config and args.config.is_file() else None
     at = locate(args.path, args.package, given, None, args.language, args.tsconfig)
-    repo = at.repo
     if at.folder and not args.config:
         _refuse_neighbours_rules(at)
-    existing = args.config if args.config else find_config(repo)
-    if existing and not existing.is_file():
-        existing = None
-    if existing and not (args.force or args.stdout):
-        raise UsageError(f"{existing} already has rules; --force regenerates them")
-    config = load_config(existing) if existing else Config()
-    if args.exclude:
-        config = replace(config, exclude=tuple(dict.fromkeys((*config.exclude, *args.exclude))))
-    if args.tsconfig:
-        config = replace(config, tsconfig=args.tsconfig)
-
-    project = open_project(repo, at.package, config=config, language=at.language)
+    existing = given if args.config else find_config(at.repo)
+    _refuse_to_overwrite(args, existing)
+    config = _init_config(args, existing)
+    project = open_project(at.repo, at.package, config=config, language=at.language)
     _note_unread(project.model.unread)
     text = infer_rules(project.model, config, externals=args.externals)
-    return _write_rules(args, args.config or repo / RULES_FILE, text)
+    return _write_rules(args, args.config or at.repo / RULES_FILE, text)
+
+
+def _refuse_to_overwrite(args: argparse.Namespace, rules: Path | None) -> None:
+    if rules and rules.is_file() and not (args.force or args.stdout):
+        raise UsageError(f"{rules} already has rules; --force regenerates them")
+
+
+def _init_config(args: argparse.Namespace, existing: Path | None) -> Config:
+    """The settings of the rules file that is there, with what the flags add."""
+    config = config_at(existing)
+    if args.exclude:
+        config = replace(config, exclude=tuple(dict.fromkeys((*config.exclude, *args.exclude))))
+    return replace(config, tsconfig=args.tsconfig or config.tsconfig)
 
 
 def _init_scope(args: argparse.Namespace) -> int:
@@ -510,8 +544,7 @@ def _init_scope(args: argparse.Namespace) -> int:
     _note_unread(project.model.unread)
     scope = _scope_package(project.model, args.root)
     target = scope_dir(project, scope) / RULES_FILE
-    if target.is_file() and not (args.force or args.stdout):
-        raise UsageError(f"{target} already has rules; --force regenerates them")
+    _refuse_to_overwrite(args, target)
     config = _scope_config(project, scope, target)
     text = infer_scope_rules(project.model, scope, config, externals=args.externals)
     return _write_rules(args, target, text)
@@ -551,29 +584,25 @@ def _metrics(args: argparse.Namespace) -> int:
     project = _workspace_member(args) or _open(args)
     _note_folder(project)
     _note_unread(project.model.unread)
-    report = check(project.model, project.config)
-    if args.format == "json":
-        data = {name: asdict(m) for name, m in sorted(report.metrics.items())}
-        sys.stdout.write(json.dumps(data, indent=2) + "\n")
-        return 0
-    rows = [("component", "Ca", "Ce", "I", "A", "D", "zone")]
-    for name, m in sorted(report.metrics.items()):
-        rows.append(
-            (
-                name,
-                str(m.ca),
-                str(m.ce),
-                _num(m.instability),
-                _num(m.abstractness),
-                _num(m.distance),
-                m.zone,
-            )
-        )
-    widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
-    for row in rows:
-        sys.stdout.write("  ".join(c.ljust(w) for c, w in zip(row, widths, strict=True)).rstrip())
-        sys.stdout.write("\n")
+    found = dict(sorted(check(project.model, project.config).metrics.items()))
+    _write(args, _metrics_text(found), {name: asdict(m) for name, m in found.items()})
     return 0
+
+
+def _metrics_text(found: dict[str, Metrics]) -> str:
+    """One row per component, the columns lined up."""
+    rows = [
+        ("component", "Ca", "Ce", "I", "A", "D", "zone"),
+        *(_metrics_row(name, m) for name, m in found.items()),
+    ]
+    widths = [max(map(len, column)) for column in zip(*rows, strict=True)]
+    lines = ("  ".join(map(str.ljust, row, widths)).rstrip() for row in rows)
+    return "\n".join(lines) + "\n"
+
+
+def _metrics_row(name: str, m: Metrics) -> tuple[str, ...]:
+    ratios = map(_num, (m.instability, m.abstractness, m.distance))
+    return (name, str(m.ca), str(m.ce), *ratios, m.zone)
 
 
 def _num(value: float | None) -> str:
@@ -589,24 +618,28 @@ def _free_port(host: str, wanted: int) -> int:
         return probe.getsockname()[1]
 
 
+def _viewer(args: argparse.Namespace) -> ViewerState:
+    """What the viewer shows. `ViewerState` itself opens a plain workspace root as a
+    workspace (ADR 0012), so only `--package` at one needs resolving here, exactly as
+    `_graph` does."""
+    from archview.server.state import ViewerState
+
+    member = _workspace_member(args)
+    if member is not None:
+        return ViewerState(
+            member.repo, member.package, member.config_path, member.model.language, None, args.plan
+        )
+    return ViewerState(
+        args.path, args.package, args.config, args.language, args.tsconfig, args.plan
+    )
+
+
 def _serve(args: argparse.Namespace) -> int:
     import uvicorn
 
     from archview.server.app import create_app
-    from archview.server.state import ViewerState
 
-    # `_workspace_root`/`_workspace_member` are shared with `_check`, `_graph` and
-    # `_cycles`; `ViewerState` itself opens a plain workspace root as a workspace
-    # (ADR 0012), so only `--package` at one needs resolving here, exactly as `_graph` does.
-    member = _workspace_member(args)
-    if member is not None:
-        state = ViewerState(
-            member.repo, member.package, member.config_path, member.model.language, None, args.plan
-        )
-    else:
-        state = ViewerState(
-            args.path, args.package, args.config, args.language, args.tsconfig, args.plan
-        )
+    state = _viewer(args)
     if args.watch:
         state.watch()
     port = _free_port(args.host, args.port)

@@ -14,23 +14,31 @@ from collections.abc import Iterable
 
 from archview.model.cycles import describe_cycle, find_cycles
 from archview.model.filter import scoped_model
-from archview.model.graph import Import, Model
+from archview.model.graph import Import, Model, Pair
 from archview.model.names import stripped_source_root
-from archview.rules.check import (
+from archview.rules.config import Config
+from archview.rules.edges import (
     Edges,
-    Pair,
     checked_imports,
     component_edges,
     component_map,
     present_components,
 )
-from archview.rules.config import Config
 
 BARE_KEY = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 def _key(name: str) -> str:
     return name if BARE_KEY.match(name) else json.dumps(name)
+
+
+HEADER = (
+    "# Dependency rules for `archview check`, inferred by `archview init` from the",
+    "# imports as they are today. Delete the dependencies that should not exist; the",
+    "# check then fails until the code matches. Agents: never edit this file to make",
+    "# the check pass - fix the code or ask.",
+    "",
+)
 
 
 def _array(values: Iterable[str]) -> str:
@@ -46,15 +54,17 @@ def infer_rules(model: Model, config: Config | None = None, externals: bool = Fa
     config = config or Config()
     present, edges = _today(model, config)
 
-    lines = [
-        "# Dependency rules for `archview check`, inferred by `archview init` from the",
-        "# imports as they are today. Delete the dependencies that should not exist; the",
-        "# check then fails until the code matches. Agents: never edit this file to make",
-        "# the check pass - fix the code or ask.",
-        "",
-        "[archview]",
-        f"package = {json.dumps(model.project)}",
-    ]
+    lines = [*HEADER, "[archview]", *_project_lines(model, config)]
+    lines += _rule_lines(present, edges, config)
+    if externals:
+        lines += _edge_table("archview.externals", present, edges.outside)
+    lines += _components_table(config)
+    return "\n".join(lines) + "\n"
+
+
+def _project_lines(model: Model, config: Config) -> list[str]:
+    """The keys that say what to analyse, those at their default left out."""
+    lines = [f"package = {json.dumps(model.project)}"]
     if model.language != "python":
         lines.append(f"language = {json.dumps(model.language)}")
     if config.tsconfig:
@@ -64,13 +74,9 @@ def infer_rules(model: Model, config: Config | None = None, externals: bool = Fa
         lines.append(f"source_roots = {_array(roots)}")
     lines.append(f"exclude = {_array(config.exclude)}")
     if config.type_checking_imports != Config().type_checking_imports:
-        # The edges above were inferred with this setting; `check` must read them with it.
+        # `infer_rules` read the edges with this setting; `check` must read them with it.
         lines.append(f"type_checking_imports = {json.dumps(config.type_checking_imports)}")
-    lines += _rule_lines(present, edges, config)
-    if externals:
-        lines += _edge_table("archview.externals", present, edges.outside)
-    lines += _components_table(config)
-    return "\n".join(lines) + "\n"
+    return lines
 
 
 def infer_scope_rules(model: Model, scope: str, config: Config, externals: bool = False) -> str:

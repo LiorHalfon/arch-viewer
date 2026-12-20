@@ -1,5 +1,5 @@
 """The main direction of a view: which lines point up inside a tangle, and which lines
-carry the rest of the picture (requirement A8, ADR 0038).
+carry the rest of the picture (requirement A8, ADR 0040).
 
 A tangle is a group of boxes that import each other in circles. Inside it, the lines
 that point up are the ones to draw in red. Every other line that is not already
@@ -14,10 +14,10 @@ from dataclasses import dataclass
 import networkx as nx
 
 from archview.model.cycles import digraph, find_cycles
-from archview.model.graph import Import
+from archview.model.graph import Import, Pair
 
-Pair = tuple[str, str]
 Lines = Mapping[Pair, Sequence[Import]]
+Ties = dict[str, dict[str, int]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,12 +76,7 @@ def _against(members: tuple[str, ...], lines: Lines, planned: Collection[Import]
     """In stages, and no stage changes what a stronger one settled: the imports that run
     decide the order, then type-only and planned ones go up only if they close a loop."""
     runs, typing, later = _by_strength(lines, planned)
-    up: dict[Pair, int] = {}
-    for tangle in find_cycles(members, runs):
-        place = {name: i for i, name in enumerate(_order(tangle, runs))}
-        up |= {
-            p: n for p, n in runs.items() if set(p) <= place.keys() and place[p[0]] > place[p[1]]
-        }
+    up = _uphill(members, runs)
     down = digraph(members, runs.keys() - up.keys())
     against: set[Pair] = set()
     for stage in (up, typing, later):
@@ -94,32 +89,55 @@ def _against(members: tuple[str, ...], lines: Lines, planned: Collection[Import]
     return against
 
 
+def _uphill(members: tuple[str, ...], runs: Mapping[Pair, int]) -> dict[Pair, int]:
+    """The lines that go up once each tangle's boxes are in order."""
+    up: dict[Pair, int] = {}
+    for tangle in find_cycles(members, runs):
+        place = {name: i for i, name in enumerate(_order(tangle, runs))}
+        up |= {
+            p: n for p, n in runs.items() if set(p) <= place.keys() and place[p[0]] > place[p[1]]
+        }
+    return up
+
+
 def _order(members: tuple[str, ...], weights: Mapping[Pair, int]) -> list[str]:
     """Boxes nothing here needs go to the bottom, boxes nothing here uses to the top, and
     when neither is left, the one that imports most more than it is imported."""
-    out: dict[str, dict[str, int]] = {m: {} for m in members}
-    into: dict[str, dict[str, int]] = {m: {} for m in members}
-    for (a, b), n in weights.items():
-        if a in out and b in out:
-            out[a][b] = into[b][a] = n
+    out, into = _ties(members, weights)
     rest = sorted(members, reverse=True)
     top: list[str] = []
     bottom: list[str] = []
     while rest:
-        left = set(rest)
-        leaving = {m: sum(n for t, n in out[m].items() if t in left) for m in rest}
-        coming = {m: sum(n for s, n in into[m].items() if s in left) for m in rest}
-        sink = next((m for m in rest if not leaving[m]), None)
-        pick = sink or next((m for m in rest if not coming[m]), None)
-        pick = pick or max(rest, key=lambda m: leaving[m] - coming[m])
-        (bottom if sink else top).append(pick)
+        leaving, coming = _counted(rest, out), _counted(rest, into)
+        needs_nothing = next((m for m in rest if not leaving[m]), None)
+        pick = needs_nothing or _next_on_top(rest, leaving, coming)
+        (bottom if needs_nothing else top).append(pick)
         rest.remove(pick)
     return _improved([*top, *reversed(bottom)], out, into)
 
 
-def _improved(
-    order: list[str], out: dict[str, dict[str, int]], into: dict[str, dict[str, int]]
-) -> list[str]:
+def _ties(members: tuple[str, ...], weights: Mapping[Pair, int]) -> tuple[Ties, Ties]:
+    """How many imports each member makes of each other one, and how many it gets."""
+    out: Ties = {m: {} for m in members}
+    into: Ties = {m: {} for m in members}
+    for (a, b), n in weights.items():
+        if a in out and b in out:
+            out[a][b] = into[b][a] = n
+    return out, into
+
+
+def _counted(rest: list[str], ties: Ties) -> dict[str, int]:
+    """The imports between each box in `rest` and the others in it."""
+    left = set(rest)
+    return {m: sum(n for other, n in ties[m].items() if other in left) for m in rest}
+
+
+def _next_on_top(rest: list[str], leaving: dict[str, int], coming: dict[str, int]) -> str:
+    unused = next((m for m in rest if not coming[m]), None)
+    return unused or max(rest, key=lambda m: leaving[m] - coming[m])
+
+
+def _improved(order: list[str], out: Ties, into: Ties) -> list[str]:
     """Move one box at a time to where the fewest imports go up, until no move helps."""
     moved = True
     while moved:

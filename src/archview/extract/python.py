@@ -19,6 +19,7 @@ from archview.extract.readable import Unread
 from archview.model.graph import UNREADABLE_FILE, ExtractionWarning, Import, Kind, Model, Node
 
 STDLIB = frozenset(sys.stdlib_module_names) | {"__future__"}
+NOT_READ = FileFacts()  # for an outside package, or a file that cannot be read
 
 
 def _source_file(module: str, source_root: Path, relative_to: Path) -> str | None:
@@ -50,10 +51,13 @@ def _kind(module: str, roots: frozenset[str], graph: grimp.ImportGraph) -> Kind:
     return "package" if graph.find_children(module) else "module"
 
 
-def _facts(files: dict[str, str | None], base: Path) -> dict[str, FileFacts]:
+def _facts(
+    files: dict[str, str | None], unread: tuple[Unread, ...], base: Path
+) -> dict[str, FileFacts]:
+    left_out = {u.module for u in unread}
     facts = {}
     for module, file in files.items():
-        if file is not None:
+        if file is not None and module not in left_out:
             facts[module] = scan((base / file).read_text(errors="replace"))
     return facts
 
@@ -88,25 +92,27 @@ def build_model(
         m: _source_file(m, roots[m.split(".")[0]], base) if _is_internal(m, names) else None
         for m in modules
     }
-    left_out = {u.module for u in unread}
-    facts = _facts({m: file for m, file in files.items() if m not in left_out}, base)
+    facts = _facts(files, unread, base)
 
     nodes = tuple(
-        Node(
-            id=module,
-            parent=(module.rpartition(".")[0] or None) if _is_internal(module, names) else None,
-            kind=_kind(module, names, graph),
-            file=files[module],
-            abstract=module in facts and facts[module].abstract,
-            bare=module in facts and _is_bare(files[module], facts[module]),
-        )
-        for module in modules
+        _node(m, _kind(m, names, graph), files[m], facts.get(m, NOT_READ)) for m in modules
     )
     return Model(
         project=package,
         nodes=nodes,
         imports=_imports(graph, names, files, facts),
         warnings=_warnings(names, files, facts, unread, base),
+    )
+
+
+def _node(module: str, kind: Kind, file: str | None, facts: FileFacts) -> Node:
+    return Node(
+        id=module,
+        parent=None if kind == "external" else module.rpartition(".")[0] or None,
+        kind=kind,
+        file=file,
+        abstract=facts.abstract,
+        bare=_is_bare(file, facts),
     )
 
 

@@ -11,10 +11,11 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, replace
+from itertools import compress
 from pathlib import Path
 
-from archview.rules.check import Notice, Problem, Report
 from archview.rules.config import ConfigError
+from archview.rules.report import Notice, Problem, Report
 
 BASELINE_FILE = "archview-baseline.json"
 FORMAT = 1
@@ -74,14 +75,23 @@ def _apply(problem: Problem, baseline: Baseline) -> tuple[Problem, set[tuple[str
         used = _covering(problem, baseline)
         return (replace(problem, fails=False, baselined=1) if used else problem), used
     fingerprints = _fingerprints(problem)
-    used = {fp for fp in fingerprints if fp in baseline.entries}
-    kept = [n for n, fp in enumerate(fingerprints) if fp not in used]
-    new = tuple(problem.imports[n] for n in kept)
-    if not new:
-        return replace(problem, fails=False, baselined=len(problem.imports)), used
-    baselined = len(problem.imports) - len(new)
-    chains = tuple(problem.chains[n] for n in kept) if problem.chains else ()
-    return replace(problem, imports=new, chains=chains, count=len(new), baselined=baselined), used
+    known = [fp in baseline.entries for fp in fingerprints]
+    used = set(compress(fingerprints, known))
+    if all(known):
+        return replace(problem, fails=False, baselined=len(known)), used
+    return _new_imports_only(problem, known), used
+
+
+def _new_imports_only(problem: Problem, known: list[bool]) -> Problem:
+    """The problem without the imports the baseline knows, and the chains they start."""
+    new = [not k for k in known]
+    return replace(
+        problem,
+        imports=tuple(compress(problem.imports, new)),
+        chains=tuple(compress(problem.chains, new)),
+        count=sum(new),
+        baselined=sum(known),
+    )
 
 
 def apply_baseline(report: Report, baseline: Baseline, name: str = BASELINE_FILE) -> Report:

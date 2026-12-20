@@ -5,9 +5,10 @@ from dataclasses import replace
 import pytest
 
 from archview.model.graph import Import, Model, Node
-from archview.rules.check import check, component_map
+from archview.rules.check import check
 from archview.rules.components import ComponentMap
 from archview.rules.config import ALL, Config, ConfigError, Exemption, Forbidden
+from archview.rules.edges import component_map
 from archview.rules.init import infer_rules, infer_scope_rules
 from tests.builders import model, model_with_external
 from tests.test_rules_scopes import M as SCOPED
@@ -399,3 +400,11 @@ def test_uses_the_pyproject_table_name_in_rules():
     report = check(m, Config(table="tool.archview", allowed={"a": (), "b": ()}))
 
     assert report.problems[0].rule == "tool.archview.allowed.a"
+
+
+def test_init_keeps_the_tsconfig_it_read_the_code_with():
+    web = model(("web/a.ts", "web/b.ts"), sep="/")
+
+    text = infer_rules(web, Config(tsconfig="tsconfig.app.json"))
+
+    assert 'tsconfig = "tsconfig.app.json"' in text
