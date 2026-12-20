@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Collection
 
+from archview.model.graph import Pair
 from archview.model.view import View, ViewEdge, ViewNode
 
 HEADER = [
@@ -26,7 +27,6 @@ HEADER = [
 ABSTRACT_FILL = "#dcefd9"
 PLANNED = "#7048e8"
 REMOVING = "#b0b8c0"
-Pair = tuple[str, str]
 
 
 def _label(node: ViewNode, tangled: bool) -> str:

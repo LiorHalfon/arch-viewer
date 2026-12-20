@@ -1,0 +1,47 @@
+# Dependency rules between the children of archview.rules, inferred by
+# `archview init --root` from the imports as they are today. Imports that leave
+# archview.rules are checked by the rules above it, not here. Delete the
+# dependencies that should not exist; the check then fails until the code matches.
+# Agents: never edit this file to make the check pass - fix the code or ask.
+
+[archview]
+fail_on_violations = true
+fail_on_cycles = true
+
+[archview.allowed]
+baseline = ["config", "report"]
+check = ["components", "config", "edges", "indirect", "notices", "problems", "qualified", "refused", "report", "why"]
+components = []
+config = []
+edges = ["components", "config"]
+indirect = ["components", "config", "edges", "qualified", "report"]
+init = ["config", "edges"]
+notices = ["components", "config", "edges", "qualified", "report"]
+overlay = ["report"]
+problems = ["config", "edges", "qualified", "report"]
+qualified = ["components", "config"]
+refused = ["components", "config", "edges", "qualified"]
+report = []
+rules_file = ["config"]
+scopes = ["check", "config", "qualified", "report"]
+why = ["qualified", "report"]
+
+# Each module's one reason to change (ADR 0031). `config` is what comes in and `report`
+# what goes out, both plain data, so they import nothing here (ADR 0039).
+[archview.change_reason]
+baseline = "when how known problems are recorded and matched changes"
+check = "when what one project's check covers changes, its metrics and zones included"
+components = "when how a module is placed in a component changes"
+config = "when what a rules file can say changes"
+edges = "when which imports the rules see, or how they are grouped, changes"
+indirect = "when what a rule with indirect = true means changes"
+init = "when the starter rules file we write changes"
+notices = "when what a check says it did not check, or that does nothing, changes"
+overlay = "when how broken rules are marked on a view changes"
+problems = "when what a rule between two components means, or the advice on a broken one, changes"
+qualified = "when how a rule names a part of a component changes"
+refused = "when we learn of another rule that could never fire"
+report = "when what a check can report changes"
+rules_file = "when how a rules file is found, read or validated changes"
+scopes = "when how a nested rules file is checked changes"
+why = "when how a broken rule is explained changes"

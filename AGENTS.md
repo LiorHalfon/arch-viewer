@@ -15,8 +15,8 @@ a declared dependency structure.
   a file that cannot be read is left out and named (0034).
 - `model/` builds views, cycles, layers, metrics and the agent queries (ADRs 0003, 0008,
   0009), and applies a plan of components and imports not built yet (ADR 0025).
-- `rules/` is the checker (ADR 0006), with layers, zones and a baseline: `check.py` holds the
-  imports against the rules, `notices.py` says what was not checked (0038). Rules can name a
+- `rules/` is the checker (ADR 0006), with layers, zones and a baseline. Its own
+  `archview.toml` says what each module is for and may import (0039). Rules can name a
   package outside the project (0011) and reach test code, exceptions can cover type-only
   imports (0015), rules files can sit inside sub-packages (0016, 0021), and a rule can
   name part of a component (0018, 0020) or follow indirect imports (0035). `check` says

@@ -50,7 +50,7 @@ from archview.render.check import report_to_dict
 from archview.render.dot import to_dot
 from archview.render.mermaid import to_mermaid
 from archview.render.workspace import workspace_to_dict
-from archview.rules.config import ConfigError, find_config, load_config
+from archview.rules.config import ConfigError
 from archview.rules.overlay import (
     BrokenRule,
     ImportKey,
@@ -60,6 +60,7 @@ from archview.rules.overlay import (
     violating_edges,
 )
 from archview.rules.report import Report, WorkspaceReport
+from archview.rules.rules_file import find_config, load_config
 from archview.workspace import Workspace, check_workspace, open_workspace, workspace_view
 
 POLL_SECONDS = 1.0

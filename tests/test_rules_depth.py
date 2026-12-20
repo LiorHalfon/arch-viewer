@@ -7,7 +7,8 @@ import pytest
 from archview.model.graph import Import, Model, Node
 from archview.rules.baseline import apply_baseline, baseline_of, load_baseline
 from archview.rules.check import check
-from archview.rules.config import Config, ConfigError, Exemption, MetricRules, parse_config
+from archview.rules.config import Config, ConfigError, Exemption, MetricRules
+from archview.rules.rules_file import parse_config
 from tests.builders import model
 
 

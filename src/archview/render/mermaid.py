@@ -5,9 +5,9 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Collection
 
+from archview.model.graph import Pair
 from archview.model.view import View, ViewEdge, ViewNode
 
-Pair = tuple[str, str]
 CLASSES = [
     "  classDef cycle stroke:#d62828,color:#d62828,stroke-width:2px",
     "  classDef abstract fill:#dcefd9",

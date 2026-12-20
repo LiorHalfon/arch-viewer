@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 Kind = Literal["package", "module", "external"]
+# What a line in a view or a rule connects: the importing name, then the imported one.
+Pair = tuple[str, str]
 
 
 @dataclass(frozen=True, slots=True)

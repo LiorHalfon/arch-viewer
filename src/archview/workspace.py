@@ -21,34 +21,29 @@ from pathlib import Path
 
 from archview.extract.siblings import resolve_targets
 from archview.model.cycles import components, find_cycles
-from archview.model.graph import ExtractionWarning, Import, Model
+from archview.model.graph import ExtractionWarning, Import, Model, Pair
 from archview.model.layers import assign_layers
 from archview.model.metrics import DEFAULT_THRESHOLD
 from archview.model.query import Cycle, _cycle
 from archview.model.view import View, ViewEdge, ViewNode
 from archview.project import Project, open_project, package_dir, project_report, rules_files
 from archview.rules.baseline import Baseline, apply_baseline, baseline_of, load_baseline
-from archview.rules.check import (
-    _cycle_problems,
-    _forbidden,
-    _rule_problems,
-    explained,
-    not_allowed_part,
-)
 from archview.rules.config import (
     ALL_COMPONENTS,
-    RULES_FILE,
     Config,
     ConfigError,
     Forbidden,
     WorkspaceRules,
-    _read_toml,
-    config_at,
-    find_config,
     grants,
 )
 from archview.rules.edges import Edges, checked_imports, component_edges, component_map, exemption
 from archview.rules.notices import no_change_reason, unchecked
+from archview.rules.problems import (
+    cycle_problems,
+    forbidden_problem,
+    not_allowed_part,
+    rule_problems,
+)
 from archview.rules.qualified import (
     SEP,
     admitted,
@@ -58,7 +53,9 @@ from archview.rules.qualified import (
     whole,
     widened,
 )
-from archview.rules.report import Notice, Pair, Problem, Report, WorkspaceReport
+from archview.rules.report import Notice, Problem, Report, WorkspaceReport
+from archview.rules.rules_file import RULES_FILE, config_at, find_config, read_toml
+from archview.rules.why import explained
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,7 +134,7 @@ def _root_table(path: Path, table: str) -> dict:
     """The raw table `table` names (e.g. "archview" or "tool.archview") in `path`,
     parsed but not validated - so a rejected key can still be seen before `Config`
     would ever carry it."""
-    data = _read_toml(path)
+    data = read_toml(path)
     for key in table.split("."):
         value = data.get(key)
         if not isinstance(value, dict):
@@ -426,8 +423,8 @@ def _check_between(ws: Workspace) -> Report:
     problems = explained(
         [
             *banned,
-            *_rule_problems(edges, present, _package_level(plain, rules)),
-            *_cycle_problems(cross.by_package, present, config),
+            *rule_problems(edges, present, _package_level(plain, rules)),
+            *cycle_problems(cross.by_package, present, config),
             *_component_problems(_without(cross.by_component, caught), ws, rules, config),
         ],
         rules.change_reason,
@@ -483,7 +480,7 @@ def _part_forbidden(
         hits = _caught_by(rule, _without(cross.by_package, caught), reached, ws)
         for (source, target), imports in sorted(hits.items()):
             problems.append(
-                _forbidden(source, target, imports, rule_name, config.fail_on_violations)
+                forbidden_problem(source, target, imports, rule_name, config.fail_on_violations)
             )
             caught.update(imports)
     return problems, caught
@@ -741,7 +738,7 @@ def _private(
 
 
 def _between_config(root: Config, rules: WorkspaceRules) -> Config:
-    """A `Config` carrying just what `_rule_problems`/`_cycle_problems` need. `table`
+    """A `Config` carrying just what `rule_problems`/`cycle_problems` need. `table`
     derives from the root rules file's own table, exactly as every other rule name
     does, so a `pyproject.toml`-based workspace ("tool.archview") does not report
     problems against "archview.workspace", an identifier that does not exist there."""

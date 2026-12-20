@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from archview.model.chains import Chain
-from archview.model.graph import UNREADABLE_FILE, Import
+from archview.model.graph import UNREADABLE_FILE, Import, Pair
 from archview.model.metrics import Metrics
 
 ProblemKind = Literal[
@@ -25,7 +25,6 @@ ProblemKind = Literal[
     "private",
     "undeclared_externals",
 ]
-Pair = tuple[str, str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,3 +102,8 @@ def and_join(items: Sequence[str]) -> str:
     if len(items) == 2:
         return f"{items[0]} and {items[1]}"
     return f"{', '.join(items[:-1])}, and {items[-1]}"
+
+
+def init_only(packages: Sequence[str]) -> str:
+    """What is left of `packages` whose modules all went to other components (issue #23)."""
+    return f"only the __init__ of {and_join(packages)}"

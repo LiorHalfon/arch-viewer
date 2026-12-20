@@ -9,13 +9,13 @@ from collections import defaultdict
 from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass
 
-from archview.model.graph import UNREADABLE_FILE, ExtractionWarning, Model
+from archview.model.graph import UNREADABLE_FILE, ExtractionWarning, Model, Pair
 from archview.model.index import index_of
 from archview.rules.components import ComponentMap
 from archview.rules.config import ALL_COMPONENTS, Config, Exemption, grants
 from archview.rules.edges import Edges, Leftover
 from archview.rules.qualified import Names, part, places, rule_names
-from archview.rules.report import Notice, Pair, and_join
+from archview.rules.report import Notice, and_join, init_only
 
 # How an extractor warning reads in the report; the viewer uses the same words.
 WARNING_LABELS = {
@@ -91,7 +91,8 @@ def _unknown_in_allowed(seen: Checked) -> Iterator[Notice]:
 def _no_modules(name: str, left: dict[str, Leftover]) -> str:
     if name not in left:
         return "has no modules"
-    return f"is {left[name]}; it needs no rule while it imports nothing and nothing imports it"
+    what = init_only(left[name].packages)
+    return f"is {what}; it needs no rule while it imports nothing and nothing imports it"
 
 
 def _unknown_in_externals(seen: Checked) -> Iterator[Notice]:

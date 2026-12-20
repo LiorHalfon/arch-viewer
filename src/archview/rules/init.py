@@ -14,7 +14,7 @@ from collections.abc import Iterable
 
 from archview.model.cycles import describe_cycle, find_cycles
 from archview.model.filter import scoped_model
-from archview.model.graph import Import, Model
+from archview.model.graph import Import, Model, Pair
 from archview.model.names import stripped_source_root
 from archview.rules.config import Config
 from archview.rules.edges import (
@@ -24,7 +24,6 @@ from archview.rules.edges import (
     component_map,
     present_components,
 )
-from archview.rules.report import Pair
 
 BARE_KEY = re.compile(r"^[A-Za-z0-9_-]+$")
 
