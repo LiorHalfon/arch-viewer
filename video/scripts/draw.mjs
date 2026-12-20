@@ -9,7 +9,7 @@ const ui = fileURLToPath(new URL("../../src/archview/ui/", import.meta.url));
 const out = fileURLToPath(new URL("../src/generated/", import.meta.url));
 const Viz = createRequire(import.meta.url)(`${ui}vendor/viz-global.js`);
 const { drawSvg } = await import(`${ui}draw.js`);
-const { layoutView } = await import(`${ui}layout.js`);
+const { extent, layoutView } = await import(`${ui}layout.js`);
 
 // The video names the colours in its captions, so the export's legend is dropped and
 // the drawing is cropped back to the graph (the legend adds 28 px plus 18 per row).
@@ -31,15 +31,18 @@ const size = (svg) => {
   return { width: Number(w), height: Number(h) };
 };
 
+// The video counts from the drawing's top-left corner, which is not at 0,0 in the SVG.
+const fromCorner = (box, x, y) => ({ x: Number((x - box.x).toFixed(2)), y: Number((y - box.y).toFixed(2)) });
+
 // Each box's rectangle, by id.
-const boxes = (svg) => Object.fromEntries([...svg.matchAll(
+const boxes = (svg, box) => Object.fromEntries([...svg.matchAll(
   /<g class="node[^"]*" data-id="([^"]+)".*?<rect class="shape" x="([\d.-]+)" y="([\d.-]+)" width="([\d.]+)" height="([\d.]+)"/gs,
-)].map(([, id, x, y, w, h]) => [id, { x: +x, y: +y, w: +w, h: +h }]));
+)].map(([, id, x, y, w, h]) => [id, { ...fromCorner(box, x, y), w: +w, h: +h }]));
 
 // Each line's label: where its import count sits, and the sentence a selection hands over.
-const lines = (svg) => [...svg.matchAll(
+const lines = (svg, box) => [...svg.matchAll(
   /<g class="edge[^"]*" data-source="([^"]+)" data-target="([^"]+)".*?aria-label="([^"]*)".*?<text class="count" x="([\d.-]+)" y="([\d.-]+)"/gs,
-)].map(([, source, target, label, x, y]) => ({ source, target, label, x: +x, y: +y }));
+)].map(([, source, target, label, x, y]) => ({ source, target, label, ...fromCorner(box, x, y) }));
 
 const unescape = (s) => s.replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 
@@ -47,10 +50,12 @@ const { views, check, rules } = JSON.parse(readFileSync(process.argv[2], "utf8")
 const viz = await Viz.instance();
 const drawn = {};
 for (const [root, view] of Object.entries(views)) {
-  const svg = withoutLegend(drawSvg(view, layoutView(viz, view.dot), { mode: "export", scheme: "role", weighted: true }));
+  const layout = layoutView(viz, view);
+  const box = extent(layout, {}, layout.routes, layout.clusters);
+  const svg = withoutLegend(drawSvg(view, layout, { box, mode: "export", scheme: "role", weighted: true }));
   drawn[root] = {
-    svg, ...size(svg), boxes: boxes(svg),
-    lines: lines(svg).map((l) => ({ ...l, label: unescape(l.label) })),
+    svg, ...size(svg), boxes: boxes(svg, box),
+    lines: lines(svg, box).map((l) => ({ ...l, label: unescape(l.label) })),
   };
 }
 mkdirSync(out, { recursive: true });

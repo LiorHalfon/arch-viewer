@@ -326,7 +326,11 @@ def test_the_view_marks_what_the_plan_adds_and_removes(shop_copy, monkeypatch):
     assert edges["receipt", "cart"]["removing"] and not edges["receipt", "cart"]["violation"]
     assert "planned" not in edges["payment", "tax"] and "removing" not in edges["payment", "tax"]
     assert 'class="module zone-pain planned"' in view["dot"]
-    assert 'constraint=false class="removing"' in view["dot"]
+    assert "removing" not in view["dot"] and "violation" not in view["dot"]
+    export = state.export(CHECKOUT, "dot", False, False)
+    assert 'class="module zone-pain planned"' in export
+    assert 'constraint=false class="removing"' in export
+    assert 'class="violation planned"' in export
 
 
 @pytest.fixture
@@ -373,6 +377,8 @@ def test_a_view_without_a_plan_is_as_it_always_was(shop_copy):
     view = ViewerState(shop_copy).view(root=CHECKOUT)
     text = json.dumps(view)
     assert '"planned"' not in text and '"removing"' not in text and "planned" not in view["dot"]
+    export = ViewerState(shop_copy).export(CHECKOUT, "dot", False, False)
+    assert "planned" not in export and "removing" not in export
 
 
 def test_the_tree_and_the_source_know_a_planned_module(shop_copy):

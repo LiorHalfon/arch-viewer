@@ -4,9 +4,12 @@ import { test } from "node:test";
 import { LIGHT } from "../../src/archview/ui/colour.js";
 import { drawSvg, edgeWidth } from "../../src/archview/ui/draw.js";
 import { layoutView } from "../../src/archview/ui/layout.js";
-import { loadViz, SAMPLE_DOT, sampleView } from "./support.mjs";
+import { loadViz, sampleView } from "./support.mjs";
 
-const sample = async () => ({ view: sampleView(), layout: layoutView(await loadViz(), SAMPLE_DOT) });
+const sample = async () => {
+  const view = sampleView();
+  return { view, layout: layoutView(await loadViz(), view) };
+};
 const count = (text, needle) => text.split(needle).length - 1;
 const group = (svg, attrs) => {
   const start = svg.indexOf(attrs);

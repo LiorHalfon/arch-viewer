@@ -90,6 +90,9 @@ def test_an_answer_is_what_the_server_sends(state, baked):
     assert baked["view?hide_tests=true&root=shop.orders.checkout"] == checkout.json()
     mermaid = client.get("/api/export?format=mermaid&root=shop")
     assert baked["export?format=mermaid&root=shop"] == mermaid.text
+    dot = client.get("/api/export?format=dot&root=shop.orders.checkout")
+    assert baked["export?format=dot&root=shop.orders.checkout"] == dot.text
+    assert 'class="violation' in dot.text and 'label="1"' in dot.text
 
 
 def test_leaves_out_what_the_server_refuses(tmp_path):
