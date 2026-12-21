@@ -1,0 +1,513 @@
+import asyncio
+import gzip
+import json
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from archview_hosted.jobs import Jobs
+from archview_hosted.names import Ask, Repo
+from archview_hosted.outcomes import NoMap, Say
+from archview_hosted.pages import HomeRepo, Pages
+from archview_hosted.store import Saved, Store
+from archview_hosted.web import POLICY, create_app
+
+COMMIT = "3f2c1ab" + "0" * 33
+OWN = "maps.example"
+
+
+def wait_until(check: Callable[[], bool], timeout: float = 5.0) -> None:
+    end = time.monotonic() + timeout
+    while not check():
+        assert time.monotonic() < end, "timed out"
+        time.sleep(0.002)
+
+
+def saved_for(repo: Repo, package: str = "pkg") -> Saved:
+    return Saved(repo, package, COMMIT, "1", 1, 0.0, 0.0, 3, 2, (package,))
+
+
+class Drawer:
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.raises: dict[str, Exception] = {}
+
+    def __call__(self, ask: Ask, say: Say) -> Saved:
+        self.calls.append(ask.repo.name)
+        if ask.repo.name in self.raises:
+            raise self.raises[ask.repo.name]
+        return saved_for(ask.repo, ask.package or "pkg")
+
+
+class Site:
+    def __init__(self, tmp_path: Path, **options: object) -> None:
+        self.store = Store(tmp_path / "maps")
+        self.drawer = Drawer()
+        self.pages = Pages("https://maps.example", (HomeRepo(Repo("pallets", "flask"), "web"),))
+        self.jobs = Jobs(self.drawer, per_hour=int(options.pop("per_hour", 10)))  # type: ignore[call-overload]
+        blocked = frozenset(options.pop("blocked", ()))  # type: ignore[call-overload]
+        header = options.pop("visitor_header", None)
+        self.app = create_app(
+            self.store,
+            self.jobs,
+            self.pages,
+            blocked=blocked,
+            own_host=OWN,
+            visitor_header=header,  # type: ignore[arg-type]
+        )
+        self.client = TestClient(self.app)
+
+    def save(self, repo: Repo, package: str = "pkg", default: bool = True) -> Saved:
+        saved = saved_for(repo, package)
+        self.store.put(saved, gzip.compress(json.dumps({"x": 1}).encode()), default)
+        return saved
+
+
+@pytest.fixture
+def site(tmp_path: Path) -> Site:
+    return Site(tmp_path)
+
+
+UVICORN = Repo("encode", "uvicorn")
+
+
+def test_home_page(site: Site):
+    response = site.client.get("/")
+
+    assert response.status_code == 200
+    assert "See the architecture" in response.text
+
+
+def test_owner_page_fills_the_owner(site: Site):
+    response = site.client.get("/encode")
+
+    assert response.status_code == 200
+    assert 'value="encode/"' in response.text
+
+
+def test_a_bad_owner_is_a_404_home_page_with_a_message(site: Site):
+    response = site.client.get("/favicon.ico")
+
+    assert response.status_code == 404
+    assert "See the architecture" in response.text
+    assert 'role="alert"' in response.text
+
+
+def test_a_bad_repo_name_is_a_404_home_page(site: Site):
+    assert site.client.get("/encode/a%20b").status_code == 404
+
+
+def test_go_redirects_to_the_repo(site: Site):
+    response = site.client.get(
+        "/-/go", params={"repo": "https://github.com/encode/uvicorn"}, follow_redirects=False
+    )
+
+    assert response.status_code == 302
+    assert response.headers["location"] == "/encode/uvicorn"
+
+
+def test_go_takes_our_own_address(site: Site):
+    response = site.client.get(
+        "/-/go", params={"repo": "maps.example/encode/uvicorn"}, follow_redirects=False
+    )
+
+    assert response.headers["location"] == "/encode/uvicorn"
+
+
+def test_go_says_when_it_is_not_a_repo(site: Site):
+    response = site.client.get("/-/go", params={"repo": "https://example.com/a/b"})
+
+    assert response.status_code == 200
+    assert "That is not a GitHub repo." in response.text
+
+
+def test_go_without_text_says_so_too(site: Site):
+    assert "That is not a GitHub repo." in site.client.get("/-/go").text
+
+
+def test_a_repo_page_with_a_map_is_the_viewer_and_is_counted_once(site: Site):
+    site.save(UVICORN)
+
+    response = site.client.get("/encode/uvicorn")
+
+    assert response.status_code == 200
+    assert "/-/map/encode/uvicorn?package=pkg" in response.text
+    assert site.store.summary()["opened"] == 1
+
+
+def test_opening_a_repo_page_five_times_starts_no_job(site: Site):
+    for _ in range(5):
+        response = site.client.get("/encode/uvicorn")
+        assert 'id="waiting"' in response.text
+    time.sleep(0.05)
+
+    assert site.drawer.calls == []
+
+
+def test_a_name_with_no_map_writes_nothing_to_disk(site: Site, tmp_path: Path):
+    site.client.get("/secret/private-repo")
+    site.client.get("/-/maps/secret/private-repo")
+
+    assert not (tmp_path / "maps").exists()
+
+
+def test_post_starts_a_job_and_the_status_follows(site: Site):
+    first = site.client.post("/-/maps/encode/uvicorn")
+    wait_until(lambda: site.drawer.calls == ["uvicorn"])
+    wait_until(lambda: site.client.get("/-/maps/encode/uvicorn").json()["state"] == "ready")
+
+    assert first.json()["state"] in ("waiting", "working", "ready")
+    assert site.client.get("/-/maps/encode/uvicorn").json() == {
+        "state": "ready",
+        "address": "/encode/uvicorn",
+        "commit": COMMIT,
+    }
+
+
+def test_the_ready_address_keeps_the_package(site: Site):
+    site.client.post("/-/maps/encode/uvicorn", params={"package": "libs/core"})
+    wait_until(
+        lambda: (
+            site.client.get("/-/maps/encode/uvicorn", params={"package": "libs/core"}).json()[
+                "state"
+            ]
+            == "ready"
+        )
+    )
+
+    body = site.client.get("/-/maps/encode/uvicorn", params={"package": "libs/core"}).json()
+
+    assert body["address"] == "/encode/uvicorn?package=libs/core"
+
+
+def test_a_working_status_has_step_and_files(site: Site):
+    class Slow(Drawer):
+        def __call__(self, ask: Ask, say: Say) -> Saved:
+            say("downloaded", 45)
+            while not release:
+                time.sleep(0.002)
+            return super().__call__(ask, say)
+
+    release: list[int] = []
+    app = create_app(
+        site.store, Jobs(Slow()), site.pages, blocked=frozenset(), own_host=OWN, visitor_header=None
+    )
+    client = TestClient(app)
+    client.post("/-/maps/encode/uvicorn")
+    wait_until(lambda: client.get("/-/maps/encode/uvicorn").json().get("files") == 45)
+
+    assert client.get("/-/maps/encode/uvicorn").json() == {
+        "state": "working",
+        "step": "downloaded",
+        "files": 45,
+    }
+    release.append(1)
+
+
+def test_a_job_with_no_map_says_none_with_html(site: Site):
+    site.drawer.raises["uvicorn"] = NoMap("not_found")
+    site.client.post("/-/maps/encode/uvicorn")
+    wait_until(lambda: site.client.get("/-/maps/encode/uvicorn").json()["state"] == "none")
+
+    body = site.client.get("/-/maps/encode/uvicorn").json()
+
+    assert body["html"] == site.pages.no_map(UVICORN, NoMap("not_found"))
+
+
+def test_status_with_no_job_is_404(site: Site):
+    assert site.client.get("/-/maps/encode/uvicorn").status_code == 404
+
+
+def test_a_bad_package_is_404_on_every_address(site: Site):
+    site.save(UVICORN)
+    for package in ("../x", "", ".hidden"):
+        params = {"package": package}
+        assert site.client.get("/encode/uvicorn", params=params).status_code == 404
+        assert site.client.get("/-/maps/encode/uvicorn", params=params).status_code == 404
+        assert site.client.post("/-/maps/encode/uvicorn", params=params).status_code == 404
+        assert site.client.get("/-/map/encode/uvicorn", params=params).status_code == 404
+    assert site.drawer.calls == []
+
+
+def test_the_saved_map_is_served_gzipped_with_its_commit(site: Site):
+    saved = site.save(UVICORN)
+
+    response = site.client.get("/-/map/encode/uvicorn")
+
+    assert response.status_code == 200
+    assert response.json() == {"x": 1}
+    assert response.headers["content-type"] == "application/json"
+    assert response.headers["content-encoding"] == "gzip"
+    assert response.headers["cache-control"] == "no-cache"
+    assert response.headers["etag"] == f'"{COMMIT}"'
+    assert site.store.path(saved).exists()
+
+
+def test_the_saved_map_is_the_stored_bytes(site: Site):
+    saved = site.save(UVICORN)
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/-/map/encode/uvicorn",
+        "raw_path": b"/-/map/encode/uvicorn",
+        "query_string": b"",
+        "headers": [],
+        "server": ("t", 80),
+        "client": ("c", 1),
+        "scheme": "http",
+        "http_version": "1.1",
+    }
+    body = b""
+
+    async def receive() -> dict[str, object]:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: dict[str, object]) -> None:
+        nonlocal body
+        if message["type"] == "http.response.body":
+            body += message.get("body", b"")  # type: ignore[operator]
+
+    asyncio.run(site.app(scope, receive, send))  # type: ignore[arg-type]
+
+    assert body == site.store.path(saved).read_bytes()
+
+
+def test_a_matching_etag_is_304(site: Site):
+    site.save(UVICORN)
+
+    response = site.client.get("/-/map/encode/uvicorn", headers={"If-None-Match": f'"{COMMIT}"'})
+
+    assert response.status_code == 304
+    assert response.headers["etag"] == f'"{COMMIT}"'
+
+
+def test_a_different_etag_gets_the_file(site: Site):
+    site.save(UVICORN)
+
+    response = site.client.get("/-/map/encode/uvicorn", headers={"If-None-Match": '"old"'})
+
+    assert response.status_code == 200
+
+
+def test_no_saved_map_is_404(site: Site):
+    assert site.client.get("/-/map/encode/uvicorn").status_code == 404
+
+
+def test_a_saved_map_whose_file_is_gone_is_404(site: Site):
+    saved = site.save(UVICORN)
+    site.store.path(saved).unlink()
+
+    assert site.client.get("/-/map/encode/uvicorn").status_code == 404
+
+
+def test_a_map_of_another_package(site: Site):
+    site.save(UVICORN, "a")
+    site.save(UVICORN, "b", default=False)
+
+    response = site.client.get("/-/map/encode/uvicorn", params={"package": "b"})
+
+    assert response.status_code == 200
+
+
+def test_other_spelling_redirects_to_the_saved_one_keeping_the_package(site: Site):
+    site.save(UVICORN, "libs/core", default=False)
+
+    kept = site.client.get(
+        "/Encode/Uvicorn", params={"package": "libs/core"}, follow_redirects=False
+    )
+
+    assert kept.status_code == 302
+    assert kept.headers["location"] == "/encode/uvicorn?package=libs/core"
+
+
+def test_other_spelling_redirects_without_a_package(site: Site):
+    site.save(UVICORN)
+
+    response = site.client.get("/Encode/Uvicorn", follow_redirects=False)
+
+    assert response.status_code == 302
+    assert response.headers["location"] == "/encode/uvicorn"
+
+
+def test_a_redirect_is_not_counted(site: Site):
+    site.save(UVICORN)
+    site.client.get("/Encode/Uvicorn", follow_redirects=False)
+
+    assert site.store.summary()["opened"] == 0
+
+
+def test_dot_git_redirects(site: Site):
+    response = site.client.get("/encode/uvicorn.git", follow_redirects=False)
+
+    assert response.status_code == 302
+    assert response.headers["location"] == "/encode/uvicorn"
+
+
+def test_anything_after_the_repo_redirects_to_the_repo(site: Site):
+    response = site.client.get("/encode/uvicorn/tree/master/x?tab=y", follow_redirects=False)
+
+    assert response.status_code == 302
+    assert response.headers["location"] == "/encode/uvicorn"
+
+
+def test_a_bad_name_with_a_tail_is_404(site: Site):
+    assert site.client.get("/en%20code/uvicorn/x").status_code == 404
+
+
+def test_the_repo_page_for_a_blocked_repo_is_403(site: Site, tmp_path: Path):
+    blocked = Site(tmp_path, blocked={"encode/uvicorn"})
+    blocked.save(UVICORN)
+
+    response = blocked.client.get("/Encode/Uvicorn")
+
+    assert response.status_code == 403
+    assert response.text == blocked.pages.no_map_page(Repo("Encode", "Uvicorn"), NoMap("blocked"))
+    assert blocked.store.summary()["opened"] == 0
+
+
+def test_the_saved_file_of_a_blocked_repo_is_403(tmp_path: Path):
+    blocked = Site(tmp_path, blocked={"encode/uvicorn"})
+    blocked.save(UVICORN)
+
+    assert blocked.client.get("/-/map/encode/uvicorn").status_code == 403
+
+
+def test_the_json_addresses_of_a_blocked_repo_say_none_and_start_nothing(tmp_path: Path):
+    blocked = Site(tmp_path, blocked={"encode/uvicorn"})
+    html = blocked.pages.no_map(UVICORN, NoMap("blocked"))
+
+    posted = blocked.client.post("/-/maps/encode/uvicorn")
+    asked = blocked.client.get("/-/maps/encode/uvicorn")
+    time.sleep(0.05)
+
+    for response in (posted, asked):
+        assert response.status_code == 200
+        assert response.json() == {"state": "none", "html": html}
+    assert blocked.drawer.calls == []
+
+
+def test_a_repo_that_is_not_blocked_next_to_a_blocked_one(tmp_path: Path):
+    other = Site(tmp_path, blocked={"encode/uvicorn"})
+
+    assert other.client.get("/encode/starlette").status_code == 200
+
+
+def test_different_real_ips_are_one_visitor(tmp_path: Path):
+    site = Site(tmp_path, per_hour=1)
+
+    site.client.post("/-/maps/o/a", headers={"X-Real-IP": "1.1.1.1"})
+    second = site.client.post("/-/maps/o/b", headers={"X-Real-IP": "2.2.2.2"})
+
+    assert second.json()["state"] == "none"
+    assert second.json()["html"] == site.pages.no_map(Repo("o", "b"), NoMap("busy"))
+
+
+def test_the_visitor_header_tells_visitors_apart(tmp_path: Path):
+    site = Site(tmp_path, per_hour=1, visitor_header="X-Real-IP")
+
+    site.client.post("/-/maps/o/a", headers={"X-Real-IP": "1.1.1.1"})
+    other = site.client.post("/-/maps/o/b", headers={"X-Real-IP": "2.2.2.2"})
+    same = site.client.post("/-/maps/o/c", headers={"X-Real-IP": "1.1.1.1"})
+
+    assert other.json()["state"] != "none"
+    assert same.json()["state"] == "none"
+
+
+def test_the_visitor_header_missing_falls_back_to_the_connection(tmp_path: Path):
+    site = Site(tmp_path, per_hour=1, visitor_header="X-Real-IP")
+
+    site.client.post("/-/maps/o/a")
+    second = site.client.post("/-/maps/o/b")
+
+    assert second.json()["state"] == "none"
+
+
+def test_check_is_honoured_only_when_a_map_is_saved(tmp_path: Path):
+    site = Site(tmp_path, per_hour=1)
+    site.save(Repo("o", "b"))
+    site.client.post("/-/maps/o/a")
+
+    checked = site.client.post("/-/maps/o/b", params={"check": "1"})
+    forged = site.client.post("/-/maps/o/c", params={"check": "1"})
+
+    assert checked.json()["state"] != "none"
+    assert forged.json()["state"] == "none"
+    wait_until(lambda: "b" in site.drawer.calls)
+    assert "c" not in site.drawer.calls
+
+
+def test_the_policy_and_headers_are_on_every_response(site: Site):
+    site.save(UVICORN)
+    addresses = [
+        "/",
+        "/encode",
+        "/encode/uvicorn",
+        "/encode/uvicorn/x",
+        "/-/health",
+        "/-/map/encode/uvicorn",
+        "/-/maps/encode/uvicorn",
+        "/-/site/site.css",
+        "/-/ui/app.js",
+        "/-/ui/missing.js",
+        "/nope%20nope/x",
+    ]
+    for address in addresses:
+        response = site.client.get(address, follow_redirects=False)
+        assert response.headers["content-security-policy"] == POLICY, address
+        assert response.headers["x-content-type-options"] == "nosniff", address
+        assert response.headers["referrer-policy"] == "no-referrer", address
+
+
+def test_the_policy_text():
+    assert POLICY == (
+        "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' "
+        "'unsafe-inline'; img-src 'self' data:; connect-src 'self' "
+        "https://raw.githubusercontent.com; form-action 'self'; base-uri 'none'; "
+        "frame-ancestors 'none'"
+    )
+
+
+def test_health_says_ok_and_is_not_counted(site: Site):
+    response = site.client.get("/-/health")
+
+    assert response.text == "ok"
+    assert site.store.summary()["opened"] == 0
+
+
+def test_static_files(site: Site):
+    assert site.client.get("/-/ui/app.js").status_code == 200
+    assert site.client.get("/-/site/site.css").status_code == 200
+
+
+@pytest.mark.parametrize("path", ["/-/ui/../app.py", "/-/ui/%2e%2e/app.py", "/-/site/../web.py"])
+def test_traversal_out_of_the_static_folders_is_404(site: Site, path: str):
+    assert site.client.get(path).status_code == 404
+
+
+def test_traversal_in_the_raw_path_is_404(site: Site):
+    sent: list[dict[str, object]] = []
+    scope = {
+        "type": "http",
+        "method": "GET",
+        "path": "/-/ui/../app.py",
+        "raw_path": b"/-/ui/../app.py",
+        "query_string": b"",
+        "headers": [],
+        "server": ("t", 80),
+        "client": ("c", 1),
+        "scheme": "http",
+        "http_version": "1.1",
+    }
+
+    async def receive() -> dict[str, object]:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: dict[str, object]) -> None:
+        sent.append(message)
+
+    asyncio.run(site.app(scope, receive, send))  # type: ignore[arg-type]
+
+    assert sent[0]["status"] == 404

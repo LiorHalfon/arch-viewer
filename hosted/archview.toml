@@ -19,6 +19,7 @@ store = ["names"]
 draw = ["bake", "github", "names", "outcomes", "packages", "store", "unpack"]
 jobs = ["names", "outcomes", "store"]
 pages = ["names", "outcomes", "store"]
+web = ["jobs", "names", "outcomes", "pages", "store"]
 
 [archview.change_reason]
 bake = "when the analysis process's limits change"
@@ -32,3 +33,4 @@ store = "when what we keep on disk changes"
 draw = "when the steps from a repo to a map change"
 jobs = "when how work is queued or limited changes"
 pages = "when a page's words or layout change"
+web = "when an address or the page's API changes"
