@@ -15,34 +15,37 @@ import { allFocus, cyclesHtml, cyclesTitle, loopFocus, loopText, tangleFocus, ta
 import { rulesHtml } from "./html-builders/rules.js";
 import { enterOrOpen } from "./navigation.js";
 import { openEdge, openPanel, openSource, select } from "./panel.js";
-import { $, $$, $maybe, nodeById, projectSummary, short, state, toast } from "./state.js";
+import { $, $$, $maybe, nodeById, projectSummary, short, shownRoot, shownView, state, toast } from "./state.js";
 import { cycleText, esc, messageOf } from "./text.js";
 import { renderMetricsPanel } from "./widgets.js";
 
 /** @param {ViewNode} node */
 export function openNode(node) {
-  const { edges } = state.view;
+  const { edges } = shownView();
   const body = openPanel(boxTitle(node), boxHtml(node, edges, short));
   select(`#graph g.node[data-id="${CSS.escape(node.id)}"]`);
+  /** @type {Record<string, () => void>} */
   const actions = {
     open: () => enterOrOpen(node.id),
     source: () => openSource(node.id),
     neighbours: () => pin(neighbours(edges, node.id), `${node.name} and its neighbours`, false, node.id),
-    reaches: () => pin(reach(state.view.edges, node.id, true), `what ${node.name} reaches`, true, node.id),
-    reached: () => pin(reach(state.view.edges, node.id, false), `what reaches ${node.name}`, true, node.id),
+    reaches: () => pin(reach(shownView().edges, node.id, true), `what ${node.name} reaches`, true, node.id),
+    reached: () => pin(reach(shownView().edges, node.id, false), `what reaches ${node.name}`, true, node.id),
   };
-  $$("[data-act]", body).forEach((b) => { b.onclick = actions[b.dataset.act]; });
+  $$("[data-act]", body).forEach((b) => { b.onclick = actions[/** @type {string} */ (b.dataset.act)]; });
   const explain = /** @type {HTMLElement | null} */ (body.querySelector("[data-explain]"));
   if (explain) explain.onclick = openMetricsPanel;
   $$(".links li", body).forEach((li) => {
-    li.onclick = () => openEdge(edges.find((e) => e.source === li.dataset.s && e.target === li.dataset.t));
+    const edge = edges.find((e) => e.source === li.dataset.s && e.target === li.dataset.t);
+    if (edge) li.onclick = () => openEdge(edge);
   });
 }
 
 export function openMetricsPanel() {
   /** @type {HTMLDetailsElement} */ ($("view-menu")).open = false;
-  const body = openPanel(`<h2>What instability, abstractness and zones mean</h2><div class="sub">${esc(state.root)}</div>`, "");
-  state.metricsPanel = renderMetricsPanel(body, state.view, state.view.threshold ?? 0.3, {
+  const body = openPanel(`<h2>What instability, abstractness and zones mean</h2><div class="sub">${esc(shownRoot())}</div>`, "");
+  const view = shownView();
+  state.metricsPanel = renderMetricsPanel(body, view, view.threshold ?? 0.3, {
     onHoverBox: (id) => {
       if (state.sticky) return;
       if (id) focusOn(new Set([id]));
@@ -54,10 +57,12 @@ export function openMetricsPanel() {
 
 // The cycles at this level, each broken into the loops it is made of. Hovering a
 // row lights it up on the diagram; a click keeps it lit.
+/** @param {number | null} [tangle] */
 export function openCycles(tangle = null) {
-  const tangles = tanglesIn(state.view);
+  const tangles = tanglesIn(shownView());
   const body = openPanel(cyclesTitle(tangles), cyclesHtml(tangles, short));
   const restore = () => (state.sticky ? focusOn(state.sticky.ids, state.sticky) : unfocus());
+  /** @type {(row: HTMLElement, focus: { ids: Set<string>, edges: Set<string> }, label: string) => void} */
   const light = (row, { ids, edges }, label) => {
     row.onmouseenter = () => focusOn(ids, { strict: true, edges });
     row.onmouseleave = restore;
@@ -69,7 +74,8 @@ export function openCycles(tangle = null) {
     const loop = t.loops[Number(row.dataset.loop)];
     light(row, loopFocus(t, loop), loopText(loop, short));
   });
-  light($maybe("cycles-all"), allFocus(tangles), "every cycle");
+  // cyclesHtml always writes this button into the panel.
+  light(/** @type {HTMLElement} */ ($maybe("cycles-all")), allFocus(tangles), "every cycle");
   if (tangle !== null) body.querySelector(`section[data-tangle="${tangle}"]`)?.scrollIntoView({ block: "nearest" });
 }
 
@@ -96,24 +102,27 @@ export async function openRules() {
 
 export function openMetricsTable() {
   /** @type {HTMLDetailsElement} */ ($("view-menu")).open = false;
-  const { nodes } = state.view;
+  const { nodes } = shownView();
   /** @type {Column} */
   let sortKey = "distance";
   let descending = true;
   const render = () => {
-    const body = openPanel(tableTitle(state.root), metricsTable(nodes, sortKey, descending));
+    const body = openPanel(tableTitle(shownRoot()), metricsTable(nodes, sortKey, descending));
     /** @type {HTMLElement} */ ($("panel-title").querySelector("[data-explain]")).onclick = openMetricsPanel;
     body.querySelectorAll("th").forEach((th) => {
       th.onclick = () => { descending = th.dataset.k === sortKey ? !descending : true; sortKey = /** @type {Column} */ (th.dataset.k); render(); };
     });
-    $$("tbody tr", body).forEach((tr) => { tr.onclick = () => openNode(nodeById(tr.dataset.id)); });
+    $$("tbody tr", body).forEach((tr) => {
+      const node = nodeById(/** @type {string} */ (tr.dataset.id));
+      if (node) tr.onclick = () => openNode(node);
+    });
   };
   render();
 }
 
 // A static demo's note (ADR 0022).
 export function openAbout() {
-  openPanel("<h2>About this demo</h2>", state.snapshot.about).classList.add("about");
+  openPanel("<h2>About this demo</h2>", state.snapshot?.about ?? "").classList.add("about");
   state.aboutOpen = true;
   $("about").classList.remove("hint");
 }

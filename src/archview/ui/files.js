@@ -2,6 +2,7 @@
 // tree, which api.js caches per Hide tests setting.
 
 /** @import { Tree } from "./types" */
+/** @import { Entry } from "./find.js" */
 
 import { treeFor } from "./api.js";
 import { flashInView } from "./diagram.js";
@@ -43,15 +44,16 @@ function renderTree(tree) {
     const target = /** @type {Element} */ (e.target);
     const toggle = /** @type {HTMLElement | null} */ (target.closest("[data-toggle]"));
     if (toggle) {
-      const id = toggle.dataset.toggle;
+      const id = /** @type {string} */ (toggle.dataset.toggle);
       if (!state.expanded.delete(id)) state.expanded.add(id);
       return renderTree(tree);
     }
     const row = /** @type {HTMLElement | null} */ (target.closest(".row"));
     if (!row) return;
     if (row.dataset.up) return go(row.dataset.up);
-    if (row.dataset.kind === "package") return go(row.dataset.id);
-    return row.dataset.plan ? toast(`${row.dataset.id} is planned; it has no source yet`) : openSource(row.dataset.id);
+    const id = /** @type {string} */ (row.dataset.id);
+    if (row.dataset.kind === "package") return go(id);
+    return row.dataset.plan ? toast(`${id} is planned; it has no source yet`) : openSource(id);
   };
 }
 
@@ -65,11 +67,12 @@ export function toggleTree() {
 
 // ---------- quick find (V19) ----------
 
+/** @type {ReturnType<typeof createFinder> | null} */
 let finder = null;
 
 async function findEntries() {
   if (state.isWorkspace && !state.package) {
-    const members = projectSummary().packages;
+    const members = projectSummary().packages ?? [];
     const trees = await Promise.all(members.map((member) => treeFor(member, null)));
     return trees.flatMap((tree, i) => flatten(tree, members[i]));
   }
@@ -78,6 +81,7 @@ async function findEntries() {
 }
 
 // Open the level that draws the match and flash it there.
+/** @param {Entry} entry */
 function pickFound(entry) {
   const pkg = entry.member ?? state.package;
   if (entry.id === state.root && pkg === state.package) return;
@@ -91,13 +95,13 @@ function pickFound(entry) {
   go(entry.parent, pkg);
 }
 
-export const openFinder = () => finder.open();
+export const openFinder = () => finder?.open();
 
 export function bindTreeToggle() {
   $("tree-toggle").onclick = toggleTree;
 }
 
 export function bindFinder() {
-  finder = createFinder($("stage").parentElement, { load: findEntries, onPick: pickFound });
+  finder = createFinder($("stage-wrap"), { load: findEntries, onPick: pickFound });
   $("find").onclick = openFinder;
 }

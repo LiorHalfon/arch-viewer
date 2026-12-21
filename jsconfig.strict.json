@@ -38,6 +38,9 @@
     "src/archview/ui/api.js",
     "src/archview/ui/widgets.js",
     "src/archview/ui/panel.js",
-    "src/archview/ui/stage.js"
+    "src/archview/ui/stage.js",
+    "src/archview/ui/diagram.js",
+    "src/archview/ui/files.js",
+    "src/archview/ui/report.js"
   ]
 }

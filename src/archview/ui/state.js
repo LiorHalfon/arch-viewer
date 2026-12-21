@@ -78,6 +78,8 @@ function loaded(value, what) {
 export const projectSummary = () => loaded(state.project, "the project");
 export const shownView = () => loaded(state.view, "a view");
 export const shownLayout = () => loaded(state.layout, "a layout");
+export const shownRoot = () => loaded(state.root, "a root");
+export const viz = () => loaded(state.viz, "Graphviz");
 
 // A view payload carries its own project/separator/language (ADR 0012: each workspace
 // member, or the workspace itself, has its own) - fall back to the plain project

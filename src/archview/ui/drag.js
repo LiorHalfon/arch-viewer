@@ -21,13 +21,14 @@ export function layoutKey({ repo, project, package: pkg, root, externals, hideTe
   return `${repo}|${project}|${pkg ?? ""}|${root}|${externals ? 1 : 0}|${hideTests ? 1 : 0}`;
 }
 
+// `storage` is null where the page may not keep anything (diagram.js).
 /**
- * @param {Storage} storage
+ * @param {Storage | null} storage
  * @returns {Record<string, unknown>}
  */
 function readAll(storage) {
   try {
-    const all = JSON.parse(storage.getItem(STORE_KEY) ?? "{}");
+    const all = JSON.parse(storage?.getItem(STORE_KEY) ?? "{}");
     return all && typeof all === "object" && !Array.isArray(all) ? all : {};
   } catch {
     return {};  // no storage, blocked storage, or not JSON
@@ -42,7 +43,7 @@ const isPoint = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFi
 
 // The boxes moved in this view that it still has.
 /**
- * @param {Storage} storage
+ * @param {Storage | null} storage
  * @param {string} key
  * @param {Set<string>} ids
  */
@@ -59,7 +60,7 @@ export function loadMoved(storage, key, ids) {
 const round = (v) => Math.round(v * 100) / 100;
 
 /**
- * @param {Storage} storage
+ * @param {Storage | null} storage
  * @param {string} key
  * @param {Map<string, { x: number, y: number }>} moved
  */
@@ -68,7 +69,7 @@ export function saveMoved(storage, key, moved) {
     const all = readAll(storage);
     if (moved.size) all[key] = Object.fromEntries([...moved].map(([id, p]) => [id, [round(p.x), round(p.y)]]));
     else delete all[key];
-    storage.setItem(STORE_KEY, JSON.stringify(all));
+    storage?.setItem(STORE_KEY, JSON.stringify(all));
   } catch {
     // storage full, blocked or missing: dragging still works, nothing is kept
   }
