@@ -64,7 +64,7 @@ PY
 
 expect_status() {
   local path="$1" want="$2" out got
-  out="$(get "$path")"
+  out="$(get "$path")" || fail "GET $path could not be reached"
   got="${out%%$'\n'*}"
   [ "$got" = "$want" ] || fail "GET $path answered $got, not $want"
   echo "ok: GET $path is $want"
@@ -72,7 +72,7 @@ expect_status() {
 
 expect_viewer() {
   local page
-  page="$(get /acme/widgets)"
+  page="$(get /acme/widgets)" || fail "GET /acme/widgets could not be reached"
   # No pipes into head or grep -q here: they quit early and the writer gets SIGPIPE.
   [ "${page%%$'\n'*}" = 200 ] || fail "GET /acme/widgets is not 200"
   [[ "$page" == *'name="archview-hosted"'* ]] || fail "/acme/widgets is not the viewer"
@@ -117,7 +117,7 @@ for pid in sorted(p for p in os.listdir("/proc") if p.isdigit()):
         print(next(line for line in status.splitlines() if line.startswith("Uid:")).split()[1])
         break
 PY
-)"
+)" || fail "could not look for the service process"
 [ -n "$uid" ] || fail "no archview-hosted process found"
 [ "$uid" != 0 ] || fail "the service runs as root"
 echo "ok: the service runs as uid $uid"
