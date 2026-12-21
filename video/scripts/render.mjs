@@ -29,10 +29,11 @@ if (process.argv.includes("--stills")) process.exit(0);
 for (const [id, file] of Object.entries(FORMATS)) {
   run("npx", ["remotion", "render", "src/index.ts", id, `out/${file}`, "--codec=h264", "--crf=18"]);
 }
-// One palette for the whole clip keeps the GIF's flat colours exact.
+// One palette for the whole clip keeps the GIF's flat colours exact. 96 colours lost the
+// violet of a box's importers, the few pixels of it went blue; 128 keep it, for 0.2 MB.
 run("ffmpeg", [
   "-y", "-loglevel", "error", "-i", `out/${FORMATS.Wide}`, "-vf",
-  `fps=${GIF.fps},scale=${GIF.width}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=full[p];[b][p]paletteuse=dither=none`,
+  `fps=${GIF.fps},scale=${GIF.width}:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=full[p];[b][p]paletteuse=dither=none`,
   "out/demo.gif",
 ]);
 for (const file of [...Object.values(FORMATS), "demo.gif"]) {
