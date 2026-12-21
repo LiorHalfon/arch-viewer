@@ -48,7 +48,7 @@ Private repos and sign-in. Rules, `check` results and plans. Branches, tags and 
 
 ## Checked
 
-- A trial of 20 well-known repos was judged by looking at each map on opening. 17 gave a correct map, 13 were readable at once, and one was refused plainly (home-assistant: 21,276 files). That passed the gate of 15 of 20.
+- A trial of 20 well-known repos was judged by looking at each map on opening. 18 gave a correct map: 13 readable at once, 2 busy and 3 too much for one view. One was wrong: googleapis/python-storage is a namespace package (`google/` and `google/cloud/` have no `__init__.py`), so it was drawn with no lines. One was refused plainly: home-assistant, with 21,276 Python files. The gate was 15 sensible results of 20, and it passed with 18 correct maps and the clear refusal.
 - It also moved the file limits: 8,196 files in airflow and 86 MB in transformers showed that the first limits were too tight, so they were raised to the ones above.
 - A repo with a package named `fastapi`, which the service itself uses, whose every module writes a file when run: nothing ran, the right package was read, and no path from our machine appeared in the answers.
 - A browser test draws a map, opens a file and exports a PNG with the content security policy on.
