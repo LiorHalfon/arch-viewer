@@ -1,0 +1,50 @@
+[
+  {
+    "repo": "pallets/flask",
+    "caption": "web framework"
+  },
+  {
+    "repo": "psf/requests",
+    "caption": "HTTP library"
+  },
+  {
+    "repo": "encode/httpx",
+    "caption": "HTTP client"
+  },
+  {
+    "repo": "fastapi/fastapi",
+    "caption": "web framework for APIs"
+  },
+  {
+    "repo": "pydantic/pydantic",
+    "caption": "data validation"
+  },
+  {
+    "repo": "django/django",
+    "caption": "web framework"
+  },
+  {
+    "repo": "sqlalchemy/sqlalchemy",
+    "caption": "SQL toolkit and ORM"
+  },
+  {
+    "repo": "pandas-dev/pandas",
+    "caption": "data analysis"
+  },
+  {
+    "repo": "psf/black",
+    "caption": "code formatter"
+  },
+  {
+    "repo": "encode/uvicorn",
+    "caption": "ASGI server"
+  },
+  {
+    "repo": "networkx/networkx",
+    "caption": "graphs and networks"
+  },
+  {
+    "repo": "yt-dlp/yt-dlp",
+    "caption": "video downloader"
+  }
+]
