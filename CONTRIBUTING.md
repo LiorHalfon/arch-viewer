@@ -44,8 +44,8 @@ them too. The `viewer-*` ones open the real page in jsdom (`tests/ui/page.mjs`).
 
 ## A change to the viewer
 
-A pull request that changes what the viewer shows has two screenshots in its
-description, not in git: the same view before the change and after it.
+A pull request that changes what the viewer shows has before and after screenshots in
+its description, not in git.
 
 ## How the code is organised
 
