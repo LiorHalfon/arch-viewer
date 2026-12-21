@@ -1,9 +1,11 @@
 import json
 import logging
+import time
 from pathlib import Path
 
 import pytest
 from fake_github import FakeGitHub
+from fastapi.testclient import TestClient
 
 from archview_hosted import main as main_module
 from archview_hosted.github import GitHub
@@ -197,3 +199,49 @@ def test_an_unknown_command_says_how_to_use_it(tmp_path, monkeypatch):
         main_module.main(["frobnicate"])
 
     assert "usage" in str(stop.value)
+
+
+def ready(client: TestClient, address: str) -> dict:
+    for _ in range(2000):
+        answer = client.post(address).json()
+        if answer["state"] in ("ready", "none"):
+            return answer
+        time.sleep(0.01)
+    raise AssertionError("the job never finished")
+
+
+def test_a_ready_job_whose_map_is_gone_is_forgotten_and_started_again(tmp_path):
+    with FakeGitHub("o/r", {"r/__init__.py": "", "r/a.py": ""}) as fake:
+        app = build(settings(tmp_path), GitHub(api=fake.address, archives=fake.address))
+        client = TestClient(app)
+        first = ready(client, "/-/maps/o/r")
+        assert first["state"] == "ready"
+
+        app.state.store.drop(Repo("o", "r"))
+        again = client.post("/-/maps/o/r").json()
+
+        assert again["state"] in ("waiting", "working")
+        assert ready(client, "/-/maps/o/r")["state"] == "ready"
+
+
+def test_the_own_host_is_the_hostname_without_the_port(tmp_path):
+    app = build(settings(tmp_path), GitHub())
+    client = TestClient(app)
+
+    found = client.get(
+        "/-/go", params={"repo": "http://localhost:8000/o/r"}, follow_redirects=False
+    )
+
+    assert found.status_code == 302
+    assert found.headers["location"] == "/o/r"
+
+
+def test_the_map_limit_setting_is_in_gigabytes():
+    assert read_settings({}).maps_gb == 4
+    assert read_settings({"HOSTED_MAPS_GB": "1.5"}).maps_gb == 1.5
+
+
+def test_the_map_limit_setting_reaches_the_store(tmp_path):
+    app = build(settings(tmp_path, maps_gb=1.5), GitHub())
+
+    assert app.state.store.limit == 1_500_000_000

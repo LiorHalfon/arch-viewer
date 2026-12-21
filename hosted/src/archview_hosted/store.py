@@ -45,6 +45,10 @@ class Store:
         self._clock = clock
         self._lock = threading.RLock()
 
+    @property
+    def limit(self) -> int:
+        return self._limit
+
     def find(self, ask: Ask) -> Saved | None:
         """The saved map, whatever the letter case; None when there is none to show."""
         with self._lock:
