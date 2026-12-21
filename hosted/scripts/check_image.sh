@@ -63,8 +63,9 @@ PY
 }
 
 expect_status() {
-  local path="$1" want="$2" got
-  got="$(get "$path" | head -n 1)"
+  local path="$1" want="$2" out got
+  out="$(get "$path")"
+  got="${out%%$'\n'*}"
   [ "$got" = "$want" ] || fail "GET $path answered $got, not $want"
   echo "ok: GET $path is $want"
 }
@@ -72,9 +73,10 @@ expect_status() {
 expect_viewer() {
   local page
   page="$(get /acme/widgets)"
-  [ "$(printf '%s' "$page" | head -n 1)" = 200 ] || fail "GET /acme/widgets is not 200"
-  printf '%s' "$page" | grep -q 'name="archview-hosted"' || fail "/acme/widgets is not the viewer"
-  if printf '%s' "$page" | grep -q 'id="waiting"'; then
+  # No pipes into head or grep -q here: they quit early and the writer gets SIGPIPE.
+  [ "${page%%$'\n'*}" = 200 ] || fail "GET /acme/widgets is not 200"
+  [[ "$page" == *'name="archview-hosted"'* ]] || fail "/acme/widgets is not the viewer"
+  if [[ "$page" == *'id="waiting"'* ]]; then
     fail "/acme/widgets shows the waiting page, not the saved map"
   fi
   echo "ok: GET /acme/widgets is the viewer"
