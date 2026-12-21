@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { CLASSES, classOf, contrast, inkFor, legendRows, LIGHT, roles, schemeFromOptions } from "../../src/archview/ui/colour.js";
+import { CLASSES, classOf, contrast, fillToken, inkFor, legendRows, LIGHT, roles, schemeFromOptions } from "../../src/archview/ui/colour.js";
 import { drawSvg } from "../../src/archview/ui/draw.js";
 import { sampleView } from "./support.mjs";
 
@@ -105,4 +105,13 @@ test("a scheme fills each box with its class colour", () => {
   const svg = drawSvg(view, layout, { scheme: "role" });
   assert.ok(svg.includes("fill:var(--role-entry)"));
   assert.ok(!drawSvg(view, layout, { scheme: "none" }).includes("fill:var("));
+});
+
+test("a box the scheme has no class for keeps its plain fill", () => {
+  const [pkg, mod] = ["package", "module"].map((kind) => ({ kind, abstract: false }));
+  const abstract = { kind: "module", abstract: true };
+  assert.deepEqual([pkg, mod, abstract].map((b) => fillToken(b, "role", "gone")), ["--pkg-fill", "--mod-fill", "--abs-fill"]);
+  assert.deepEqual([pkg, mod].map((b) => fillToken(b, "gone", "entry")), ["--pkg-fill", "--mod-fill"]);
+  assert.deepEqual([pkg, mod, abstract].map((b) => fillToken(b, "zone", "main_sequence")), ["--pkg-fill", "--mod-fill", "--mod-fill"]);
+  assert.equal(fillToken({ kind: "external" }, "role", "entry"), null);
 });

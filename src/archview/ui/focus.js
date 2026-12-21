@@ -4,24 +4,34 @@
 
 import { edgeKey } from "./layout.js";
 
+// The box whose lines take the direction colours: the hovered one, or the one a focus was
+// pinned on.
+function followed(ids, pinned) {
+  if (pinned) return pinned.root ?? null;
+  return ids.size === 1 ? [...ids][0] : null;
+}
+
+// Whether a line lights up. A loop names its own lines: a line across it is not part of
+// it. One box (`single`) lights every line it has, several only the lines between them.
+function lights(ids, pinned, single) {
+  if (pinned?.edges) return (source, target) => pinned.edges.has(edgeKey(source, target));
+  if (single) return (source, target) => ids.has(source) || ids.has(target);
+  return (source, target) => ids.has(source) && ids.has(target);
+}
+
 // `lines` are the drawn lines ({source, target}), `ids` the boxes in focus, `pinned`
 // the pinned focus or null while hovering: `strict` lights only the lines between the
 // boxes, `edges` names the lines to light (edgeKeys), `root` the box whose lines take
 // the direction colours. Gives each line's classes, by edgeKey, and the boxes to light.
 export function lit(lines, ids, pinned = null) {
-  const single = ids.size === 1 && !(pinned && pinned.strict);
-  // Direction colours follow one box: the hovered one, or the one a focus was pinned on.
-  const focus = !pinned && ids.size === 1 ? [...ids][0] : pinned?.root ?? null;
+  const single = ids.size === 1 && !pinned?.strict;
+  const focus = followed(ids, pinned);
+  const isLit = lights(ids, pinned, single);
   const shown = new Set(ids);
   const classes = new Map();
   for (const { source, target } of lines) {
-    // A loop names its own lines: a line across it is not part of it.
-    const related = pinned?.edges
-      ? pinned.edges.has(edgeKey(source, target))
-      : single
-        ? ids.has(source) || ids.has(target)
-        : ids.has(source) && ids.has(target);
-    classes.set(edgeKey(source, target), { related, out: focus !== null && source === focus, in: focus !== null && target === focus });
+    const related = isLit(source, target);
+    classes.set(edgeKey(source, target), { related, out: source === focus, in: target === focus });
     if (related && single) { shown.add(source); shown.add(target); }
   }
   return { lines: classes, boxes: shown };

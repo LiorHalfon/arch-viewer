@@ -25,15 +25,17 @@ const COMMAND_KEYS = {
   0: "fit",
 };
 
+const keysHeldWith = ({ metaKey, ctrlKey }) => (metaKey || ctrlKey ? COMMAND_KEYS : KEYS);
+
 // What a keydown asks for, or null. `focus` is where the key lands: "text" (a text
 // field, whose keys are all its own), "control" (a button, link or menu, which keeps
 // Space) or "page". A key held with Alt belongs to the browser.
-export function keyAction({ key, metaKey, ctrlKey, altKey }, focus = "page") {
-  if (altKey || focus === "text") return null;
-  const keys = metaKey || ctrlKey ? COMMAND_KEYS : KEYS;
-  if (!Object.hasOwn(keys, key)) return null;
-  if (key === " " && focus === "control") return null;
-  return keys[key];
+export function keyAction(event, focus = "page") {
+  if (event.altKey || focus === "text") return null;
+  const keys = keysHeldWith(event);
+  if (!Object.hasOwn(keys, event.key)) return null;
+  if (event.key === " " && focus === "control") return null;
+  return keys[event.key];
 }
 
 // The modifier's name as a Mac or another system's keyboard prints it.

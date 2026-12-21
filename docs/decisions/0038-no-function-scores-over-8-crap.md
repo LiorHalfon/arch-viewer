@@ -4,7 +4,7 @@ Date: 2026-12-20
 
 ## Status
 
-Accepted. Amends N6.
+Accepted. Amends N6. Amended by ADR 0041: JavaScript functions are held to the same limit.
 
 ## Context
 

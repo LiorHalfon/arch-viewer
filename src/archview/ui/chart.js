@@ -1,10 +1,11 @@
 // The metrics panel's chart: every box of the view on Bob's instability /
 // abstractness plane, the zones shaded, the main sequence dashed.
 
+import { esc } from "./text.js";
+
 export const AREA = { left: 44, top: 12, width: 268, height: 232, bottom: 40, right: 18 };
 
 const OFFSETS = [0, -12, 12, -24, 24, -36, -48];
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const n = (v) => Number(v.toFixed(2));
 const X = (i) => AREA.left + i * AREA.width;
 const Y = (a) => AREA.top + (1 - a) * AREA.height;
@@ -39,23 +40,28 @@ function fits(d, dots, placed, x0, w, y, area) {
   return !dots.some((o) => o !== d && Math.abs(o.x - (x0 + w / 2)) < w / 2 + 4 && Math.abs(o.y - (y - 4)) < 7);
 }
 
+// A dot's label on one side of it (`anchor`) and the room it takes, or null where it
+// does not fit.
+function labelBeside(d, anchor, dots, placed, area) {
+  const w = labelWidth(d.text);
+  const x0 = anchor === "start" ? d.x + 9 : d.x - 9 - w;
+  if (x0 < 2 || x0 + w > area.left + area.width + area.right) return null;
+  const dy = OFFSETS.find((o) => fits(d, dots, placed, x0, w, d.y + 4 + o, area));
+  if (dy === undefined) return null;
+  const y = d.y + 4 + dy;
+  return { label: { x: anchor === "start" ? d.x + 9 : d.x - 9, y, anchor, leader: dy !== 0 }, room: { x0, x1: x0 + w, y } };
+}
+
 // Beside the dot, nudged up or down past earlier labels; a label that fits
 // nowhere stays null and the dot shows its name on hover only.
 export function placeLabels(dots, area = AREA) {
-  const right = area.left + area.width + area.right;
   const placed = [];
   for (const d of [...dots].sort((a, b) => a.y - b.y || a.x - b.x)) {
-    const w = labelWidth(d.text);
-    const sides = d.x > area.left + area.width * 0.62 ? ["end", "start"] : ["start", "end"];
-    for (const anchor of sides) {
-      const x0 = anchor === "start" ? d.x + 9 : d.x - 9 - w;
-      if (x0 < 2 || x0 + w > right) continue;
-      const dy = OFFSETS.find((o) => fits(d, dots, placed, x0, w, d.y + 4 + o, area));
-      if (dy === undefined) continue;
-      d.label = { x: anchor === "start" ? d.x + 9 : d.x - 9, y: d.y + 4 + dy, anchor, leader: dy !== 0 };
-      placed.push({ x0, x1: x0 + w, y: d.y + 4 + dy });
-      break;
-    }
+    const [side, other] = d.x > area.left + area.width * 0.62 ? ["end", "start"] : ["start", "end"];
+    const found = labelBeside(d, side, dots, placed, area) ?? labelBeside(d, other, dots, placed, area);
+    if (!found) continue;
+    d.label = found.label;
+    placed.push(found.room);
   }
   return dots;
 }

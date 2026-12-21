@@ -67,12 +67,13 @@ export function legendRows(view, scheme) {
   return (CLASSES[scheme] || []).map((c) => ({ ...c, count: counts.get(c.key) || 0 }));
 }
 
-const plainFill = (node) => (node.abstract ? "--abs-fill" : node.kind === "package" ? "--pkg-fill" : "--mod-fill");
+const kindFill = (node) => (node.kind === "package" ? "--pkg-fill" : "--mod-fill");
+const plainFill = (node) => (node.abstract ? "--abs-fill" : kindFill(node));
 
 export function fillToken(node, scheme, key) {
   if (external(node)) return null;
   if (scheme === "none" || !key) return plainFill(node);
-  if (key === "main_sequence") return node.kind === "package" ? "--pkg-fill" : "--mod-fill";
+  if (key === "main_sequence") return kindFill(node);
   return (CLASSES[scheme] || []).find((c) => c.key === key)?.token ?? plainFill(node);
 }
 

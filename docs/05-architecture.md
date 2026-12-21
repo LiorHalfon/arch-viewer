@@ -51,7 +51,8 @@ archview/
     view.js, toolbar.js, files.js, report.js, panel.js, diagram.js, stage.js,
     navigation.js, options.js, api.js, state.js     # the page, one responsibility each
     planpanel.js     # the Plan panel; its plan lives in the URL hash (plan.js)
-    draw.js, layout.js, lines.js, colour.js, zoom.js, focus.js, keys.js, text.js, ...  # no DOM, Node tests
+    html-builders/   # what those say, as HTML made without the page: box.js, rules.js, source.js, ... (ADR 0041)
+    draw.js, paint.js, layout.js, lines.js, colour.js, zoom.js, focus.js, keys.js, text.js, ...  # no DOM either
 ```
 
 Rules of the house: `extract` is the only language-aware package; `model` and `rules` know nothing about Python or TypeScript; `cli`/`server`/`ui` are presentation. The repo commits its own `archview.toml` and `archview check` runs in its CI — the tool must pass its own checker (requirement N8).

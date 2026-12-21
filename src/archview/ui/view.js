@@ -14,49 +14,68 @@ import { $, parentOf, state, toast } from "./state.js";
 import { esc, plural } from "./text.js";
 import { legend, notes, rulesButton, stats } from "./toolbar.js";
 
-export async function show(root, pkg = state.package, { keepPanel = false, refit = false } = {}) {
-  const key = placeKey(pkg, root);
-  if (refit) state.places.delete(key);
-  else rememberPlace();
-  let view;
+// The view of a place, or null with the reason on the stage.
+async function viewOf(root, pkg) {
   try {
-    view = await loadView(root, pkg);
+    return await loadView(root, pkg);
   } catch (error) {
     $("graph").innerHTML = `<p class="hint">${esc(error.message)}</p>`;
-    return;
+    return null;
   }
+}
+
+// Makes a place the one on screen. A pinned focus belongs to the place it was pinned in.
+function enter(root, pkg, view) {
   if (state.root !== root || state.package !== pkg) state.sticky = null;
   state.root = root;
   state.package = pkg;
   state.view = view;
   document.title = `${root} · archview`;
-  crumbs(root);
-  stats(view);
-  rulesButton();
-  planButton();
-  // The metrics panel stays open across navigation and redraws for the new view; the
-  // snapshot's note stays too, so its links can show what it talks about, and so does
-  // the plan, which a change to it shows again.
-  const metricsOpen = !!state.metricsPanel;
-  const planOpen = state.planOpen;
-  if (!keepPanel && !metricsOpen && !state.aboutOpen && !planOpen) closePanel();
-  layOut(view);
-  draw(view);
-  resetButton();
-  notes();
-  legend();
-  if (metricsOpen) openMetricsPanel();
-  if (planOpen) openPlan();
-  drawTree();
-  const place = state.places.get(key);
+}
+
+// The metrics panel stays open across navigation and redraws for the new view; the
+// snapshot's note stays too, so its links can show what it talks about, and so does
+// the plan, which a change to it shows again. Any other panel closes, unless
+// `keepPanel`. Gives what to open again once the view is drawn.
+function keptOpen(keepPanel) {
+  const again = [state.metricsPanel && openMetricsPanel, state.planOpen && openPlan].filter(Boolean);
+  if (!keepPanel && !again.length && !state.aboutOpen) closePanel();
+  return again;
+}
+
+// The zoom and position the place had, or fitted; then the focus that is still pinned,
+// and the box quick find picked.
+function settle(place) {
   setZoom(place ? place.zoom : fitZoom());
   frame(place ? place.at : homeAt());
-  $("up").disabled = !view.parent;
   if (state.sticky) focusOn(state.sticky.ids, state.sticky);
   if (state.pendingFlash) {
     flashInView(state.pendingFlash);
     state.pendingFlash = null;
   }
+}
+
+export async function show(root, pkg = state.package, { keepPanel = false, refit = false } = {}) {
+  const key = placeKey(pkg, root);
+  if (refit) state.places.delete(key);
+  else rememberPlace();
+  const view = await viewOf(root, pkg);
+  if (!view) return;
+  enter(root, pkg, view);
+  crumbs(root);
+  stats(view);
+  rulesButton();
+  planButton();
+  const again = keptOpen(keepPanel);
+  layOut(view);
+  draw(view);
+  resetButton();
+  notes();
+  legend();
+  again.forEach((open) => open());
+  drawTree();
+  $("up").disabled = !view.parent;
+  settle(state.places.get(key));
 }
 
 // ---------- reanalysis (V9) ----------

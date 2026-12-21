@@ -1,13 +1,15 @@
 // The side panel: opening and closing it, marking what it shows on the diagram, and
 // what it shows for a line (its imports), a file (its source, import lines marked)
-// and the extraction warnings. report.js fills it with the rest.
+// and the extraction warnings, as html-builders/source.js writes them. report.js fills
+// it with the rest.
 
 import { api } from "./api.js";
+import { byLine, lineHtml, lineTitle, sourceHtml, sourceTitle, warningsHtml } from "./html-builders/source.js";
 import { edgeKey } from "./layout.js";
 import { saveOptions, sizePanel } from "./options.js";
 import { enableResize, PANEL_DEFAULT } from "./resize.js";
 import { $, short, state, toast } from "./state.js";
-import { chainText, esc, grammarName, plural, WARNING_LABELS } from "./text.js";
+import { esc, grammarName } from "./text.js";
 
 let sourceChanged = () => {};
 
@@ -61,17 +63,6 @@ export function select(selector) {
   document.querySelectorAll(selector).forEach((g) => g.classList.add("selected"));
 }
 
-export function importItems(imports, showTarget) {
-  return imports.map((i, n) => {
-    const flags = [i.violation && '<span class="badge warn">breaks a rule</span>', i.type_checking && '<span class="badge flag">type checking</span>', i.lazy && '<span class="badge flag">inside a function</span>'].filter(Boolean).join(" ");
-    return `<li data-n="${n}" class="${i.violation ? "violation" : ""}">
-      <div class="where">${esc(i.file)}:${i.line} ${flags}</div>
-      <div class="text">${esc(i.text.trim())}</div>
-      ${showTarget ? `<div class="target">${esc(i.importer)} → ${esc(i.imported)}</div>` : ""}
-    </li>`;
-  }).join("");
-}
-
 function wireImports(container, imports) {
   container.querySelectorAll(".imports li").forEach((li) => {
     const imp = imports[Number(li.dataset.n)];
@@ -80,104 +71,53 @@ function wireImports(container, imports) {
 }
 
 export function openEdge(edge) {
-  const badges = [
-    edge.violation && '<span class="badge warn">breaks a rule</span>',
-    edge.in_cycle && `<span class="badge">${edge.against ? "in a cycle, against the flow" : "cycle"}</span>`,
-    edge.abstract && '<span class="badge abs">abstraction</span>',
-  ].filter(Boolean).join(" ");
-  // Each rule the line breaks, with why it matters when the rules file says (ADR 0031).
-  const rules = (edge.removing ? [] : edge.rules || []).map((r) => `<div class="line-rule"><div class="sub">[${esc(r.rule)}]</div>`
-    + `${r.chain ? `<div class="chain">${esc(chainText(r, short))}</div>` : ""}${r.reason ? `<div class="reason"><b>Why:</b> ${esc(r.reason)}</div>` : ""}</div>`).join("");
-  const body = openPanel(
-    `<h2>${esc(short(edge.source))} → ${esc(short(edge.target))} ${badges}</h2>
-     <div class="sub">${plural(edge.count, "import")}</div>`,
-    `${rules}<ul class="imports">${importItems(edge.imports, true)}</ul>`,
-  );
+  const body = openPanel(lineTitle(edge, short), lineHtml(edge, short));
   // A line drawn again while its panel is open keeps its mark, and stays drawn if quiet.
   state.openLine = edgeKey(edge.source, edge.target);
   select(`#graph g.edge[data-source="${CSS.escape(edge.source)}"][data-target="${CSS.escape(edge.target)}"]`);
   wireImports(body, edge.imports);
 }
 
-function warningTooltip(w) {
-  if (w.kind === "unreadable_file") return `unreadable file: ${w.target}`;
-  return w.kind === "unresolved_import" ? "unresolved import: not resolved" : "dynamic import: not followed";
+function fetchSource(module) {
+  const q = new URLSearchParams({ module });
+  if (state.package) q.set("package", state.package);
+  return api(`/api/source?${q}`);
 }
 
-// Items keyed by the line they are on.
-function byLine(items) {
-  const lines = new Map();
-  items.forEach((i) => {
-    if (!lines.has(i.line)) lines.set(i.line, []);
-    lines.get(i.line).push(i);
-  });
-  return lines;
+// The file's text as HTML, coloured when highlight.js is on the page.
+const coloured = (text, grammar) => (window.hljs ? hljs.highlight(text, { language: grammar, ignoreIllegals: true }).value : esc(text));
+
+// A third of the way down the panel, with the lines above it to read it by.
+function scrollToLine(body, line) {
+  const lineHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--line")) || 18;
+  body.scrollTop = Math.max(0, (line - 1) * lineHeight - body.clientHeight / 3);
 }
 
 export async function openSource(module, line = null) {
   let source;
   try {
-    const q = new URLSearchParams({ module });
-    if (state.package) q.set("package", state.package);
-    source = await api(`/api/source?${q}`);
+    source = await fetchSource(module);
   } catch (error) {
     toast(error.message);
     return;
   }
   state.source = module;
   sourceChanged();
-  const lines = source.text.split("\n");
-  if (lines.length && lines[lines.length - 1] === "") lines.pop();
-  const imported = byLine(source.imports);
-  const warned = byLine(source.warnings);
   const grammar = grammarOf(source.file);
-  const highlighted = window.hljs
-    ? hljs.highlight(source.text, { language: grammar, ignoreIllegals: true }).value
-    : esc(source.text);
-  const gutter = lines.map((_, i) => {
-    const n = i + 1;
-    const imports = imported.get(n);
-    if (imports) {
-      const title = imports.map((x) => `imports ${x.imported}${x.violation ? " (breaks a rule)" : ""}`).join("\n");
-      return `<span class="imp" data-line="${n}" title="${esc(title)} (click to open)">${n}</span>`;
-    }
-    const atLine = warned.get(n);
-    return atLine ? `<span title="${esc(atLine.map(warningTooltip).join(" · "))}">${n}⚠</span>` : `<span>${n}</span>`;
-  }).join("");
-  const bar = (n, cls) => `<div class="mark ${cls}" style="top:calc(8px + ${n - 1} * var(--line))"></div>`;
-  const marks = [...imported.entries()].map(([n, imps]) => bar(n, imps.some((x) => x.violation) ? "target" : "")).join("")
-    + (line ? bar(line, "target") : "");
-
-  const flags = source.abstract ? ' <span class="badge abs">abstract</span>' : "";
-  const body = openPanel(
-    `<h2>${esc(short(module))}${flags}</h2><div class="sub">${esc(source.file)}${line ? `:${line}` : ""}</div>`,
-    `<div class="source">${marks}<div class="gutter">${gutter}</div><pre><code class="hljs language-${grammar}">${highlighted}</code></pre></div>`,
-    true,
-  );
+  const body = openPanel(sourceTitle(source, short(module), line), sourceHtml(source, line, grammar, coloured(source.text, grammar)), true);
   select(`#graph g.node[data-id="${CSS.escape(module)}"]`);
+  const imported = byLine(source.imports);
   body.querySelectorAll(".gutter span.imp").forEach((span) => {
     span.onclick = () => openSource(imported.get(Number(span.dataset.line))[0].imported);
   });
-  if (line) {
-    const lineHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--line")) || 18;
-    body.scrollTop = Math.max(0, (line - 1) * lineHeight - body.clientHeight / 3);
-  }
-}
-
-function warningTarget(w) {
-  if (w.kind === "unreadable_file") return `${esc(w.target)}; its imports are missing`;
-  if (w.kind === "unresolved_import") return `could not resolve ${esc(w.target)}`;
-  return w.target ? `target ${esc(w.target)}` : "target not a literal";
+  if (line) scrollToLine(body, line);
 }
 
 export function openWarnings() {
   const warnings = state.project.warnings;
   const body = openPanel(
     `<h2>Extraction warnings</h2><div class="sub">not resolved or followed by the analysis or the checker</div>`,
-    `<ul class="imports">${warnings.map((w, n) => `<li data-n="${n}">
-        <div class="where">${esc(w.file)}:${w.line} <span class="badge flag">${esc(WARNING_LABELS[w.kind] || w.kind)}</span></div>
-        <div class="text">${esc(w.text)}</div>
-        <div class="target">${warningTarget(w)}</div></li>`).join("")}</ul>`,
+    warningsHtml(warnings),
   );
   body.querySelectorAll(".imports li").forEach((li) => {
     const w = warnings[Number(li.dataset.n)];

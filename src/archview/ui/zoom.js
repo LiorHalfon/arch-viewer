@@ -4,7 +4,7 @@
 // The arithmetic and the pan's pointer handling live here; stage.js applies them to
 // the page (sizing the svg, scrolling the stage).
 
-import { isDrag, swallowClick } from "./drag.js";
+import { capturePointer, isDrag, swallowClick } from "./drag.js";
 
 const LINE = 16;    // pixels in a line, for wheels that count lines
 const PAGE = 400;   // and in a page
@@ -111,7 +111,10 @@ export function grabs({ button, target }, hand = false) {
 // nothing. `hand()` says whether Space is held.
 export function enablePan(stage, { hand = () => false } = {}) {
   let pan = null;
+  // A pan must not clear the focus or open the line it started on, and a click with
+  // Space held opens nothing either.
   const end = () => {
+    if (pan.moving || pan.hand) swallowClick(window);
     stage.classList.remove("panning");
     pan = null;
   };
@@ -129,7 +132,6 @@ export function enablePan(stage, { hand = () => false } = {}) {
     if (!pan || e.pointerId !== pan.pointer) return;
     if (!(e.buttons & pan.mask)) {
       // The button is up: a quick trackpad release, or one the stage never saw.
-      if (pan.moving || pan.hand) swallowClick(window);
       end();
       return;
     }
@@ -137,21 +139,13 @@ export function enablePan(stage, { hand = () => false } = {}) {
       if (!isDrag(pan.start, { x: e.clientX, y: e.clientY })) return;
       pan.moving = true;
       stage.classList.add("panning");
-      try {
-        stage.setPointerCapture(e.pointerId);
-      } catch {
-        // the pointer is already gone; the stage still gets its moves
-      }
+      capturePointer(stage, e.pointerId);
     }
     stage.scrollLeft = pan.left - (e.clientX - pan.start.x);
     stage.scrollTop = pan.top - (e.clientY - pan.start.y);
   });
   const release = (e) => {
-    if (!pan || e.pointerId !== pan.pointer) return;
-    // A pan must not clear the focus or open the line it started on, and a click
-    // with Space held opens nothing either.
-    if (pan.moving || pan.hand) swallowClick(window);
-    end();
+    if (pan && e.pointerId === pan.pointer) end();
   };
   stage.addEventListener("pointerup", release);
   stage.addEventListener("pointercancel", release);

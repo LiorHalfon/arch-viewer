@@ -58,6 +58,16 @@ export function swallowClick(...targets) {
   }
 }
 
+// Keeps a drag's moves coming to `element` when the pointer leaves it. When the pointer is
+// already gone it still gets the moves over itself.
+export function capturePointer(element, pointerId) {
+  try {
+    element.setPointerCapture(pointerId);
+  } catch {
+    // no such pointer any more
+  }
+}
+
 // Pointer handling on the boxes. `onMove` and `onDrop` get the pointer's offset since
 // it went down, in SVG units. The click that follows a drag is swallowed, so dropping
 // a package does not open it. While `panning()` says so (Space is held), a press on a
@@ -99,11 +109,7 @@ export function enableDrag(svg, { toSvgPoint, onMove, onDrop, onCancel = () => {
       if (!isDrag(drag.start, { x: e.clientX, y: e.clientY })) return;
       drag.moving = true;
       svg.classList.add("dragging");
-      try {
-        drag.g.setPointerCapture(e.pointerId);
-      } catch {
-        // the pointer is already gone; the svg still gets its moves
-      }
+      capturePointer(drag.g, e.pointerId);
     }
     onMove(drag.id, offset(e));
   });

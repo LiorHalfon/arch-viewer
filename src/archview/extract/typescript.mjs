@@ -78,24 +78,31 @@ function projects(configPath, found = new Map()) {
   return found;
 }
 
+// What the `*` in a tsconfig `paths` pattern stands for in this specifier: "" when the
+// pattern has none, null when it does not match.
+function starIn(specifier, pattern) {
+  const star = pattern.indexOf("*");
+  if (star < 0) return specifier === pattern ? "" : null;
+  const prefix = pattern.slice(0, star);
+  const suffix = pattern.slice(star + 1);
+  const matches =
+    specifier.length >= prefix.length + suffix.length &&
+    specifier.startsWith(prefix) &&
+    specifier.endsWith(suffix);
+  return matches ? specifier.slice(prefix.length, specifier.length - suffix.length) : null;
+}
+
+function insideRepo(file) {
+  const where = rel(file);
+  return !where.startsWith("..") && !where.split("/").includes("node_modules");
+}
+
 function aliasInsideRepo(specifier, options) {
   const base = options.baseUrl ?? options.pathsBasePath ?? repo;
   for (const [pattern, targets] of Object.entries(options.paths ?? {})) {
-    const star = pattern.indexOf("*");
-    const prefix = star < 0 ? pattern : pattern.slice(0, star);
-    const suffix = star < 0 ? "" : pattern.slice(star + 1);
-    const matched =
-      star < 0
-        ? specifier === pattern
-        : specifier.length >= prefix.length + suffix.length &&
-          specifier.startsWith(prefix) &&
-          specifier.endsWith(suffix);
-    if (!matched) continue;
-    const middle = star < 0 ? "" : specifier.slice(prefix.length, specifier.length - suffix.length);
-    return targets.some((target) => {
-      const where = rel(path.resolve(base, target.replace("*", middle)));
-      return !where.startsWith("..") && !where.split("/").includes("node_modules");
-    });
+    const star = starIn(specifier, pattern);
+    if (star === null) continue;
+    return targets.some((target) => insideRepo(path.resolve(base, target.replace("*", star))));
   }
   return false;
 }
@@ -141,14 +148,59 @@ function statementText(node, source) {
   return text.length > STATEMENT ? `${text.slice(0, STATEMENT - 1)}…` : text;
 }
 
+// What each kind of import says: the string that names the module (null when it is worked
+// out at run time), whether it is for types only, and whether it is lazy, so it runs later
+// than the file's own top level. Null for a node that is not of that kind.
+
+// `import a from "./b"`, `export { a } from "./b"`
+function fromStatement(node) {
+  const isImport = ts.isImportDeclaration(node);
+  if (!isImport && !ts.isExportDeclaration(node)) return null;
+  const literal = node.moduleSpecifier;
+  if (!literal || !ts.isStringLiteral(literal)) return null;
+  return { literal, typeOnly: isImport ? allTypeOnly(node.importClause) : node.isTypeOnly, lazy: false };
+}
+
+// `import a = require("./b")`
+function fromImportEquals(node, inFunction) {
+  if (!ts.isImportEqualsDeclaration(node) || !ts.isExternalModuleReference(node.moduleReference)) return null;
+  const { expression } = node.moduleReference;
+  return { literal: ts.isStringLiteral(expression) ? expression : null, typeOnly: node.isTypeOnly, lazy: inFunction };
+}
+
+// `import("./b")`, `require("./b")`
+function fromCall(node, inFunction) {
+  if (!isImportCall(node)) return null;
+  const [argument] = node.arguments;
+  return {
+    literal: argument && ts.isStringLiteralLike(argument) ? argument : null,
+    typeOnly: false,
+    lazy: node.expression.kind === ts.SyntaxKind.ImportKeyword || inFunction,
+  };
+}
+
+const importIn = (node, inFunction) =>
+  fromStatement(node) ?? fromImportEquals(node, inFunction) ?? fromCall(node, inFunction);
+
+// "types" or "values", whichever a node exports from its file, or null.
+function exportIn(node, source) {
+  if (ts.isExportDeclaration(node)) return node.isTypeOnly ? "types" : "values";
+  if (ts.isExportAssignment(node)) return "values";
+  if (node.parent !== source || !hasModifier(node, ts.SyntaxKind.ExportKeyword)) return null;
+  return ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) ? "types" : "values";
+}
+
+const isAbstractClass = (node) =>
+  ts.isClassDeclaration(node) && hasModifier(node, ts.SyntaxKind.AbstractKeyword);
+
 function scan(file, options, resolve) {
   const text = fs.readFileSync(file, "utf8");
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const imports = [];
-  const exported = { types: false, values: false };
+  const exported = new Set(); // what each node exports: "types", "values" or null
   let abstractClass = false;
 
-  const add = (node, literal, typeOnly, lazy) => {
+  const add = (node, { literal, typeOnly, lazy }) => {
     const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
     const common = { line, text: statementText(node, source), type_only: typeOnly, lazy };
     if (!literal) {
@@ -165,36 +217,17 @@ function scan(file, options, resolve) {
   };
 
   const visit = (node, inFunction) => {
-    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-      add(node, node.moduleSpecifier, allTypeOnly(node.importClause), false);
-    } else if (ts.isExportDeclaration(node)) {
-      if (node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
-        add(node, node.moduleSpecifier, node.isTypeOnly, false);
-      }
-      exported[node.isTypeOnly ? "types" : "values"] = true;
-    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
-      const expression = node.moduleReference.expression;
-      add(node, ts.isStringLiteral(expression) ? expression : null, node.isTypeOnly, inFunction);
-    } else if (isImportCall(node)) {
-      const [argument] = node.arguments;
-      const literal = argument && ts.isStringLiteralLike(argument) ? argument : null;
-      add(node, literal, false, node.expression.kind === ts.SyntaxKind.ImportKeyword || inFunction);
-    } else if (ts.isExportAssignment(node)) {
-      exported.values = true;
-    }
-    if (ts.isClassDeclaration(node) && hasModifier(node, ts.SyntaxKind.AbstractKeyword)) {
-      abstractClass = true;
-    }
-    if (node.parent === source && hasModifier(node, ts.SyntaxKind.ExportKeyword)) {
-      const typeOnly = ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node);
-      exported[typeOnly ? "types" : "values"] = true;
-    }
+    const found = importIn(node, inFunction);
+    if (found) add(node, found);
+    exported.add(exportIn(node, source));
+    abstractClass ||= isAbstractClass(node);
     const nested = inFunction || ts.isFunctionLike(node);
     ts.forEachChild(node, (child) => visit(child, nested));
   };
   ts.forEachChild(source, (child) => visit(child, false));
 
-  return { file: rel(file), abstract: abstractClass || (exported.types && !exported.values), imports };
+  const onlyTypes = exported.has("types") && !exported.has("values");
+  return { file: rel(file), abstract: abstractClass || onlyTypes, imports };
 }
 
 const configPath = path.resolve(tsconfigArg);

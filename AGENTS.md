@@ -27,8 +27,9 @@ a declared dependency structure.
   public surface (ADRs 0012, 0013).
 - `server/` and `ui/` are the viewer. The UI draws its own SVG from Graphviz's layout,
   with colour schemes, dragging and quick find (ADRs 0007, 0017), and hides the implied
-  lines of a big view (0040); `ui/app.js` wires one module per part of the page (ADR 0027).
-  `server/snapshot.py` bakes it into the static site of the public demo (ADR 0022).
+  lines of a big view (0040); `ui/app.js` wires one module per part of the page (ADR 0027),
+  and the modules in `ui/html-builders/` make what they say (0041). `server/snapshot.py`
+  bakes it into the static site of the public demo (ADR 0022).
 - `render/` writes DOT, Mermaid and the check report.
 - `cli.py` has `graph`, `check`, `init`, `metrics`, `serve`, `why`, `deps`, `rdeps` and
   `cycles`. Every command reads components the way `check` does (ADR 0019).
@@ -69,7 +70,8 @@ Read in this order:
 - Python 3.12+, `uv` for envs/locking, `pytest`, `ruff` (format + lint), type hints in modern style (`str | None`).
 - The viewer's JavaScript: plain ES modules, ESLint's recommended rules with no `eslint-disable` comments (ADR 0028).
 - Layout: `src/archview/{extract,model,rules,render,server,ui,cli.py}`; `tests/` with fixture projects under `tests/fixtures/` and golden JSON outputs.
-- No Python function over 8 CRAP, and no exception without a reason (ADR 0038).
+- No function over 8 CRAP, in Python or JavaScript, and no exception without a reason
+  (ADRs 0038, 0041). The viewer's page modules are tested on the real page, in jsdom.
 - Small functions, tests first for the core, deterministic output (sort by name wherever there is a tie).
 - The repo commits its own `archview.toml`; `archview check` must pass on this code base (CI).
 - Keep this file short; put details in `docs/`.
@@ -104,9 +106,10 @@ uv run archview check --package core               # at a workspace root: check 
 uv run archview graph --package core               # ditto for the view; drop --package for the whole workspace
 npm ci --prefix tests/fixtures/ts-sample           # once, for the TypeScript tests
 uv run pytest && uv run ruff check
-uv run pytest --cov && uv run scripts/crap.py     # CRAP per Python function, at most 8
-node --test "tests/ui/*.test.mjs"                 # the viewer's JS modules alone (pytest runs them too)
-npm ci && npm run lint:js                          # ESLint on the viewer's JS, zero warnings (ADR 0028)
+uv run pytest --cov && uv run scripts/crap.py     # CRAP per function, at most 8
+npm ci                                             # once, for the two below
+node --test "tests/ui/**/*.test.mjs"              # the viewer's JS tests alone (pytest runs them too)
+npm run lint:js                                    # ESLint on the viewer's JS, zero warnings (ADR 0028)
 UPDATE_GOLDEN=1 uv run pytest                      # accept new golden files, then read the diff
 (cd video && npm run render)                       # render the video and the README's GIF into video/out/
 (cd video && npm run publish-gif -- --dry-run)     # show what publishing that GIF would push; drop --dry-run to publish
