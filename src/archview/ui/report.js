@@ -3,10 +3,9 @@
 // archview check, the metrics table, the metrics explained, and a demo's note.
 
 import { api, planQuery } from "./api.js";
-import { loopsIn } from "./cycles.js";
+import { focusOf, loopSteps, loopsIn, tangleLines } from "./cycles.js";
 import { flash, focusOn, pin, unfocus } from "./diagram.js";
 import { neighbours, reach } from "./focus.js";
-import { edgeKey } from "./layout.js";
 import { enterOrOpen } from "./navigation.js";
 import { importItems, openEdge, openPanel, openSource, select } from "./panel.js";
 import { $, nodeById, short, state, toast } from "./state.js";
@@ -87,10 +86,11 @@ export function openMetricsPanel() {
 // row lights it up on the diagram; a click keeps it lit.
 export function openCycles(tangle = null) {
   const view = state.view;
-  const counts = new Map(view.edges.map((e) => [edgeKey(e.source, e.target), e.count]));
-  const loopKeys = (loop) => loop.map((id, i) => edgeKey(id, loop[(i + 1) % loop.length]));
-  const linesIn = (members) => view.edges.filter((e) => members.has(e.source) && members.has(e.target)).map((e) => edgeKey(e.source, e.target));
-  const tangles = view.cycles.map((members) => ({ members, ...loopsIn(members, view.edges) }));
+  const tangles = view.cycles.map((members) => {
+    const lines = tangleLines(members, view.edges, view.nodes);
+    return { members, lines, drawn: lines.map((l) => l.drawn), ...loopsIn(members, lines) };
+  });
+  const imports = (step) => step.reduce((n, e) => n + e.count, 0);
   const loopText = (loop) => [...loop, loop[0]].map(short).join(" → ");
   const total = tangles.reduce((n, t) => n + t.loops.length, 0);
   const more = tangles.some((t) => t.more);
@@ -103,24 +103,23 @@ export function openCycles(tangle = null) {
        <div class="hint loop-count">${t.more ? `the first ${t.loops.length} loops, shortest first` : plural(t.loops.length, "loop")}</div>
        <ul class="links loops">${t.loops.map((loop, j) => `<li class="cycle-row" data-tangle="${i}" data-loop="${j}">
          <div>${esc(loopText(loop))}</div>
-         <div class="n">imports along it: ${loopKeys(loop).map((k) => counts.get(k)).join(", ")}</div></li>`).join("")}</ul>
+         <div class="n">imports along it: ${loopSteps(loop, t.lines).map(imports).join(", ")}</div></li>`).join("")}</ul>
      </section>`).join("")}`,
   );
   const restore = () => (state.sticky ? focusOn(state.sticky.ids, state.sticky) : unfocus());
-  const light = (row, ids, edges, label) => {
+  const light = (row, members, drawn, label) => {
+    const { ids, edges } = focusOf(members, drawn);
     row.onmouseenter = () => focusOn(ids, { strict: true, edges });
     row.onmouseleave = restore;
     row.onclick = () => pin(ids, label, true, null, null, edges);
   };
   body.querySelectorAll(".cycle-row").forEach((row) => {
     const t = tangles[Number(row.dataset.tangle)];
-    const members = new Set(t.members);
-    if (row.dataset.loop === undefined) return light(row, members, new Set(linesIn(members)), cycleText(t.members, short));
+    if (row.dataset.loop === undefined) return light(row, t.members, t.drawn, cycleText(t.members, short));
     const loop = t.loops[Number(row.dataset.loop)];
-    light(row, new Set(loop), new Set(loopKeys(loop)), loopText(loop));
+    light(row, loop, loopSteps(loop, t.lines).flat(), loopText(loop));
   });
-  const everyBox = new Set(view.cycles.flat());
-  light($("cycles-all"), everyBox, new Set(view.cycles.flatMap((c) => linesIn(new Set(c)))), "every cycle");
+  light($("cycles-all"), view.cycles.flat(), tangles.flatMap((t) => t.drawn), "every cycle");
   if (tangle !== null) body.querySelector(`section[data-tangle="${tangle}"]`)?.scrollIntoView({ block: "nearest" });
 }
 

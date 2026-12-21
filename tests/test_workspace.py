@@ -482,8 +482,12 @@ def test_workspace_cycles_finds_none_in_the_fixture():
     assert workspace_cycles(open_workspace(FIXTURE)) == ()
 
 
-def test_workspace_cycles_reports_a_cross_package_cycle_with_a_path(tmp_path):
+@pytest.mark.parametrize("public", [None, '["ports"]'])
+def test_workspace_cycles_reports_a_cross_package_cycle_with_a_path(tmp_path, public):
+    """The same path whether or not core publishes `ports`: the line from plugin then lands
+    on `core.ports` in the view, yet the cycle is between the packages (ADR 0013)."""
     root = _prepare_workspace(tmp_path, allowed={"core": ("plugin",), "plugin": ("core",)})
+    core_rules(root, public)
     (root / "core" / "src" / "core" / "uses_plugin.py").write_text("from plugin import Adapter\n")
 
     found = workspace_cycles(open_workspace(root))
@@ -968,6 +972,19 @@ def test_a_red_line_may_land_on_a_published_typescript_file(tmp_path):
         ("web", "core/other.ts"): (True, False, True),
     }
     assert rows(view) == {"web": 0, "core": 1, "core/other.ts": 1}
+
+
+@requires_typescript
+def test_a_cycle_through_a_published_typescript_file_has_a_path(tmp_path):
+    root = _ts_with_other(tmp_path, '["other.ts"]')
+    (root / "core" / "src" / "uses_web.ts").write_text(
+        'import { y } from "../../web/src/index";\nexport const z = y;\n'
+    )
+
+    found = workspace_cycles(open_workspace(root))
+
+    assert [c.path for c in found] == [("core", "web", "core")]
+    assert [s.imports[0].file for s in found[0].steps] == ["src/uses_web.ts", "src/index.ts"]
 
 
 @requires_typescript

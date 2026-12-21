@@ -5,6 +5,7 @@
 
 import { api, viewQuery } from "./api.js";
 import { classOf } from "./colour.js";
+import { focusOf, tangleLines } from "./cycles.js";
 import { clearFocus, drawingBox, hiddenLines, pin, positions, redraw, resetLayout } from "./diagram.js";
 import { drawSvg } from "./draw.js";
 import { clusterFrames } from "./layout.js";
@@ -95,7 +96,8 @@ export function notes() {
     const cycle = view.cycles[n];
     li.onclick = () => {
       openCycles(n);
-      pin(new Set(cycle), cycleText(cycle, short), false);
+      const { ids, edges } = focusOf(cycle, tangleLines(cycle, view.edges, view.nodes).map((l) => l.drawn));
+      pin(ids, cycleText(cycle, short), true, null, null, edges);
     };
   });
   const clear = $("clear-focus");

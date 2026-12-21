@@ -61,3 +61,23 @@ test("the cycles panel says what red and orange mean, above Highlight all", asyn
   assert.ok(html.includes(sentence));
   assert.ok(html.indexOf(sentence) < html.indexOf("Highlight all"));
 });
+
+test("a loop through a component a package publishes is counted, with its imports", async () => {
+  // A workspace whose core publishes `ports`: plugin's line lands on that box, drawn
+  // inside core, yet the cycle is between the packages (ADR 0013).
+  const { openCycles } = await import("../../src/archview/ui/report.js");
+  const box = (id, parent = null) => ({ id, name: id.split(".").pop(), kind: "package", parent });
+  const line = (source, target, count) => ({ source, target, count, in_cycle: true, imports: [] });
+  state.view = {
+    root: "ws",
+    nodes: [box("core"), box("plugin"), box("core.ports", "core")],
+    edges: [line("core", "plugin", 1), line("plugin", "core.ports", 2)],
+    cycles: [["core", "plugin"]],
+  };
+  openCycles();
+
+  assert.match(page["panel-title"].innerHTML, /1 cycle, made of 1 loop</);
+  const html = page["panel-body"].innerHTML;
+  assert.match(html, /core → plugin → core<\/div>/);
+  assert.match(html, /imports along it: 1, 2</);
+});
