@@ -11,9 +11,11 @@
 </head>
 <body>
   <header class="bar">
-    <button id="tree-toggle" class="icon" title="Files (t)" aria-label="Show or hide the files" aria-controls="tree" aria-expanded="false">&#9776;</button>
-    <a class="brand" href="#" id="home" title="Top of the project">archview</a>
-    <nav class="crumbs" id="crumbs" aria-label="Current package"></nav>
+    <div class="place">
+      <button id="tree-toggle" class="icon" title="Files (t)" aria-label="Show or hide the files" aria-controls="tree" aria-expanded="false">&#9776;</button>
+      <a class="brand" href="#" id="home" title="Top of the project">archview</a>
+      <nav class="crumbs" id="crumbs" aria-label="Current package"></nav>
+    </div>
     <div class="stats" id="stats"></div>
     <div class="tools">
       <button id="up" title="Up one level (u)" aria-label="Up one level">&uarr;</button>
@@ -32,6 +34,7 @@
           <div class="menu-body">
             <label><input type="checkbox" id="opt-tests"> Hide tests</label>
             <label><input type="checkbox" id="opt-externals"> Show third-party packages</label>
+            <label id="opt-lines-row" hidden><input type="checkbox" id="opt-lines"> Show every line</label>
             <label><input type="checkbox" id="opt-legend" checked> Legend</label>
             <hr>
             <div class="menu-group" role="radiogroup" aria-label="Colour by">

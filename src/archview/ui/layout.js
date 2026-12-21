@@ -1,6 +1,7 @@
-// Graphviz lays out every view; this reads its JSON output into plain data the
-// viewer draws from: box centres and sizes, cluster frames, and edge splines.
-// Everything is in points, with y pointing down from the top-left of the drawing.
+// Graphviz lays out every view: it places the boxes by the main lines alone, then routes
+// every line around them. This reads its JSON output into plain data the viewer draws
+// from: box centres and sizes, cluster frames, and edge splines. Everything is in points,
+// with y pointing down from the top-left of the drawing.
 
 export const edgeKey = (source, target) => `${source}>${target}`;
 
@@ -13,13 +14,29 @@ function flipper(height) {
   };
 }
 
+// A place 9 pt beside the spline, `part` of the way along it: to the left of travel, or
+// to the right when `side` is -1. A line's count goes halfway along on the left, unless a
+// box is there. Graphviz places none, because the DOT it gets has no edge labels.
+function labelAt(points, part = 0.5, side = 1) {
+  const segments = (points.length - 1) / 3;
+  if (segments < 1) return null;
+  const s = segments * part, i = Math.min(Math.floor(s), segments - 1), t = s - i;
+  const [p0, p1, p2, p3] = points.slice(i * 3, i * 3 + 4);
+  const u = 1 - t;
+  const at = (k) => u ** 3 * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t ** 3 * p3[k];
+  const slope = (k) => 3 * (u * u * (p1[k] - p0[k]) + 2 * u * t * (p2[k] - p1[k]) + t * t * (p3[k] - p2[k]));
+  const len = Math.hypot(slope(0), slope(1)) || 1;
+  return [at(0) + (slope(1) / len) * 9 * side, at(1) - (slope(0) / len) * 9 * side];
+}
+
 function parseRoute(edge, point) {
-  const route = { points: [], tip: null, label: edge.lp ? point(edge.lp) : null };
+  const points = [];
+  let tip = null;
   for (const item of edge.pos.split(" ")) {
-    if (item.startsWith("e,")) route.tip = point(item.slice(2));
-    else if (!item.startsWith("s,")) route.points.push(point(item));
+    if (item.startsWith("e,")) tip = point(item.slice(2));
+    else if (!item.startsWith("s,")) points.push(point(item));
   }
-  return route;
+  return { points, tip, label: labelAt(points) };
 }
 
 function membersBox(members, nodes) {
@@ -60,16 +77,15 @@ export function parseLayout(json) {
   return { w, h, nodes, clusters, routes };
 }
 
-export const layoutView = (viz, dot) => parseLayout(viz.renderJSON(dot));
-
-// ---------- routing again after boxes move ----------
+// ---------- routing the lines around the boxes ----------
 
 // Graphviz routes every line around the boxes in about 230 ms at 100 boxes and 300
-// lines, and 4.9 s at 300 boxes (Node, viz 3.30.0). Past this many boxes a drop
-// draws the moved box's lines straight instead.
+// lines, and 4.9 s at 300 boxes (Node, viz 3.30.0). Past this many boxes the lines keep
+// the route they had, and the ones without one, or with a box that moved, are straight.
 export const REROUTE_LIMIT = 100;
 
 const at = (layout, positions, id) => positions[id] || layout.nodes[id];
+const boxAt = (layout, positions, id) => ({ ...layout.nodes[id], ...positions[id] });
 // In a DOT quoted string only the double quote is escaped; a backslash stays as it is.
 const quote = (id) => `"${String(id).replace(/"/g, '\\"')}"`;
 
@@ -84,20 +100,93 @@ export function pinnedDot(layout, positions, edges) {
   return lines.join("\n");
 }
 
-const shiftPoint = (dx, dy) => (p) => (p ? [p[0] + dx, p[1] + dy] : p);
+const shifted = (route, dx, dy) => {
+  const shift = (p) => p && [p[0] + dx, p[1] + dy];
+  return { points: route.points.map(shift), tip: shift(route.tip), label: shift(route.label) };
+};
 
-// Halfway along the spline, 9 pt to the left of travel: where a count goes when neato
-// routed the line (the pinned DOT has no edge labels, so it places none).
-function labelAt(points) {
-  const segments = (points.length - 1) / 3;
-  if (segments < 1) return null;
-  const s = segments / 2, i = Math.min(Math.floor(s), segments - 1), t = s - i;
-  const [p0, p1, p2, p3] = points.slice(i * 3, i * 3 + 4);
-  const u = 1 - t;
-  const at = (k) => u ** 3 * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t ** 3 * p3[k];
-  const slope = (k) => 3 * (u * u * (p1[k] - p0[k]) + 2 * u * t * (p2[k] - p1[k]) + t * t * (p3[k] - p2[k]));
-  const len = Math.hypot(slope(0), slope(1)) || 1;
-  return [at(0) + (slope(1) / len) * 9, at(1) - (slope(0) / len) * 9];
+const keysOf = (edges) => new Set(edges.map((e) => edgeKey(e.source, e.target)));
+
+// From one point to another: the unit vector, and [0, 0] between equal points.
+function heading([x1, y1], [x2, y2]) {
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+  return [(x2 - x1) / len, (y2 - y1) / len];
+}
+
+// How far a point is outside a box; negative inside it.
+const outside = (box, [x, y]) => Math.max(Math.abs(x - box.x) - box.w / 2, Math.abs(y - box.y) - box.h / 2);
+
+// Where a line through `point`, heading for a box along `dir`, gets to `gap` from its
+// border: the nearest corner when it passes the box by.
+function reach(box, gap, point, dir) {
+  const centre = [box.x, box.y], half = [box.w / 2 + gap, box.h / 2 + gap];
+  const spans = [0, 1].map((k) => {
+    const along = dir[k] || 1e-9;
+    const ends = [-half[k], half[k]].map((edge) => (centre[k] + edge - point[k]) / along);
+    return [Math.min(...ends), Math.max(...ends)];
+  });
+  const enter = Math.max(spans[0][0], spans[1][0]);
+  if (enter <= Math.min(spans[0][1], spans[1][1])) return [point[0] + dir[0] * enter, point[1] + dir[1] * enter];
+  const off = ([x, y]) => Math.abs((x - point[0]) * dir[1] - (y - point[1]) * dir[0]);
+  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => [centre[0] + i * half[0], centre[1] + j * half[1]]);
+  return corners.reduce((best, corner) => (off(corner) < off(best) ? corner : best));
+}
+
+// How far the end of `path` has to slide along its own direction to be `gap` from `box`.
+function slide(box, gap, path) {
+  const end = path.at(-1);
+  const before = path.findLast((p) => p[0] !== end[0] || p[1] !== end[1]) ?? end;
+  const [x, y] = reach(box, gap, end, heading(before, end));
+  return [x - end[0], y - end[1]];
+}
+
+const add = ([x, y], [dx, dy]) => [x + dx, y + dy];
+
+// Two boxes that import each other have a line each way, and both would take the same
+// path. Each moves 5 pt to its own left: they travel in opposite directions, so that
+// leaves them 10 pt apart. On a slanted line that takes the ends off the boxes `from` and
+// `to`, so each end, with the handle or arrow beside it, slides back to as far from its
+// box as it was. `keys` holds the edgeKey of every line of the view.
+export function besideItsReverse(keys, { source, target }, route, from, to) {
+  if (!keys.has(edgeKey(target, source))) return route;
+  const { points, tip, label } = route;
+  const path = tip ? [...points, tip] : points;
+  const [ux, uy] = heading(path[0], path.at(-1));
+  const step = [uy * 5, -ux * 5];
+  const beside = path.map((p) => add(p, step));
+  const atStart = slide(from, outside(from, path[0]), [...beside].reverse());
+  const atEnd = slide(to, outside(to, path.at(-1)), beside);
+  const moved = beside.map((p, i) => (i < 2 ? add(p, atStart) : i < points.length - 2 ? p : add(p, atEnd)));
+  return { points: moved.slice(0, points.length), tip: tip && moved.at(-1), label: label && add(label, step) };
+}
+
+// Where else the count of a line can go, the best first: the other side of the line at
+// the same point, then both sides at other points, from the middle outwards.
+function otherPlaces(points, [x, y]) {
+  const [left, right] = [labelAt(points), labelAt(points, 0.5, -1)];
+  const places = [[x - left[0] + right[0], y - left[1] + right[1]]];
+  for (let step = 1; step < 10; step += 1) {
+    for (const part of [0.5 - step / 20, 0.5 + step / 20]) places.push(labelAt(points, part), labelAt(points, part, -1));
+  }
+  return places;
+}
+
+// The room a count takes, as a box: 10 pt type centred on its place, about 6 pt a digit.
+const countBox = (count, [x, y]) => ({ x, y, w: String(count).length * 6, h: 10 });
+const overlap = (a, b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2;
+
+// The route with its count where it touches no box and none of `counts`, the room of the
+// counts placed before it. When every place is taken, a place that only a count takes is
+// better than one under a box: boxes are drawn over lines. When boxes take them all it
+// stays where it was. `home` keeps its first place, for when what is in the way is gone.
+export function clearOfBoxes(route, count, boxes, counts = []) {
+  const home = route.home ?? route.label;
+  if (!home) return route;
+  const clearOf = (others) => (place) => !others.some((other) => overlap(countBox(count, place), other));
+  const free = clearOf([...boxes, ...counts]);
+  const places = free(home) ? [home] : [home, ...otherPlaces(route.points, home)];
+  const label = places.find(free) ?? places.find(clearOf(boxes)) ?? home;
+  return label === route.label ? route : { ...route, label, home };
 }
 
 // neato keeps the pinned boxes in place relative to each other but moves the whole
@@ -109,12 +198,16 @@ export function rerouteLayout(viz, layout, positions, edges) {
   const [first] = Object.keys(layout.nodes);
   if (!first) return out;
   const want = at(layout, positions, first);
-  const shift = shiftPoint(want.x - out.nodes[first].x, want.y - out.nodes[first].y);
-  for (const n of Object.values(out.nodes)) [n.x, n.y] = shift([n.x, n.y]);
-  for (const r of Object.values(out.routes)) {
-    r.points = r.points.map(shift);
-    r.tip = shift(r.tip);
-    r.label = r.label ? shift(r.label) : labelAt(r.points);
+  const [dx, dy] = [want.x - out.nodes[first].x, want.y - out.nodes[first].y];
+  for (const n of Object.values(out.nodes)) {
+    n.x += dx;
+    n.y += dy;
+  }
+  const keys = keysOf(edges);
+  for (const e of edges) {
+    const key = edgeKey(e.source, e.target);
+    const [from, to] = [boxAt(layout, positions, e.source), boxAt(layout, positions, e.target)];
+    out.routes[key] = besideItsReverse(keys, e, shifted(out.routes[key], dx, dy), from, to);
   }
   return out;
 }
@@ -134,15 +227,65 @@ export function straightRoute(a, boxA, b, boxB) {
   return { points: [start, start, base, base], tip, label };
 }
 
-export function routesAfterMove(viz, layout, positions, edges, previous, moved) {
-  if (Object.keys(layout.nodes).length <= REROUTE_LIMIT) return reroute(viz, layout, positions, edges);
-  const routes = { ...previous };
-  for (const e of edges) {
-    if (!moved.has(e.source) && !moved.has(e.target)) continue;
-    const [a, b] = [at(layout, positions, e.source), at(layout, positions, e.target)];
-    routes[edgeKey(e.source, e.target)] = straightRoute(a, layout.nodes[e.source], b, layout.nodes[e.target]);
+// A line drawn straight between its boxes, beside its reverse when there is one.
+export function straightLine(layout, positions, keys, edge) {
+  const [a, b] = [boxAt(layout, positions, edge.source), boxAt(layout, positions, edge.target)];
+  return besideItsReverse(keys, edge, straightRoute(a, a, b, b), a, b);
+}
+
+// Around the boxes where they are now. In a view past the limit, or when Graphviz fails,
+// a line keeps its route in `previous`, and is straight when it has none or one of its
+// boxes is in `moved`.
+function routed(viz, layout, positions, lines, previous, moved) {
+  if (Object.keys(layout.nodes).length <= REROUTE_LIMIT) {
+    try {
+      return reroute(viz, layout, positions, lines);
+    } catch (error) {
+      console.warn("archview: the lines could not be routed, so some are straight.", error);
+    }
   }
-  return routes;
+  const keys = keysOf(lines);
+  return Object.fromEntries(lines.map((e) => {
+    const key = edgeKey(e.source, e.target);
+    const kept = key in previous && !moved.has(e.source) && !moved.has(e.target);
+    return [key, kept ? previous[key] : straightLine(layout, positions, keys, e)];
+  }));
+}
+
+// A line the plan adds or takes out, or that holds an import it does.
+const inPlan = (edge) => [edge, ...edge.imports].some((item) => item.planned || item.removing);
+
+// Never hidden, however many lines the view has (lines.js).
+export const alwaysDrawn = (edge) => edge.main || edge.against || edge.violation || inPlan(edge);
+
+export const boxesAt = (layout, positions) => Object.keys(layout.nodes).map((id) => boxAt(layout, positions, id));
+
+// Every line of a view, with its count clear of the boxes and of the other counts. The
+// lines that are always drawn place theirs first, each group in the view's order, so the
+// count of a hidden line never moves one that shows. A line whose box is not in the
+// layout is left out.
+export function routesAfterMove(viz, layout, positions, edges, previous, moved) {
+  const lines = edges.filter((e) => e.source in layout.nodes && e.target in layout.nodes);
+  if (!lines.length) return {};
+  const routes = routed(viz, layout, positions, lines, previous, moved);
+  const boxes = boxesAt(layout, positions), counts = [], placed = {};
+  for (const e of [...lines.filter(alwaysDrawn), ...lines.filter((e) => !alwaysDrawn(e))]) {
+    const key = edgeKey(e.source, e.target);
+    placed[key] = clearOfBoxes(routes[key], e.count, boxes, counts);
+    if (placed[key].label) counts.push(countBox(e.count, placed[key].label));
+  }
+  return placed;
+}
+
+// Lay a view out: its boxes where the main lines put them, and a route for every line.
+export function layoutView(viz, view) {
+  const layout = parseLayout(viz.renderJSON(view.dot));
+  const keys = keysOf(view.edges);
+  for (const e of view.edges) {
+    const key = edgeKey(e.source, e.target);
+    if (key in layout.routes) layout.routes[key] = besideItsReverse(keys, e, layout.routes[key], layout.nodes[e.source], layout.nodes[e.target]);
+  }
+  return { ...layout, routes: routesAfterMove(viz, layout, {}, view.edges, layout.routes, new Set()) };
 }
 
 export function clusterFrames(layout, positions) {
@@ -155,18 +298,23 @@ export function clusterFrames(layout, positions) {
   });
 }
 
-// The drawing's extent: every box, line and frame, plus a margin.
-export function bounds(layout, positions, routes, clusters, margin = 24) {
-  const xs = [], ys = [];
-  const add = (x, y) => { xs.push(x); ys.push(y); };
+// The drawing's box: Graphviz's own and 4 pt around it, as in its SVG, grown to hold
+// every box, line and frame where it is now.
+export function extent(layout, positions, routes, clusters) {
+  let [left, top, right, bottom] = [0, 0, layout.w, layout.h];
+  const hold = (x, y) => {
+    [left, top] = [Math.min(left, x), Math.min(top, y)];
+    [right, bottom] = [Math.max(right, x), Math.max(bottom, y)];
+  };
   for (const [id, box] of Object.entries(layout.nodes)) {
     const p = at(layout, positions, id);
-    add(p.x - box.w / 2, p.y - box.h / 2);
-    add(p.x + box.w / 2, p.y + box.h / 2);
+    hold(p.x - box.w / 2, p.y - box.h / 2);
+    hold(p.x + box.w / 2, p.y + box.h / 2);
   }
-  for (const r of Object.values(routes)) for (const p of [...r.points, r.tip, r.label]) if (p) add(p[0], p[1]);
-  for (const c of clusters) { add(c.x, c.y); add(c.x + c.w, c.y + c.h); }
-  if (!xs.length) return { x: 0, y: 0, w: layout.w, h: layout.h };
-  const [x0, y0] = [Math.min(...xs) - margin, Math.min(...ys) - margin];
-  return { x: x0, y: y0, w: Math.max(...xs) + margin - x0, h: Math.max(...ys) + margin - y0 };
+  for (const r of Object.values(routes)) for (const p of [...r.points, r.tip, r.label]) if (p) hold(...p);
+  for (const c of clusters) {
+    hold(c.x, c.y);
+    hold(c.x + c.w, c.y + c.h);
+  }
+  return { x: left - 4, y: top - 4, w: right - left + 8, h: bottom - top + 8 };
 }

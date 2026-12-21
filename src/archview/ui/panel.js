@@ -3,6 +3,7 @@
 // and the extraction warnings. report.js fills it with the rest.
 
 import { api } from "./api.js";
+import { edgeKey } from "./layout.js";
 import { saveOptions, sizePanel } from "./options.js";
 import { enableResize, PANEL_DEFAULT } from "./resize.js";
 import { $, short, state, toast } from "./state.js";
@@ -22,7 +23,10 @@ const grammarOf = (file) => {
   return window.hljs && hljs.getLanguage(name) ? name : "plaintext";
 };
 
+// Opens with nothing marked on the diagram: a panel about a line, a box or a file marks it
+// once this has run.
 export function openPanel(titleHtml, bodyHtml, code = false) {
+  unmark();
   if (!code && state.source) { state.source = null; sourceChanged(); }
   state.metricsPanel = null;  // any panel replaces the metrics panel; openMetricsPanel sets it again
   state.aboutOpen = false;    // and the snapshot's note; openAbout sets it again
@@ -44,12 +48,17 @@ export function closePanel() {
   $("main").classList.remove("with-panel");
   $("panel").hidden = true;
   if (state.source) { state.source = null; sourceChanged(); }
+  unmark();
+}
+
+function unmark() {
+  state.openLine = null;
   document.querySelectorAll("#graph .selected").forEach((g) => g.classList.remove("selected"));
 }
 
+// Marks what the open panel is about on the diagram.
 export function select(selector) {
-  document.querySelectorAll("#graph .selected").forEach((g) => g.classList.remove("selected"));
-  if (selector) document.querySelectorAll(selector).forEach((g) => g.classList.add("selected"));
+  document.querySelectorAll(selector).forEach((g) => g.classList.add("selected"));
 }
 
 export function importItems(imports, showTarget) {
@@ -71,10 +80,9 @@ function wireImports(container, imports) {
 }
 
 export function openEdge(edge) {
-  select(`#graph g.edge[data-source="${CSS.escape(edge.source)}"][data-target="${CSS.escape(edge.target)}"]`);
   const badges = [
     edge.violation && '<span class="badge warn">breaks a rule</span>',
-    edge.in_cycle && '<span class="badge">cycle</span>',
+    edge.in_cycle && `<span class="badge">${edge.against ? "in a cycle, against the flow" : "cycle"}</span>`,
     edge.abstract && '<span class="badge abs">abstraction</span>',
   ].filter(Boolean).join(" ");
   // Each rule the line breaks, with why it matters when the rules file says (ADR 0031).
@@ -85,6 +93,9 @@ export function openEdge(edge) {
      <div class="sub">${plural(edge.count, "import")}</div>`,
     `${rules}<ul class="imports">${importItems(edge.imports, true)}</ul>`,
   );
+  // A line drawn again while its panel is open keeps its mark, and stays drawn if quiet.
+  state.openLine = edgeKey(edge.source, edge.target);
+  select(`#graph g.edge[data-source="${CSS.escape(edge.source)}"][data-target="${CSS.escape(edge.target)}"]`);
   wireImports(body, edge.imports);
 }
 
@@ -113,7 +124,6 @@ export async function openSource(module, line = null) {
     toast(error.message);
     return;
   }
-  select(`#graph g.node[data-id="${CSS.escape(module)}"]`);
   state.source = module;
   sourceChanged();
   const lines = source.text.split("\n");
@@ -144,6 +154,7 @@ export async function openSource(module, line = null) {
     `<div class="source">${marks}<div class="gutter">${gutter}</div><pre><code class="hljs language-${grammar}">${highlighted}</code></pre></div>`,
     true,
   );
+  select(`#graph g.node[data-id="${CSS.escape(module)}"]`);
   body.querySelectorAll(".gutter span.imp").forEach((span) => {
     span.onclick = () => openSource(imported.get(Number(span.dataset.line))[0].imported);
   });

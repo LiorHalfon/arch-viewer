@@ -12,8 +12,9 @@ import json
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Collection, Iterable
+from collections.abc import Callable, Collection, Iterable
 from dataclasses import asdict, dataclass, field, replace
+from functools import cache, partial
 from itertools import chain
 from pathlib import Path
 from typing import Any
@@ -47,7 +48,7 @@ from archview.project import (
     walk_files,
 )
 from archview.render.check import report_to_dict
-from archview.render.dot import to_dot
+from archview.render.dot import to_dot, to_layout_dot
 from archview.render.mermaid import to_mermaid
 from archview.render.workspace import workspace_to_dict
 from archview.rules.config import ConfigError
@@ -131,9 +132,19 @@ class _Analysis:
         ]
 
 
+@dataclass(frozen=True, slots=True)
+class _Drawn:
+    """A view with what the page gets of it, and its DOT export: every line with its
+    count and marks, written the first time someone asks for it."""
+
+    view: View
+    payload: dict[str, Any]
+    dot: Callable[[], str]
+
+
 def _analyse(project: Project, applied: Applied | None = None) -> _Analysis:
     if applied is not None:
-        project = replace(project, model=applied.model)
+        project = replace(project, model=applied.model, planned=frozenset(applied.new_imports))
     report, rules_error = None, None
     if project.config_path is not None:
         try:
@@ -244,8 +255,8 @@ class ViewerState:
                 self._reload_project(plan)
             self._plan = plan
             self._link_plans.clear()
-            self._views: dict[tuple, tuple[View, dict[str, Any]]] = {}
-            self._top: tuple[View, dict[str, Any]] | None = None
+            self._views: dict[tuple, _Drawn] = {}
+            self._top: _Drawn | None = None
             self.generation += 1
             self.error = None
 
@@ -430,7 +441,7 @@ class ViewerState:
         externals: bool,
         hide_tests: bool,
         plan: str | None = None,
-    ) -> tuple[View, dict]:
+    ) -> _Drawn:
         if workspace := self._at_top(package, plan):
             return self._top_view(workspace)
         analysis = self._analysis(package, plan)
@@ -440,17 +451,22 @@ class ViewerState:
         key = (package, root, externals, hide_tests, plan or None)
         with self._lock:
             if key not in self._views:
-                threshold = analysis.project.config.metrics.threshold
-                model = analysis.model(hide_tests)
-                view = build_view(model, root, externals, threshold, keep=analysis.keep)
-                self._views[key] = (view, self._payload(view, analysis))
+                project = analysis.project
+                view = build_view(
+                    analysis.model(hide_tests),
+                    root,
+                    externals,
+                    project.config.metrics.threshold,
+                    keep=analysis.keep,
+                    planned=project.planned,
+                )
+                self._views[key] = self._draw(view, analysis)
             return self._views[key]
 
-    def _top_view(self, ws: Workspace) -> tuple[View, dict[str, Any]]:
+    def _top_view(self, ws: Workspace) -> _Drawn:
         with self._lock:
             if self._top is None:
-                view = workspace_view(ws)
-                self._top = (view, self._top_payload(view, ws.name))
+                self._top = self._draw_top(workspace_view(ws), ws.name)
             return self._top
 
     def view(
@@ -461,9 +477,9 @@ class ViewerState:
         package: str | None = None,
         plan: str | None = None,
     ) -> dict:
-        return self._view(package, root, externals, hide_tests, plan)[1]
+        return self._view(package, root, externals, hide_tests, plan).payload
 
-    def _payload(self, view: View, analysis: _Analysis) -> dict[str, Any]:
+    def _draw(self, view: View, analysis: _Analysis) -> _Drawn:
         model = analysis.project.model
         applied = analysis.applied
         drawn = with_removals(view, applied.removed, model.separator) if applied else view
@@ -476,31 +492,34 @@ class ViewerState:
         parent = index_of(model).nodes[view.root].parent
         if parent is None and self.workspace is not None:
             parent = self.workspace.name
-        return {
+        payload = {
             **data,
             "parent": parent,
-            "dot": to_dot(drawn, analysis.tangled, violations, **marks),
+            "dot": to_layout_dot(drawn, analysis.tangled, marks.get("planned", ())),
             "project": analysis.project.package,
             "separator": model.separator,
             "language": model.language,
             "threshold": analysis.project.config.metrics.threshold,
         }
+        dot = cache(partial(to_dot, drawn, analysis.tangled, violations, **marks))
+        return _Drawn(view, payload, dot)
 
-    def _top_payload(self, view: View, name: str) -> dict[str, Any]:
+    def _draw_top(self, view: View, name: str) -> _Drawn:
         """The workspace's top-level view: each node a package, always drillable."""
         tangled = {name for name, analysis in self._packages.items() if name in analysis.tangled}
         data = view_to_dict(view)
         _mark_nodes(data, {n.id for n in view.nodes}, tangled)
         violations = _mark_broken(data, view, self._broken_for(None))
-        return {
+        payload = {
             **data,
             "parent": None,
-            "dot": to_dot(view, tangled, violations),
+            "dot": to_layout_dot(view, tangled),
             "project": name,
             "separator": ".",
             "language": None,
             "threshold": DEFAULT_THRESHOLD,
         }
+        return _Drawn(view, payload, cache(partial(to_dot, view, tangled, violations)))
 
     def export(
         self,
@@ -511,11 +530,12 @@ class ViewerState:
         package: str | None = None,
         plan: str | None = None,
     ) -> str:
-        view, data = self._view(package, root, externals, hide_tests, plan)
+        drawn = self._view(package, root, externals, hide_tests, plan)
         if fmt == "dot":
-            return data["dot"]
+            return drawn.dot()
         if fmt == "mermaid":
-            return to_mermaid(view, violating_edges(view, self._failing_for(package, plan)))
+            failing = self._failing_for(package, plan)
+            return to_mermaid(drawn.view, violating_edges(drawn.view, failing))
         raise NotFound(f"unknown export format {fmt!r}")
 
     def tree(

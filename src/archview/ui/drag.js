@@ -3,7 +3,9 @@
 // the repo it analyses.
 
 export const DRAG_THRESHOLD = 4;
-export const STORE_KEY = "archview.layout.v1";
+// v2: positions saved before the boxes were placed by the main lines would land in the
+// wrong places, so they are not read.
+export const STORE_KEY = "archview.layout.v2";
 
 // Past 4 px it is a drag; anything less is a click and keeps its meaning.
 export const isDrag = (start, now) => Math.hypot(now.x - start.x, now.y - start.y) > DRAG_THRESHOLD;

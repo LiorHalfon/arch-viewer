@@ -145,6 +145,26 @@ def test_reports_a_cycle_between_components_and_names_the_thinnest_edge():
     assert "infra -> services (1 import)" in cycle.hint
 
 
+def test_the_hint_names_the_thinnest_line_that_goes_up():
+    """b -> c is thinner, but cutting it leaves a -> b -> a."""
+    m = model(
+        *[(f"app.a.x{n}", "app.b.y") for n in range(3)],
+        *[(f"app.b.y{n}", "app.a.x") for n in range(4)],
+        ("app.b.z", "app.c.w"),
+        *[(f"app.c.w{n}", "app.a.x") for n in range(4)],
+    )
+    allowed = {"a": ("b",), "b": ("a", "c"), "c": ("a",)}
+
+    [cycle] = check(m, Config(allowed=allowed)).problems
+
+    assert cycle.hint == (
+        "to break the cycle, start with a -> b (3 imports) "
+        "- invert that dependency or move the code."
+    )
+    assert cycle.count == 4  # lines, as before
+    assert len(cycle.imports) == 12
+
+
 def test_cycles_are_reported_but_do_not_fail_when_switched_off():
     m = model(("app.a.x", "app.b.y"), ("app.b.y", "app.a.x"))
 

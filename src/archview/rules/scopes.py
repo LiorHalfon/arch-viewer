@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import replace
 
 from archview.model.filter import scoped_model
-from archview.model.graph import Model
+from archview.model.graph import Import, Model
 from archview.model.names import within
 from archview.rules.check import check
 from archview.rules.config import Config
@@ -13,14 +14,20 @@ from archview.rules.qualified import owner
 from archview.rules.report import Notice, Report
 
 
-def check_scope(model: Model, scope: str, config: Config, in_workspace: bool = False) -> Report:
+def check_scope(
+    model: Model,
+    scope: str,
+    config: Config,
+    in_workspace: bool = False,
+    planned: Collection[Import] = (),
+) -> Report:
     """`check()` on the model cut down to `scope`, plus a notice for each literal
     `forbidden` target in the rest of the project (it can never fire there). A rule with
     `indirect = true` follows chains through the whole project (ADR 0035). A target
     outside the project can: the scope sees what its children import from outside.
     A qualified target (`core.desk`) is a part of a child; `check()` has placed it.
     A missing `allowed` table points at `init --root` rather than at `init`."""
-    report = check(scoped_model(model, scope), config, in_workspace, whole=model)
+    report = check(scoped_model(model, scope), config, in_workspace, whole=model, planned=planned)
     own = [_for_scope(notice, scope) for notice in report.warnings]
     elsewhere = _rest_of_project(model, scope)
     dead = [

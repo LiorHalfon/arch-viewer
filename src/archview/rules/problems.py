@@ -8,9 +8,10 @@ connect, and neither is known here.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 
 from archview.model.cycles import find_cycles
+from archview.model.flow import lines_against
 from archview.model.graph import Import, Pair
 from archview.rules.config import ALL, ALL_COMPONENTS, Config, Forbidden
 from archview.rules.edges import Edges, Leftover
@@ -348,13 +349,17 @@ def _undeclared_externals(component: str, imports: list[Import], config: Config)
 
 
 def cycle_problems(
-    edges: dict[Pair, list[Import]], present: tuple[str, ...], config: Config
+    edges: dict[Pair, list[Import]],
+    present: tuple[str, ...],
+    config: Config,
+    planned: Collection[Import] = (),
 ) -> list[Problem]:
+    against = lines_against(present, edges, planned)
     problems = []
     for cycle in find_cycles(present, edges):
         members = set(cycle)
         inside = {pair: imps for pair, imps in edges.items() if set(pair) <= members}
-        weakest = min(inside, key=lambda pair: (len(inside[pair]), pair))
+        weakest = min(against & inside.keys(), key=lambda pair: (len(inside[pair]), pair))
         problems.append(
             Problem(
                 kind="cycle",
@@ -363,7 +368,7 @@ def cycle_problems(
                 count=len(inside),
                 imports=tuple(i for imps in inside.values() for i in imps),
                 hint=(
-                    f"break the cycle where it is thinnest: {weakest[0]} -> {weakest[1]} "
+                    f"to break the cycle, start with {weakest[0]} -> {weakest[1]} "
                     f"({_imports(len(inside[weakest]))}) - invert that dependency or move the code."
                 ),
                 fails=config.fail_on_cycles,

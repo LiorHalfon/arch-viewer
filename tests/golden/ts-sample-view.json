@@ -54,7 +54,7 @@
       "name": "services",
       "kind": "package",
       "module_count": 3,
-      "layer": 1,
+      "layer": 0,
       "in_cycle": true,
       "fan_in": 1,
       "fan_out": 2,
@@ -88,6 +88,8 @@
       "target": "ts-sample/components",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": true,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -108,6 +110,8 @@
       "target": "ts-sample/domain",
       "count": 2,
       "in_cycle": false,
+      "against": false,
+      "main": true,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -138,6 +142,8 @@
       "target": "ts-sample/utils",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": false,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -158,6 +164,8 @@
       "target": "ts-sample/utils",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": true,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -178,6 +186,8 @@
       "target": "ts-sample/services",
       "count": 1,
       "in_cycle": true,
+      "against": true,
+      "main": false,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -198,6 +208,8 @@
       "target": "ts-sample/domain",
       "count": 2,
       "in_cycle": true,
+      "against": false,
+      "main": true,
       "abstract": false,
       "type_checking": false,
       "imports": [

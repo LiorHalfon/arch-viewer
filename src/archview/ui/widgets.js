@@ -51,7 +51,7 @@ export function lineCardHtml(edge, nameOf = (id) => id) {
   const flags = edge.removing ? ["will be removed"] : [
     edge.planned && "planned, will be added",
     edge.violation && "breaks a rule",
-    edge.in_cycle && "in a cycle",
+    edge.in_cycle && (edge.against ? "in a cycle, against the flow" : "in a cycle"),
     edge.abstract && "to an abstraction",
     edge.type_checking && "for type checking only",
   ].filter(Boolean);
@@ -107,7 +107,7 @@ const LINES = `<details class="lines"><summary>Lines</summary>
   <div><span class="ln ln-thick"></span>thicker: more imports</div>
   <div><span class="ln ln-abs"></span>to an abstraction</div>
   <div><span class="ln ln-typing"></span>type checking only</div>
-  <div><span class="ln ln-cycle"></span>in a cycle</div>
+  <div><span class="ln ln-against"></span>goes up, against the flow</div>
   <div><span class="ln ln-violation"></span>breaks a rule</div>
 </details>`;
 
@@ -142,7 +142,7 @@ export function legendHtml(view, scheme, { picked = null, explain = false } = {}
 function planKeys(view) {
   const box = view.nodes.some((n) => n.planned);
   const planned = view.edges.filter((e) => e.planned || e.imports.some((i) => i.planned));
-  const purple = planned.some((e) => !e.violation && !e.in_cycle);
+  const purple = planned.some((e) => !e.violation && !e.against);
   const broken = planned.some((e) => e.violation);
   const removed = view.edges.some((e) => e.removing || e.imports.some((i) => i.removing));
   if (!box && !planned.length && !removed) return "";

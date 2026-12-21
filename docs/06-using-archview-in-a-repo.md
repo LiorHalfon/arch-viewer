@@ -778,8 +778,8 @@ How it works:
   gets an `unchecked_rules_file` notice instead of being ignored. So does a nested file
   in a workspace member that has no rules file of its own, because nothing checks inside
   that member. That notice is in the `between packages` section.
-- `serve` draws a scope's failing imports in red when you drill into it and lists its
-  problems in the check panel. `--watch` reloads when a nested file changes.
+- `serve` draws a scope's failing imports as dashed orange lines when you drill into it
+  and lists its problems in the check panel. `--watch` reloads when a nested file changes.
 
 Not covered: limiting, in the nested file, which modules in the rest of the project
 its components may import (the root file can, with qualified names), `archview metrics`
@@ -851,6 +851,14 @@ In the viewer:
   with the middle button. **?** lists every shortcut.
 - **The side panel** (source, details, rules, cycles) resizes from its left edge, and
   the browser keeps the width; double-click the edge for the default.
+- **Red lines** are the imports that go against the flow. When boxes import each other in
+  a circle, archview looks for an order that leaves few imports going up, and only those
+  are red, or dashed orange when they also break a rule. The boxes of a cycle have red
+  names.
+- **Hidden lines.** A view of more than 30 lines hides each one that a longer chain of
+  imports already makes. It always draws red lines, broken rules and what a plan changes.
+  Point at a box to see all of its lines. The header says how many are hidden: click that,
+  or View → Show every line, to draw them all.
 - **The cycle count** at the top (or a cycle in the list below the diagram) opens a
   panel that breaks each cycle into its loops, shortest first, with the imports along
   each one. Hover a loop to light it up on the diagram, click to keep it lit, or
@@ -859,7 +867,8 @@ In the viewer:
   blue and what imports it violet, and shows its numbers in a card.
 - **`/`** finds any package or module by name and opens the level that draws it.
 - **Export → SVG or PNG** saves the view as you see it: your layout and colours, in
-  light colours, with a legend.
+  light colours, with a legend. When lines are hidden, the picture says how many.
+  **Mermaid and DOT** always list every line.
 
 ## Planning with an agent
 
@@ -891,8 +900,9 @@ package. Then:
    code and the plan both lack is refused with the file and line (exit 2).
 3. `archview . --plan /tmp/plan-billing.toml` (or `archview serve --plan ...`) opens
    the viewer with the plan drawn: planned boxes purple with a dashed outline, planned
-   lines purple and dashed, a planned line that breaks a rule orange, removed lines
-   faded and struck through. Reanalyze, or `--watch`, reads the plan again.
+   lines purple and dashed, a planned line that breaks a rule orange, one that only closes
+   a loop red, removed lines faded and struck through. Reanalyze, or `--watch`, reads the
+   plan again.
 4. The agent waits for your OK. You can try changes in the **Plan** panel: add a box in
    the package on screen or a line between two boxes. Those live only in the page's
    link (copy it to send it back to the agent), never in the repo or the browser's

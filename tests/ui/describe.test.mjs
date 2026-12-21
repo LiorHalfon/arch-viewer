@@ -45,6 +45,7 @@ test("a line reads importer, imported, count and flags, then the full ids", () =
 test("a line's status lists its flags for scripts", () => {
   assert.equal(edgeStatus(edge()), "");
   assert.equal(edgeStatus(edge({ violation: true, type_checking: true })), "violation type-checking");
+  assert.equal(edgeStatus(edge({ violation: true, against: true, in_cycle: true })), "violation against in-cycle");
 });
 
 test("a planned box says it will be added, with the plan's note", () => {
@@ -54,6 +55,15 @@ test("a planned box says it will be added, with the plan's note", () => {
     describeNode(slicer, edges),
     "planned: slicer (module shop.slicer) will be added: imports 1 component here; nothing here imports it. Note: slices the pizza.",
   );
+});
+
+test("a line that goes up says so, another line in a tangle keeps the short form", () => {
+  const nameOf = (id) => id.split(".").pop();
+  assert.equal(
+    describeEdge(edge({ in_cycle: true, against: true }), nameOf),
+    "oven imports toppings: 1 import, in a cycle, against the flow (shop.oven → shop.toppings)",
+  );
+  assert.equal(describeEdge(edge({ in_cycle: true }), nameOf), "oven imports toppings: 1 import, in a cycle (shop.oven → shop.toppings)");
 });
 
 test("a planned line will be added, keeping its problems; a removed one will be removed", () => {

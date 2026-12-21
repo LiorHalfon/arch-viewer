@@ -15,7 +15,8 @@ function what(node) {
   return `${node.kind} ${node.id}${size}`;
 }
 
-// Counted from the lines in this view, so the sentence matches what is drawn.
+// Counted from every line of this view, the hidden ones too (lines.js), so the sentence
+// can name more lines than the map draws.
 function links(node, edges) {
   const out = edges.filter((e) => e.source === node.id);
   const into = edges.filter((e) => e.target === node.id);
@@ -63,7 +64,7 @@ const leads = (edge, nameOf) => (edge.rules || []).filter((r) => r.chain).map((r
 export function describeEdge(edge, nameOf = (id) => id) {
   const flags = edge.removing ? [] : [
     edge.violation && "breaks a rule",
-    edge.in_cycle && "in a cycle",
+    edge.in_cycle && (edge.against ? "in a cycle, against the flow" : "in a cycle"),
     edge.abstract && "to an abstraction",
     edge.type_checking && "for type checking only",
   ].filter(Boolean);
@@ -79,5 +80,5 @@ export const planMark = (item) => (item.planned ? "add" : item.removing ? "remov
 
 // The same facts as attributes, for a script or an agent that reads the markup.
 export function edgeStatus(edge) {
-  return ["violation", "in_cycle", "abstract", "type_checking"].filter((k) => edge[k]).map((k) => k.replace("_", "-")).join(" ");
+  return ["violation", "against", "in_cycle", "abstract", "type_checking"].filter((k) => edge[k]).map((k) => k.replace("_", "-")).join(" ");
 }

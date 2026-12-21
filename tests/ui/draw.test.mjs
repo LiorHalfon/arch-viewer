@@ -1,11 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { LIGHT } from "../../src/archview/ui/colour.js";
 import { drawSvg, edgeWidth } from "../../src/archview/ui/draw.js";
-import { layoutView } from "../../src/archview/ui/layout.js";
-import { loadViz, SAMPLE_DOT, sampleView } from "./support.mjs";
+import { edgeKey, layoutView } from "../../src/archview/ui/layout.js";
+import { loadViz, sampleView } from "./support.mjs";
 
-const sample = async () => ({ view: sampleView(), layout: layoutView(await loadViz(), SAMPLE_DOT) });
+const sample = async () => {
+  const view = sampleView();
+  return { view, layout: layoutView(await loadViz(), view) };
+};
 const count = (text, needle) => text.split(needle).length - 1;
 const group = (svg, attrs) => {
   const start = svg.indexOf(attrs);
@@ -63,10 +67,51 @@ test("a line's width grows with its import count, up to 6", () => {
   assert.equal(edgeWidth(1e6), 6);
 });
 
-test("cycle and rule-break lines are at least 2 wide", () => {
-  assert.equal(edgeWidth(1, { cycle: true }), 2);
+test("lines against the flow and rule-break lines are at least 2 wide", () => {
+  assert.equal(edgeWidth(1, { against: true }), 2);
   assert.equal(edgeWidth(1, { violation: true }), 2);
-  near(edgeWidth(94, { cycle: true }), 4.64, 0.01);
+  near(edgeWidth(94, { against: true }), 4.64, 0.01);
+});
+
+const PAIR = 'data-source="app" data-target="core"';
+const lineColour = (svg) => group(svg, PAIR).match(/class="line"[^>]*? stroke="(#\w+)"/)[1];
+
+test("a line in a tangle that does not go up is plain: no against class, plain colour, 1 wide", async () => {
+  const { view, layout } = await sample();
+  const plain = lineColour(drawSvg(view, layout, { mode: "export" }));
+  view.edges[1].in_cycle = true;
+  const svg = drawSvg(view, layout, { weighted: true });
+  assert.ok(svg.includes('class="edge cycle"') && !svg.includes("against"));
+  assert.ok(group(svg, PAIR).includes('stroke-width="1.00"'));
+  assert.equal(lineColour(drawSvg(view, layout, { mode: "export" })), plain);
+});
+
+test("a line against the flow is red, on the page and in an export, and at least 2 wide", async () => {
+  const { view, layout } = await sample();
+  view.edges[1].in_cycle = true;
+  view.edges[1].against = true;
+  const svg = drawSvg(view, layout, { weighted: true });
+  assert.ok(svg.includes('class="edge cycle against"') && group(svg, PAIR).includes('stroke-width="2.00"'));
+  assert.equal(lineColour(drawSvg(view, layout, { mode: "export" })), LIGHT["--danger"]);
+});
+
+// On the page the stylesheet says it: the rule-break colours come last (stylesheet.test.mjs).
+test("a line that goes up and breaks a rule is exported in the rule's colour, as on the page", async () => {
+  const { view, layout } = await sample();
+  Object.assign(view.edges[1], { in_cycle: true, against: true, violation: true });
+  const line = group(drawSvg(view, layout, { mode: "export" }), PAIR);
+  assert.equal(line.match(/class="line"[^>]*? stroke="(#\w+)"/)[1], LIGHT["--violation"]);
+  assert.ok(line.includes('stroke-dasharray="6 4"'));
+  assert.ok(line.includes(`<polygon class="arrow"`) && !line.includes(LIGHT["--danger"]));
+  assert.equal(line.match(/class="count"[^>]*? fill="(#\w+)"/)[1], LIGHT["--violation"]);
+});
+
+test("a planned line in a tangle is purple, and red only when it goes up", async () => {
+  const { view, layout } = await planned();
+  view.edges[1].in_cycle = true;
+  assert.equal(lineColour(drawSvg(view, layout, { mode: "export" })), LIGHT["--planned"]);
+  view.edges[1].against = true;
+  assert.equal(lineColour(drawSvg(view, layout, { mode: "export" })), LIGHT["--danger"]);
 });
 
 test("a weighted drawing writes each line's width", async () => {
@@ -196,4 +241,52 @@ test("a planned line that breaks a rule keeps the rule's colour", async () => {
 test("a view without a plan has no data-plan anywhere", async () => {
   const { view, layout } = await sample();
   assert.ok(!drawSvg(view, layout).includes("data-plan"));
+});
+
+// Lines hidden until asked for: on screen a class, so a focus can bring them back; in an
+// export, which has no stylesheet, they are left out.
+const API = 'data-source="app" data-target="core.api"';
+const QUIET = new Set([edgeKey("app", "core.api")]);
+
+test("a quiet line is in the page but not in an export", async () => {
+  const { view, layout } = await sample();
+  const svg = drawSvg(view, layout, { quiet: QUIET });
+  assert.ok(svg.includes(`<g class="edge abstract quiet" ${API}`));
+  assert.ok(svg.includes(`<g class="edge" ${PAIR}`));
+  assert.ok(group(svg, API).includes('data-count="4"') && group(svg, API).includes('aria-label="app imports api: 4 imports'));
+  const file = drawSvg(view, layout, { quiet: QUIET, mode: "export" });
+  assert.equal(count(file, '<g class="edge'), 1);
+  assert.ok(file.includes(PAIR) && !file.includes(API) && !file.includes("quiet"));
+});
+
+test("the open line keeps its mark when drawn again", async () => {
+  const { view, layout } = await sample();
+  const open = edgeKey("app", "core.api");
+  assert.ok(drawSvg(view, layout, { quiet: QUIET, open }).includes(`<g class="edge abstract quiet selected" ${API}`));
+  const svg = drawSvg(view, layout, { open });
+  assert.ok(svg.includes(`<g class="edge abstract selected" ${API}`) && count(svg, "selected") === 1);
+  assert.ok(!drawSvg(view, layout, { open: edgeKey("core", "app") }).includes("selected"), "no such line in this view");
+  assert.ok(!drawSvg(view, layout, { open, mode: "export" }).includes("selected"));
+});
+
+const NOTE = /<text class="note" x="([\d.-]+)" y="([\d.-]+)" fill="(#\w+)" font-size="11">([^<]*)<\/text>/;
+
+test("an export says how many lines it leaves out", async () => {
+  const { view, layout } = await sample();
+  const size = (svg) => svg.match(/viewBox="([\d.-]+) ([\d.-]+) ([\d.]+) ([\d.]+)"/).slice(1).map(Number);
+  for (const scheme of ["role", "none"]) {
+    const plain = drawSvg(view, layout, { mode: "export", scheme });
+    const svg = drawSvg(view, layout, { mode: "export", scheme, quiet: QUIET });
+    const [, , y, fill, words] = svg.match(NOTE);
+    assert.equal(words, "1 of 2 dependencies not drawn");
+    assert.equal(fill, LIGHT["--muted"]);
+    assert.ok(Number(y) > layout.h, `${scheme}: under the drawing`);
+    const [, top, , height] = size(svg);
+    assert.ok(Number(y) < top + height && height > size(plain)[3], `${scheme}: the picture grows to hold it`);
+    const legend = svg.match(/<g class="legend"><text x="[\d.-]+" y="([\d.-]+)"/);
+    if (scheme === "role") assert.ok(Number(legend[1]) >= Number(y) + 14, "above the colour legend, not over it");
+    assert.ok(!NOTE.test(plain), "nothing is said when every line is drawn");
+  }
+  assert.ok(!drawSvg(view, layout, { mode: "export", quiet: new Set() }).includes("not drawn"));
+  assert.ok(!drawSvg(view, layout, { quiet: QUIET }).includes("not drawn"), "on screen the header says it");
 });

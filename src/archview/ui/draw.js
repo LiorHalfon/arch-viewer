@@ -14,10 +14,10 @@ const classes = (...names) => names.filter(Boolean).join(" ");
 const planAttr = (item) => (planMark(item) ? ` data-plan="${planMark(item)}"` : "");
 
 // Width in pixels at zoom 1: 1 for one import, about 4.6 for 94, never above 6.
-// Cycle and rule-break lines stay at least 2 wide, as they always were.
-export function edgeWidth(count, { cycle = false, violation = false } = {}) {
+// Lines against the flow and rule-break lines stay at least 2 wide.
+export function edgeWidth(count, { against = false, violation = false } = {}) {
   const width = Math.min(6, 1 + Math.log2(Math.max(1, count)) / 1.8);
-  return cycle || violation ? Math.max(2, width) : width;
+  return against || violation ? Math.max(2, width) : width;
 }
 
 export function edgeGeometry(route, width) {
@@ -40,8 +40,9 @@ export function edgeGeometry(route, width) {
 // each element, so the file needs no stylesheet.
 const P = LIGHT;
 
-// A planned line is purple unless it is in a cycle or breaks a rule, which keep their
-// colour so the problem shows; a line the plan removes is faded and struck through.
+// A line that breaks a rule is orange, also when it goes up against the flow, as on the page. A
+// planned line is purple unless it does either, so the problem shows; a line the plan removes is
+// faded and struck through.
 function edgePaint(edge, exporting) {
   if (!exporting) return { line: "", arrow: "", count: "" };
   if (edge.removing) {
@@ -52,14 +53,14 @@ function edgePaint(edge, exporting) {
       count: ` fill="${grey}" font-size="10" text-decoration="line-through" stroke="${P["--bg"]}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`,
     };
   }
-  const purple = edge.planned && !edge.in_cycle && !edge.violation;
-  const colour = edge.in_cycle ? P["--danger"] : edge.violation ? P["--violation"] : purple ? P["--planned"] : P["--edge"];
+  const problem = edge.violation ? P["--violation"] : edge.against ? P["--danger"] : null;
+  const purple = edge.planned && !problem;
+  const colour = problem ?? (purple ? P["--planned"] : P["--edge"]);
   const dash = edge.violation || purple ? ' stroke-dasharray="6 4"' : edge.type_checking ? ' stroke-dasharray="2 3"' : "";
-  const countFill = edge.in_cycle ? P["--danger"] : edge.violation ? P["--violation"] : P["--muted"];
   return {
     line: ` fill="none" stroke="${colour}"${dash}`,
     arrow: ` fill="${edge.abstract ? P["--surface"] : colour}" stroke="${colour}" stroke-width="1"`,
-    count: ` fill="${countFill}" font-size="10"${edge.violation ? ' font-weight="600"' : ""} stroke="${P["--bg"]}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`,
+    count: ` fill="${problem ?? P["--muted"]}" font-size="10"${edge.violation ? ' font-weight="600"' : ""} stroke="${P["--bg"]}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`,
   };
 }
 
@@ -70,10 +71,11 @@ function strike(label) {
   return `<path class="strike" d="M${n(x - 9)},${n(y + 5)}L${n(x - 3)},${n(y - 5)}M${n(x + 3)},${n(y + 5)}L${n(x + 9)},${n(y - 5)}"/>`;
 }
 
-function drawEdge(edge, route, weighted, exporting, nameOf) {
+// `marks` are the classes of the page's own state: a quiet line, the open line.
+function drawEdge(edge, route, weighted, exporting, nameOf, marks) {
   const live = !edge.removing;
-  const cls = classes("edge", live && edge.in_cycle && "cycle", live && edge.violation && "violation", live && !edge.violation && edge.type_checking && "typing", edge.abstract && "abstract", edge.planned && "planned", edge.removing && "removing");
-  const width = weighted ? edgeWidth(edge.count, { cycle: edge.in_cycle, violation: edge.violation }) : 1;
+  const cls = classes("edge", live && edge.in_cycle && "cycle", live && edge.against && "against", live && edge.violation && "violation", live && !edge.violation && edge.type_checking && "typing", edge.abstract && "abstract", edge.planned && "planned", edge.removing && "removing", marks);
+  const width = weighted ? edgeWidth(edge.count, { against: edge.against, violation: edge.violation }) : 1;
   const g = edgeGeometry(route, width);
   const look = edgePaint(edge, exporting);
   const stroke = weighted || exporting ? ` stroke-width="${width.toFixed(2)}"` : "";
@@ -181,18 +183,33 @@ function exportLegend(view, scheme, box) {
   return { markup: `<g class="legend">${title}${items.join("")}</g>`, height: 28 + rows.length * 18 };
 }
 
+// Below an exported drawing that leaves lines out: how many, in small print.
+function exportNote(view, quiet, box) {
+  const left = view.edges.filter((e) => quiet.has(edgeKey(e.source, e.target))).length;
+  if (!left) return { markup: "", height: 0 };
+  const words = `${left} of ${view.edges.length} dependencies not drawn`;
+  return { markup: `<text class="note" x="${n(box.x + 8)}" y="${n(box.y + box.h + 14)}" fill="${P["--muted"]}" font-size="11">${words}</text>`, height: 22 };
+}
+
+// `quiet` holds the edgeKeys of the lines hidden until asked for: a class on screen, so a
+// focus can bring them back, and left out of an export. `open` is the edgeKey of the line
+// whose panel is open.
 export function drawSvg(view, layout, opts = {}) {
   const positions = opts.positions || {};
   const routes = opts.routes || layout.routes;
   const clusters = opts.clusters || layout.clusters;
   const box = opts.box || { x: 0, y: 0, w: layout.w, h: layout.h };
   const exporting = opts.mode === "export";
+  const quiet = opts.quiet || new Set();
   const parts = clusters.map((c) => drawCluster(c, exporting));
   const names = new Map(view.nodes.map((node) => [node.id, node.name]));
   const nameOf = (id) => names.get(id) ?? shortName(id, view.project, view.separator);
   for (const e of view.edges) {
-    const route = routes[edgeKey(e.source, e.target)];
-    if (route) parts.push(drawEdge(e, route, opts.weighted, exporting, nameOf));
+    const key = edgeKey(e.source, e.target);
+    const route = routes[key];
+    if (!route || (exporting && quiet.has(key))) continue;
+    const marks = exporting ? "" : classes(quiet.has(key) && "quiet", key === opts.open && "selected");
+    parts.push(drawEdge(e, route, opts.weighted, exporting, nameOf, marks));
   }
   const scheme = opts.scheme || "none";
   const keys = classOf(view, scheme);
@@ -205,8 +222,10 @@ export function drawSvg(view, layout, opts = {}) {
     parts.push(drawNode(node, size, positions[node.id] || size, look, exporting, view.edges));
   }
   if (!exporting) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(box.x)} ${n(box.y)} ${n(box.w)} ${n(box.h)}">${parts.join("")}</svg>`;
-  const legend = exportLegend(view, scheme, box);
-  const full = { ...box, w: Math.max(box.w, legend.height ? 220 : 0), h: box.h + legend.height };
+  const note = exportNote(view, quiet, box);
+  const legend = exportLegend(view, scheme, { ...box, h: box.h + note.height });
+  const below = note.height + legend.height;
+  const full = { ...box, w: Math.max(box.w, below ? 220 : 0), h: box.h + below };
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(full.x)} ${n(full.y)} ${n(full.w)} ${n(full.h)}" width="${n(full.w)}" height="${n(full.h)}" font-family="Helvetica, Arial, sans-serif">`
-    + `<rect x="${n(full.x)}" y="${n(full.y)}" width="${n(full.w)}" height="${n(full.h)}" fill="#ffffff"/>${parts.join("")}${legend.markup}</svg>`;
+    + `<rect x="${n(full.x)}" y="${n(full.y)}" width="${n(full.w)}" height="${n(full.h)}" fill="#ffffff"/>${parts.join("")}${note.markup}${legend.markup}</svg>`;
 }

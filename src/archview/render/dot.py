@@ -1,13 +1,13 @@
-"""Render a view as Graphviz DOT: layered boxes, counted edges, red cycles.
+"""Render a view as Graphviz DOT: layered boxes, counted edges, red lines against the flow.
 
 Colours are set in the DOT so `archview graph --dot | dot -Tsvg` looks right on its
 own; `class` attributes let the web UI restyle the same SVG for its themes.
 
 Legend (V6-V8): packages are UML components, modules plain boxes, abstract nodes
 green, external packages dashed. Edges to abstractions end in a hollow triangle,
-edges only for type checkers are dotted, cyclic edges red, rule violations orange
-and dashed. A plan's components and lines (ADR 0025) are purple and dashed; the lines
-it removes are faded and take no part in the layout.
+edges only for type checkers are dotted, edges that go up inside a tangle red (ADR
+0040), rule violations orange and dashed. A plan's components and lines (ADR 0025)
+are purple and dashed; the lines it removes are faded and take no part in the layout.
 """
 
 from __future__ import annotations
@@ -18,8 +18,7 @@ from collections.abc import Collection
 from archview.model.graph import Pair
 from archview.model.view import View, ViewEdge, ViewNode
 
-HEADER = [
-    "  rankdir=TB; newrank=true; splines=true; nodesep=0.5; ranksep=0.9;",
+STYLES = [
     '  node [shape=box style="rounded,filled" fontname="Helvetica"'
     ' fillcolor="#e2ecf7" color="#7890a0"];',
     '  edge [color="#556677" fontname="Helvetica" fontsize=9];',
@@ -27,6 +26,13 @@ HEADER = [
 ABSTRACT_FILL = "#dcefd9"
 PLANNED = "#7048e8"
 REMOVING = "#b0b8c0"
+
+
+def _header(ranksep: str) -> list[str]:
+    return [
+        f"  rankdir=TB; newrank=true; splines=true; nodesep=0.5; ranksep={ranksep};",
+        *STYLES,
+    ]
 
 
 def _label(node: ViewNode, tangled: bool) -> str:
@@ -78,17 +84,17 @@ def _edge_styles(
     """The attributes and the class for each thing a line shows about itself."""
     if removing:  # faded, and left out of the layout: the line is going away
         return [(f' color="{REMOVING}" style="dashed" constraint=false', "removing")]
-    styles = []
-    if edge.in_cycle:
-        styles.append((' color="red" penwidth=2', "cycle"))
-    if violating:
-        styles.append((' color="#d9480f" style="dashed" penwidth=2', "violation"))
-    elif edge.type_checking:
-        styles.append((' style="dotted"', "typing"))
-    if planned:  # a broken rule or a cycle keeps its own colour
-        own = violating or edge.in_cycle
-        styles.append(("" if own else f' color="{PLANNED}" style="dashed"', "planned"))
-    return styles
+    # A line against the flow is the one kind drawn red; the rest of a tangle stays plain.
+    # A planned line that breaks a rule or goes against the flow keeps that colour.
+    own = violating or edge.against
+    marks = (
+        (edge.in_cycle, "", "cycle"),
+        (edge.against, ' color="red" penwidth=2 constraint=false', "against"),
+        (violating, ' color="#d9480f" style="dashed" penwidth=2', "violation"),
+        (edge.type_checking and not violating, ' style="dotted"', "typing"),
+        (planned, "" if own else f' color="{PLANNED}" style="dashed"', "planned"),
+    )
+    return [(attrs, name) for shown, attrs, name in marks if shown]
 
 
 def _edge_line(
@@ -136,15 +142,8 @@ def to_dot(
 ) -> str:
     """`tangled`: packages with a cycle somewhere inside; `violations`: edges that break
     rules; `planned`, `planned_edges` and `removing`: what a plan adds and takes out."""
-    by_layer: dict[int, list[ViewNode]] = defaultdict(list)
-    for node in view.nodes:
-        by_layer[node.layer].append(node)
-
-    lines = [f'digraph "{view.root}" {{', *HEADER]
-    for layer in sorted(by_layer):
-        ids = " ".join(f'"{n.id}"' for n in by_layer[layer] if n.parent is None)
-        if ids:
-            lines.append(f"  {{ rank=same; {ids} }}")
+    lines = [f'digraph "{view.root}" {{', *_header("0.9")]
+    lines.extend(_rows(view))
     lines.extend(_node_lines(view, tangled, planned))
     lines.extend(
         _edge_line(
@@ -155,5 +154,29 @@ def to_dot(
         )
         for e in view.edges
     )
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+def _rows(view: View) -> list[str]:
+    """One `rank=same` line per row: its packages, each followed by its components. A line
+    that goes up holds nothing in place, so the row has to hold a component itself."""
+    by_layer: dict[int, list[ViewNode]] = defaultdict(list)
+    for node, inside in view.boxes():
+        by_layer[node.layer] += [node, *inside]
+    rows = (" ".join(f'"{n.id}"' for n in by_layer[layer]) for layer in sorted(by_layer))
+    return [f"  {{ rank=same; {ids} }}" for ids in rows]
+
+
+def to_layout_dot(view: View, tangled: Collection[str] = (), planned: Collection[str] = ()) -> str:
+    """What the page lays out: boxes, rows and main lines, with no counts or line marks.
+
+    The lines that go up and the implied ones are left out, so the order comes from the
+    flow alone. A package's published components are held in its row.
+    """
+    lines = [f'digraph "{view.root}" {{', *_header("0.5")]
+    lines.extend(_rows(view))
+    lines.extend(_node_lines(view, tangled, planned))
+    lines.extend(f'  "{e.source}" -> "{e.target}";' for e in view.edges if e.main)
     lines.append("}")
     return "\n".join(lines) + "\n"
