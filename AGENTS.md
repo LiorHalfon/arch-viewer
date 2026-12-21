@@ -81,6 +81,7 @@ Read in this order:
 - Work in vertical slices (extract → model → CLI → UI), one feature at a time. Dogfood on `examples/shop` and on any real repo you have.
 - Never edit a rules file to make `archview check` pass; fix the code or ask.
 - Update `docs/02-requirements.md` when a requirement changes; record decisions in `docs/decisions/` (ADR style, one file each). Specs and plans are working notes in `docs/superpowers/`, which git ignores.
+- A pull request that changes what the viewer shows has two screenshots in its description, one from before the change and one from after, of the same view at the same size. `CONTRIBUTING.md` says how to take them and how `gh pr create --attach` uploads them, which needs gh 2.99 or later. Never commit them.
 - The README's video is made in code in `video/` (ADR 0024). When a change alters what it shows (the shop's views, how the viewer draws them, the check's output), run `npm run assets` in `video/` and commit `src/generated/archview.ts`; CI fails until you do. The same command captures the real viewer for the video's longest scene, so a change to the viewer's page can move what its mouse points at: look at the stills. The README's GIF is on the `media` branch, so `main`'s history does not grow with it. When the change is visible in the video and is on `main`, run `npm run render`, look at `video/out/demo.gif`, then `npm run publish-gif`; the README shows it within minutes. Never replace or delete `docs/images/demo.gif`: the README pages already on PyPI link to it.
 
 ## Useful commands
