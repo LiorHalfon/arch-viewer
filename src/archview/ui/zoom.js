@@ -4,6 +4,8 @@
 // The arithmetic and the pan's pointer handling live here; stage.js applies them to
 // the page (sizing the svg, scrolling the stage).
 
+/** @import { Sides } from "./layout.js" */
+
 import { capturePointer, isDrag, swallowClick } from "./drag.js";
 
 const LINE = 16;    // pixels in a line, for wheels that count lines
@@ -12,12 +14,14 @@ const PAGE = 400;   // and in a page
 // Whether a wheel event zooms: with Cmd or Ctrl held, or as a pinch, which Chrome and
 // Firefox send as a wheel event with ctrl held. Without them the stage scrolls, which
 // pans.
+/** @param {{ ctrlKey: boolean, metaKey: boolean }} event */
 export const wheelZooms = ({ ctrlKey, metaKey }) => ctrlKey || metaKey;
 
 const PINCH = 50;  // a pinch counts pixels in steps under 50; a wheel notch is ~100
 
 // How much one zooming wheel event zooms: a mouse notch (100 px) by about a fifth, a
 // pinch in the small steps of the fingers. Never more than half at once.
+/** @param {{ deltaY: number, deltaMode: number, ctrlKey: boolean }} event */
 export function wheelFactor({ deltaY, deltaMode, ctrlKey }) {
   const px = deltaY * (deltaMode === 1 ? LINE : deltaMode === 2 ? PAGE : 1);
   const pinch = ctrlKey && deltaMode === 0 && Math.abs(px) < PINCH;
@@ -27,6 +31,10 @@ export function wheelFactor({ deltaY, deltaMode, ctrlKey }) {
 
 // The zoom that fits a drawing of `size` on a stage of `stage`, 24 px in from each
 // edge, no less than a fifth and no more than one and a half. Pixels at zoom 1.
+/**
+ * @param {{ w: number, h: number }} size
+ * @param {{ w: number, h: number }} stage
+ */
 export function fitZoom(size, stage) {
   if (!size.w || !size.h) return 1;
   const fit = Math.min((stage.w - 48) / size.w, (stage.h - 48) / size.h);
@@ -34,15 +42,27 @@ export function fitZoom(size, stage) {
 }
 
 // Zoom stops at a tenth and at four times.
+/** @param {number} zoom */
 export const clampZoom = (zoom) => Math.max(0.1, Math.min(4, zoom));
 
 // Where a view opens and Fit puts the drawing's top-left corner: centred across a
 // stage `stageWidth` wide, near the top.
+/**
+ * @param {number} stageWidth
+ * @param {number} drawingWidth
+ */
 export const homeAt = (stageWidth, drawingWidth) => ({ x: Math.max(24, (stageWidth - drawingWidth) / 2), y: 24 });
 
 // The boxes' rectangles in pixels from the drawing's top-left corner: `sizes` are the
 // layout's boxes by id, `centre(id)` where each one's centre is, `box` the drawing's
 // viewBox, all in layout units.
+/**
+ * @param {Record<string, { w: number, h: number }>} sizes
+ * @param {(id: string) => { x: number, y: number }} centre
+ * @param {{ x: number, y: number }} box
+ * @param {number} zoom
+ * @returns {Sides[]}
+ */
 export function boxesOnScreen(sizes, centre, box, zoom) {
   const { x, y } = box;
   return Object.entries(sizes).map(([id, size]) => {
@@ -54,6 +74,11 @@ export function boxesOnScreen(sizes, centre, box, zoom) {
 
 // Where the drawing's top-left corner goes, in the stage's own pixels, when it is
 // scaled by `ratio` around `anchor` and the point under the anchor stays put.
+/**
+ * @param {{ x: number, y: number }} at
+ * @param {{ x: number, y: number }} anchor
+ * @param {number} ratio
+ */
 export function zoomAround(at, anchor, ratio) {
   return { x: anchor.x - (anchor.x - at.x) * ratio, y: anchor.y - (anchor.y - at.y) * ratio };
 }
@@ -65,9 +90,17 @@ const EDGE = 24;         // the room left around a drawing that has none to spar
 // the box nearest an edge, whole, KEEP pixels from the opposite edge. `boxes` are the
 // boxes' rectangles in pixels from the drawing's top-left corner; `size` is the
 // drawing's and `stage` the stage's, in pixels.
+/**
+ * @param {Sides[]} boxes
+ * @param {{ w: number, h: number }} size
+ * @param {{ w: number, h: number }} stage
+ * @returns {Sides}
+ */
 export function panRoom(boxes, size, stage) {
   if (!boxes.length) return { left: EDGE, right: EDGE, top: EDGE, bottom: EDGE };
+  /** @type {(key: keyof Sides, pick: (...values: number[]) => number) => number} */
   const most = (key, pick) => pick(...boxes.map((b) => b[key]));
+  /** @param {number} v */
   const room = (v) => Math.max(EDGE, v);
   return {
     left: room(stage.w - KEEP - most("right", Math.min)),
@@ -81,6 +114,11 @@ export function panRoom(boxes, size, stage) {
 // whole on the stage, KEEP pixels in from its edges. panRoom gives the scroll range
 // around all of them; this keeps a corner of that range from showing none of them.
 // A box bigger than the stage counts as on it while it covers the stage.
+/**
+ * @param {{ x: number, y: number }} at
+ * @param {Sides[]} boxes
+ * @param {{ w: number, h: number }} stage
+ */
 export function keepOneBox(at, boxes, stage) {
   let best = at, far = Infinity;
   for (const b of boxes) {
@@ -93,17 +131,20 @@ export function keepOneBox(at, boxes, stage) {
   return best;
 }
 
+/** @type {(v: number, a: number, b: number) => number} */
 const within = (v, a, b) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b));
 
 const LEFT = 0, MIDDLE = 1;                      // e.button
+/** @type {Record<number, number>} */
 const HELD = { [LEFT]: 1, [MIDDLE]: 4 };         // its bit in e.buttons
 
 // Which presses pan: the middle button anywhere, the left button on the background,
 // and the left button anywhere while `hand` (Space held). A press on a box without
 // Space is the box's own drag.
+/** @param {{ button: number, target: EventTarget | null }} press */
 export function grabs({ button, target }, hand = false) {
   if (button === MIDDLE) return true;
-  return button === LEFT && (hand || !target.closest("g.node"));
+  return button === LEFT && (hand || !/** @type {Element} */ (target).closest("g.node"));
 }
 
 // A press that pans scrolls the stage with the pointer once it moves past the drag
@@ -114,11 +155,12 @@ export function grabs({ button, target }, hand = false) {
  * @param {{ hand?: () => boolean }} [options]
  */
 export function enablePan(stage, { hand = () => false } = {}) {
+  /** @type {{ start: { x: number, y: number }, left: number, top: number, moving: boolean, pointer: number, mask: number, hand: boolean } | null} */
   let pan = null;
   // A pan must not clear the focus or open the line it started on, and a click with
   // Space held opens nothing either.
   const end = () => {
-    if (pan.moving || pan.hand) swallowClick(window);
+    if (pan && (pan.moving || pan.hand)) swallowClick(window);
     stage.classList.remove("panning");
     pan = null;
   };
@@ -148,6 +190,7 @@ export function enablePan(stage, { hand = () => false } = {}) {
     stage.scrollLeft = pan.left - (e.clientX - pan.start.x);
     stage.scrollTop = pan.top - (e.clientY - pan.start.y);
   });
+  /** @param {PointerEvent} e */
   const release = (e) => {
     if (pan && e.pointerId === pan.pointer) end();
   };

@@ -5,6 +5,7 @@
 // and makes it answer the mouse.
 
 /** @import { ViewNode } from "./types" */
+/** @import { Column } from "./html-builders/box.js" */
 
 import { api, planQuery } from "./api.js";
 import { flash, focusOn, pin, unfocus } from "./diagram.js";
@@ -14,7 +15,7 @@ import { allFocus, cyclesHtml, cyclesTitle, loopFocus, loopText, tangleFocus, ta
 import { rulesHtml } from "./html-builders/rules.js";
 import { enterOrOpen } from "./navigation.js";
 import { openEdge, openPanel, openSource, select } from "./panel.js";
-import { $, $$, nodeById, short, state, toast } from "./state.js";
+import { $, $$, $maybe, nodeById, short, state, toast } from "./state.js";
 import { cycleText, esc } from "./text.js";
 import { renderMetricsPanel } from "./widgets.js";
 
@@ -68,7 +69,7 @@ export function openCycles(tangle = null) {
     const loop = t.loops[Number(row.dataset.loop)];
     light(row, loopFocus(t, loop), loopText(loop, short));
   });
-  light($("cycles-all"), allFocus(tangles), "every cycle");
+  light($maybe("cycles-all"), allFocus(tangles), "every cycle");
   if (tangle !== null) body.querySelector(`section[data-tangle="${tangle}"]`)?.scrollIntoView({ block: "nearest" });
 }
 
@@ -95,13 +96,14 @@ export async function openRules() {
 export function openMetricsTable() {
   /** @type {HTMLDetailsElement} */ ($("view-menu")).open = false;
   const { nodes } = state.view;
+  /** @type {Column} */
   let sortKey = "distance";
   let descending = true;
   const render = () => {
     const body = openPanel(tableTitle(state.root), metricsTable(nodes, sortKey, descending));
     /** @type {HTMLElement} */ ($("panel-title").querySelector("[data-explain]")).onclick = openMetricsPanel;
     body.querySelectorAll("th").forEach((th) => {
-      th.onclick = () => { descending = th.dataset.k === sortKey ? !descending : true; sortKey = th.dataset.k; render(); };
+      th.onclick = () => { descending = th.dataset.k === sortKey ? !descending : true; sortKey = /** @type {Column} */ (th.dataset.k); render(); };
     });
     $$("tbody tr", body).forEach((tr) => { tr.onclick = () => openNode(nodeById(tr.dataset.id)); });
   };

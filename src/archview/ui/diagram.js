@@ -99,6 +99,9 @@ function svgPoint(svg, e) {
 // The drawing's boxes and lines, each a <g> (draw.js).
 const boxesOf = (svg) => /** @type {NodeListOf<SVGGElement>} */ (svg.querySelectorAll("g.node"));
 const linesOf = (svg) => /** @type {NodeListOf<SVGGElement>} */ (svg.querySelectorAll("g.edge"));
+// The boxes a drawn line joins, which draw.js writes on its group.
+/** @param {SVGGElement} g */
+const ends = (g) => ({ source: /** @type {string} */ (g.dataset.source), target: /** @type {string} */ (g.dataset.target) });
 
 // While a box moves, its own lines follow as straight dashes; the rest stay.
 function previewMove(id, by) {
@@ -111,7 +114,7 @@ function previewMove(id, by) {
   linesOf(svg).forEach((g) => {
     if (g.dataset.source !== id && g.dataset.target !== id) return;
     const line = g.querySelector(".line");
-    const route = clearOfBoxes(straightLine(state.layout, at, keys, { source: g.dataset.source, target: g.dataset.target }), Number(g.dataset.count), boxes);
+    const route = clearOfBoxes(straightLine(state.layout, at, keys, ends(g)), Number(g.dataset.count), boxes);
     const geo = edgeGeometry(route, Number.parseFloat(line.getAttribute("stroke-width")) || 1);
     line.setAttribute("d", geo.d);
     g.querySelector(".hit").setAttribute("d", geo.d);
@@ -207,7 +210,7 @@ export function focusOn(ids, pinned = null) {
   if (!svg) return;
   svg.classList.add("focusing");
   const edges = [...linesOf(svg)];
-  const { lines, boxes } = lit(edges.map((g) => g.dataset), ids, pinned);
+  const { lines, boxes } = lit(edges.map(ends), ids, pinned);
   edges.forEach((g) => {
     const line = lines.get(edgeKey(g.dataset.source, g.dataset.target));
     g.classList.toggle("related", line.related);

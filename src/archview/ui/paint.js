@@ -4,7 +4,7 @@
 
 /** @import { ViewEdge, ViewNode } from "./types" */
 
-import { fillToken, inkFor, LIGHT } from "./colour.js";
+import { boxFill, fillToken, inkFor, LIGHT } from "./colour.js";
 
 const P = LIGHT;
 
@@ -36,7 +36,10 @@ function lineDash(edge) {
 }
 
 // A line the plan removes is faded and struck through, whatever was wrong with it.
-/** @param {ViewEdge} edge */
+/**
+ * @param {ViewEdge} edge
+ * @param {boolean} exporting
+ */
 export function edgePaint(edge, exporting) {
   if (!exporting) return UNPAINTED;
   if (edge.removing) return REMOVED;
@@ -58,10 +61,16 @@ const isRed = (node) => node.in_cycle || node.tangled;
 // On screen: the scheme's fill and the label ink that reads on it, as inline styles
 // over the stylesheet; under "none" the stylesheet's own fills apply. A red name keeps
 // its colour and gets a halo it can be read against on any fill.
-/** @param {ViewNode} node */
+/**
+ * @param {ViewNode} node
+ * @param {string} scheme
+ * @param {string | undefined} key
+ * @param {Record<string, string>} palette
+ */
 export function screenPaint(node, scheme, key, palette) {
   const token = scheme === "none" || node.planned ? null : fillToken(node, scheme, key);
   if (!token) return { shape: "", name: "", sub: "" };
+  /** @param {string} fill */
   const inkOn = (fill) => inkFor(palette[fill] || LIGHT[fill]);
   const ink = inkOn(token);
   return {
@@ -88,7 +97,10 @@ function boxStroke(node) {
   return node.kind === "package" ? "--pkg-stroke" : "--mod-stroke";
 }
 
-/** @param {ViewNode} node */
+/**
+ * @param {ViewNode} node
+ * @param {string} fill
+ */
 function exportShape(node, fill) {
   const dash = node.kind === "external" ? ' stroke-dasharray="4 3"' : "";
   return ` fill="${fill}" stroke="${P[boxStroke(node)]}" stroke-width="${node.kind === "module" ? 2 : 1}"${dash}`;
@@ -97,19 +109,27 @@ function exportShape(node, fill) {
 const NAME_HALO = ` stroke="${inkFor(P["--danger"])}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`;
 
 // `plain` when no scheme fills the box, so a red name needs no halo.
-/** @param {ViewNode} node */
+/**
+ * @param {ViewNode} node
+ * @param {string} ink
+ * @param {boolean} plain
+ */
 function exportName(node, ink, plain) {
   if (!isRed(node)) return ` fill="${ink}" font-size="14"`;
   return ` fill="${P["--danger"]}" font-size="14" font-weight="600"${plain ? "" : NAME_HALO}`;
 }
 
 // In an export: everything app.css would have set, in light colours.
-/** @param {ViewNode} node */
+/**
+ * @param {ViewNode} node
+ * @param {string} scheme
+ * @param {string | undefined} key
+ */
 export function exportPaint(node, scheme, key) {
   if (node.planned) return PLANNED;
   const external = node.kind === "external";
   const plain = external || scheme === "none";
-  const fill = external ? "none" : P[fillToken(node, scheme, key)];
+  const fill = external ? "none" : P[boxFill(node, scheme, key)];
   const ink = plain ? P[external ? "--muted" : "--text"] : inkFor(fill);
   return {
     shape: exportShape(node, fill),

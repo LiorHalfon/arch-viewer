@@ -2,14 +2,17 @@
 // imports with the rules it breaks, a file with its import lines marked, and the
 // extraction warnings.
 
-/** @import { Import, Source, ViewEdge, Warning } from "../types" */
+/** @import { Import, LineRule, Source, ViewEdge, Warning } from "../types" */
 
 import { chainText, esc, plural, WARNING_LABELS } from "../text.js";
 
 // ---------- imports ----------
 
 // A row's data-n is its place in `imports`.
-/** @param {Import[]} imports */
+/**
+ * @param {Import[]} imports
+ * @param {boolean} showTarget
+ */
 export function importItems(imports, showTarget) {
   return imports.map((i, n) => {
     const flags = [i.violation && '<span class="badge warn">breaks a rule</span>', i.type_checking && '<span class="badge flag">type checking</span>', i.lazy && '<span class="badge flag">inside a function</span>'].filter(Boolean).join(" ");
@@ -24,7 +27,10 @@ export function importItems(imports, showTarget) {
 /** @param {ViewEdge} edge */
 const cycleBadge = (edge) => `<span class="badge">${edge.against ? "in a cycle, against the flow" : "cycle"}</span>`;
 
-/** @param {ViewEdge} edge */
+/**
+ * @param {ViewEdge} edge
+ * @param {(id: string) => string} short
+ */
 export function lineTitle(edge, short) {
   const badges = [
     edge.violation && '<span class="badge warn">breaks a rule</span>',
@@ -35,6 +41,10 @@ export function lineTitle(edge, short) {
      <div class="sub">${plural(edge.count, "import")}</div>`;
 }
 
+/**
+ * @param {LineRule} rule
+ * @param {(id: string) => string} short
+ */
 function brokenRule(rule, short) {
   const chain = rule.chain ? `<div class="chain">${esc(chainText(rule, short))}</div>` : "";
   const why = rule.reason ? `<div class="reason"><b>Why:</b> ${esc(rule.reason)}</div>` : "";
@@ -43,7 +53,10 @@ function brokenRule(rule, short) {
 
 // Each rule the line breaks, with why it matters when the rules file says (ADR 0031),
 // then its imports. A line the plan removes breaks nothing any more.
-/** @param {ViewEdge} edge */
+/**
+ * @param {ViewEdge} edge
+ * @param {(id: string) => string} short
+ */
 export function lineHtml(edge, short) {
   const rules = edge.removing ? [] : edge.rules || [];
   return `${rules.map((r) => brokenRule(r, short)).join("")}<ul class="imports">${importItems(edge.imports, true)}</ul>`;
@@ -51,25 +64,33 @@ export function lineHtml(edge, short) {
 
 // ---------- a file ----------
 
+/** @param {Warning} w */
 function warningTooltip(w) {
   if (w.kind === "unreadable_file") return `unreadable file: ${w.target}`;
   return w.kind === "unresolved_import" ? "unresolved import: not resolved" : "dynamic import: not followed";
 }
 
 // Items keyed by the line they are on.
+/**
+ * @template {{ line: number }} Item
+ * @param {Item[]} items
+ */
 export function byLine(items) {
+  /** @type {Map<number, Item[]>} */
   const lines = new Map();
   items.forEach((i) => {
-    if (!lines.has(i.line)) lines.set(i.line, []);
-    lines.get(i.line).push(i);
+    const here = lines.get(i.line);
+    if (here) here.push(i);
+    else lines.set(i.line, [i]);
   });
   return lines;
 }
 
 // The number beside line `n`: one with imports opens what it imports.
 /**
- * @param {Import[]} imports
- * @param {Warning[]} warnings
+ * @param {number} n
+ * @param {Import[] | undefined} imports
+ * @param {Warning[] | undefined} warnings
  */
 function lineNumber(n, imports, warnings) {
   if (imports) {
@@ -79,12 +100,21 @@ function lineNumber(n, imports, warnings) {
   return warnings ? `<span title="${esc(warnings.map(warningTooltip).join(" · "))}">${n}⚠</span>` : `<span>${n}</span>`;
 }
 
+/**
+ * @param {number} n
+ * @param {string} cls
+ */
 const bar = (n, cls) => `<div class="mark ${cls}" style="top:calc(8px + ${n - 1} * var(--line))"></div>`;
 
 // How many lines a text has, the empty one after a last newline left out.
+/** @param {string} text */
 const lineCount = (text) => text.split("\n").length - (text.endsWith("\n") || text === "" ? 1 : 0);
 
-/** @param {Source} source */
+/**
+ * @param {Source} source
+ * @param {string} name
+ * @param {number | null} line
+ */
 export function sourceTitle(source, name, line) {
   const flags = source.abstract ? ' <span class="badge abs">abstract</span>' : "";
   return `<h2>${esc(name)}${flags}</h2><div class="sub">${esc(source.file)}${line ? `:${line}` : ""}</div>`;
@@ -92,7 +122,12 @@ export function sourceTitle(source, name, line) {
 
 // `code` is the file's text as HTML, coloured by `grammar`; `line` the one it was opened
 // at, or null.
-/** @param {Source} source */
+/**
+ * @param {Source} source
+ * @param {number | null} line
+ * @param {string} grammar
+ * @param {string} code
+ */
 export function sourceHtml(source, line, grammar, code) {
   const imported = byLine(source.imports);
   const warned = byLine(source.warnings);
@@ -104,6 +139,7 @@ export function sourceHtml(source, line, grammar, code) {
 
 // ---------- extraction warnings ----------
 
+/** @param {Warning} w */
 function warningTarget(w) {
   if (w.kind === "unreadable_file") return `${esc(w.target)}; its imports are missing`;
   if (w.kind === "unresolved_import") return `could not resolve ${esc(w.target)}`;

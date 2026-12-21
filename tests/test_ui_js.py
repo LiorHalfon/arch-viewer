@@ -15,6 +15,7 @@ from tests.test_golden import check
 from tests.typescript_support import requires_node_packages
 
 REPO = Path(__file__).parent.parent
+UI = REPO / "src" / "archview" / "ui"
 ROOTS = ("shop", "shop.orders", "shop.orders.checkout")
 SOURCES = ("cart", "receipt", "shipping")
 
@@ -99,3 +100,19 @@ def test_no_type_is_any():
     if re.search(r"\bany\b", COMMENT.sub("", types.read_text())):
         found.append(str(types.relative_to(REPO)))
     assert found == []
+
+
+# `$` finds an element of the page, index.html, and its type says the element is there
+# (state.js); an element the viewer draws itself may not be, and `$maybe` finds it.
+LOOKUP = re.compile(r'(?<![\w$])\$\("([^"]+)"\)')
+
+
+def test_every_element_dollar_finds_is_in_the_page():
+    page = set(re.findall(r'\bid="([^"]+)"', (UI / "index.html").read_text()))
+    missing = {
+        f"{path.relative_to(REPO)}: {element}"
+        for path in _checked_js()
+        for element in LOOKUP.findall(path.read_text())
+        if element not in page
+    }
+    assert missing == set()

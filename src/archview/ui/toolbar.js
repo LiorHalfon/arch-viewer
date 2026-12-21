@@ -17,7 +17,7 @@ import { enableFold, NARROW } from "./narrow.js";
 import { applyOptions, saveOptions } from "./options.js";
 import { openWarnings } from "./panel.js";
 import { openAbout, openCycles, openMetricsPanel, openMetricsTable, openRules } from "./report.js";
-import { $, $$, insideAPackage, sep, short, state, toast } from "./state.js";
+import { $, $$, $maybe, insideAPackage, sep, short, state, toast } from "./state.js";
 import { cycleText } from "./text.js";
 import { renderLegend } from "./widgets.js";
 
@@ -26,11 +26,11 @@ import { renderLegend } from "./widgets.js";
 /** @param {View} view */
 export function stats(view) {
   $("stats").innerHTML = statsHtml(view, state.project.warnings, insideAPackage(), state.options.everyLine);
-  const button = $("show-warnings");
+  const button = $maybe("show-warnings");
   if (button) button.onclick = openWarnings;
-  const cycles = $("show-cycles");
+  const cycles = $maybe("show-cycles");
   if (cycles) cycles.onclick = () => openCycles();
-  const every = $("show-lines");
+  const every = $maybe("show-lines");
   if (every) every.onclick = switchLines;
   $("opt-lines-row").hidden = !switchText(view, state.options.everyLine);
 }
@@ -41,13 +41,13 @@ export function stats(view) {
 function showEveryLine(every) {
   setOption("everyLine", every);
   redraw();
-  const button = $("show-lines"), words = $("strip-lines");
+  const button = $maybe("show-lines"), words = $maybe("strip-lines");
   button.textContent = switchText(state.view, every);
   button.title = switchTitle(every);
   if (!words) return;
   const strip = stripText(state.view, every);
   words.textContent = strip.words;
-  $("strip-switch").textContent = strip.button;
+  $maybe("strip-switch").textContent = strip.button;
 }
 
 const switchLines = () => showEveryLine(!state.options.everyLine);
@@ -79,9 +79,9 @@ export function notes() {
       pin(ids, cycleText(cycle, short), true, null, null, edges);
     };
   });
-  const clear = $("clear-focus");
+  const clear = $maybe("clear-focus");
   if (clear) clear.onclick = clearFocus;
-  const every = $("strip-switch");
+  const every = $maybe("strip-switch");
   if (every) every.onclick = switchLines;
 }
 

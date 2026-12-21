@@ -3,7 +3,7 @@
 // and the extraction warnings, as html-builders/source.js writes them. report.js fills
 // it with the rest.
 
-/** @import { Import, ViewEdge } from "./types" */
+/** @import { Import, Source, ViewEdge } from "./types" */
 
 import { api } from "./api.js";
 import { byLine, lineHtml, lineTitle, sourceHtml, sourceTitle, warningsHtml } from "./html-builders/source.js";
@@ -98,6 +98,7 @@ function scrollToLine(body, line) {
 }
 
 export async function openSource(module, line = null) {
+  /** @type {Source} */
   let source;
   try {
     source = await fetchSource(module);

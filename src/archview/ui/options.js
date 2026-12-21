@@ -8,11 +8,11 @@ import { panelWidth } from "./resize.js";
 import { $, state } from "./state.js";
 
 export function loadOptions() {
+  /** @type {Record<string, unknown>} */
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem("archview.options") || "{}") || {}; } catch { /* storage unavailable */ }
-  Object.assign(state.options, saved);
-  state.options.colour = schemeFromOptions(saved);
-  delete state.options.zones;  // before ADR 0017 this was a checkbox; schemeFromOptions reads it
+  const { colour, zones, ...kept } = saved;  // before ADR 0017 `zones` was a checkbox; schemeFromOptions reads it
+  Object.assign(state.options, kept, { colour: schemeFromOptions({ colour, zones }) });
 }
 
 export function paletteFromCss() {

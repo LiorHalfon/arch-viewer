@@ -104,7 +104,16 @@ const plainFill = (node) => (node.abstract ? "--abs-fill" : kindFill(node));
  * @param {string | undefined} key
  */
 export function fillToken(node, scheme, key) {
-  if (external(node)) return null;
+  return external(node) ? null : boxFill(node, scheme, key);
+}
+
+// The fill token of a box of the project, not a third-party package.
+/**
+ * @param {ViewNode} node
+ * @param {string} scheme
+ * @param {string | undefined} key
+ */
+export function boxFill(node, scheme, key) {
   if (scheme === "none" || !key) return plainFill(node);
   if (key === "main_sequence") return kindFill(node);
   return (CLASSES[scheme] || []).find((c) => c.key === key)?.token ?? plainFill(node);

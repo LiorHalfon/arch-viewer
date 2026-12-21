@@ -16,6 +16,17 @@
     "src/archview/ui/plan.js",
     "src/archview/ui/resize.js",
     "src/archview/ui/snapshot.js",
-    "src/archview/ui/text.js"
+    "src/archview/ui/text.js",
+    "src/archview/ui/chart.js",
+    "src/archview/ui/cycles.js",
+    "src/archview/ui/describe.js",
+    "src/archview/ui/focus.js",
+    "src/archview/ui/html-builders/box.js",
+    "src/archview/ui/html-builders/source.js",
+    "src/archview/ui/html-builders/tree.js",
+    "src/archview/ui/lines.js",
+    "src/archview/ui/paint.js",
+    "src/archview/ui/state.js",
+    "src/archview/ui/zoom.js"
   ]
 }
