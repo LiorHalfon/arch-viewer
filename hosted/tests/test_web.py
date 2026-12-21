@@ -619,9 +619,7 @@ def test_a_post_with_neither_header_is_allowed(site: Site):
 
 
 def test_a_slash_after_the_owner_answers_like_the_owner_without_a_redirect(site: Site):
-    response = site.client.get(
-        "/encode/", headers={"Host": "evil.example"}, follow_redirects=False
-    )
+    response = site.client.get("/encode/", headers={"Host": "evil.example"}, follow_redirects=False)
 
     assert response.status_code == 200
     assert 'value="encode/"' in response.text
