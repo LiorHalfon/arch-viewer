@@ -1,0 +1,62 @@
+# 42. A hosted viewer for public repos
+
+Date: 2026-12-21
+
+## Status
+
+Accepted. Amends N3 (local and offline) and adds V25.
+
+## Context
+
+Trying archview means installing it first. A stranger cannot see their own repo in one step.
+
+Swapping `github.com` for a service's address in a repo's link has spread tools such as gitdiagram, gitingest and GitMCP. archview can do the same, with a difference: its map comes from the repo's real imports, so it is the same every time, and every line opens the import statements behind it.
+
+N3 said "no hosted viewer". The tool stays local. The service is a separate program.
+
+## Decision
+
+- **A small service, in `hosted/`.** It is a FastAPI app, `archview_hosted`, run as `archview-hosted`. It downloads a public repo's archive, keeps the `.py` files, reads one package with archview, saves the map on disk and serves it in the normal viewer, the way the public demo does (ADR 0022). `hosted/` has its own `pyproject.toml`, `archview.toml` and CI job. It depends on archview and archview does not know it. It is not in the package on PyPI.
+
+- **N3 becomes:** "Local and offline. The installed tool makes no network calls. The hosted viewer is a separate service that reads public GitHub repos only, and the installed tool never contacts it." V25 describes the service.
+
+- **Only `.py` files are kept, and only while the map is made.** The reader parses them and never imports or runs them (N2). Every other file in the archive is skipped, so nothing that could run, such as a script, a binary or a link, ever reaches the disk. Names are checked before anything is written, and sizes are counted while unpacking, not read from headers.
+
+- **File text stays on GitHub.** When a visitor opens a file, their browser loads it from `raw.githubusercontent.com` at the saved commit. The service stores module names, import lines and the graph. Storing less keeps the maps small (networkx is 0.23 MB, against 1.51 MB with the text), keeps other people's code off our disk, and leaves a takedown simple. If GitHub no longer has the file, the panel says so and the map still works.
+
+- **The analysis runs in its own short-lived process.** It starts with an empty environment, so it cannot see the GitHub token. It runs in its own temporary folder, with 60 seconds and 1 GB, and is killed beyond that. A repo that is slow or huge costs one process and not the service.
+
+- **Limits.** Archive 150 MB. 10,000 `.py` files, 100 MB in total, 2 MB each. Saved map 10 MB compressed, and 5 GB of saved maps, oldest-opened first. 2 jobs at once, 20 waiting. 10 new maps an hour per visitor, counted in memory by address and never stored. A repo over a limit gets a plain sentence that names the limit.
+
+- **Host: Railway.** One Docker image, built from the top of the repo (`hosted/Dockerfile`), one service, one disk, a hard spending limit. No database and no queue: the jobs are processes in the container. The address is a setting, `HOSTED_ADDRESS`.
+
+- **Privacy.** No cookies, accounts or third-party analytics. Per repo it stores the number of opens, the last open and the last outcome. A repo's owner can ask for it to be hidden: the names on `blocked.txt` show a "not shown" page. A repo that turns private or is deleted loses its maps at the next check.
+
+- **Captions say what a map shows.** They never score or rank a repo.
+
+## Rejected approaches
+
+- **Everything in the visitor's browser.** grimp has no browser build. GitHub's archive download refuses other sites' pages. The visitor has 60 API requests an hour. It would need a resolver of our own, which AGENTS.md rules out.
+- **A fixed gallery built by GitHub Actions.** It is free and needs no service, but a stranger cannot open their own repo, and that was the point.
+- **Keeping the file text too.** The maps would be several times bigger, and the service would hold copies of other people's code.
+- **Analysing in the web process.** A hostile or huge repo would take the service with it, and the token would sit in the same environment.
+- **Other hosts.** Cloud Run needs a new account and separate storage. Cloudflare has the best edge cache, but the container's price could not be confirmed and the service would be split in two. Nothing in the code depends on Railway beyond its settings, so moving stays cheap.
+
+## Left out of the first version
+
+Private repos and sign-in. Rules, `check` results and plans. Branches, tags and pull requests: the default branch only. TypeScript. Text written by a model.
+
+## Checked
+
+- A trial of 20 well-known repos was judged by looking at each map on opening. 17 gave a correct map, 13 were readable at once, and one was refused plainly (home-assistant: 21,276 files). That passed the gate of 15 of 20.
+- It also moved the file limits: 8,196 files in airflow and 86 MB in transformers showed that the first limits were too tight, so they were raised to the ones above.
+- A repo with a package named `fastapi`, which the service itself uses, whose every module writes a file when run: nothing ran, the right package was read, and no path from our machine appeared in the answers.
+- A browser test draws a map, opens a file and exports a PNG with the content security policy on.
+
+## Consequences
+
+- N3 is true of the tool and no longer of the project. The installed tool never contacts the service, and no local code leaves anyone's machine because of it.
+- The site runs archview as it is on `main`, which can be newer than PyPI.
+- A new release bumps the version that `hosted/uv.lock` records, so the release steps lock `hosted/` too.
+- Someone answers for a public service: the host, the token, takedown requests and the spending limit.
+- A service with a disk is down briefly at each deploy.

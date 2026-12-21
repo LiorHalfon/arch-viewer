@@ -34,6 +34,9 @@ a declared dependency structure.
 - `cli.py` has `graph`, `check`, `init`, `metrics`, `serve`, `why`, `deps`, `rdeps` and
   `cycles`. Every command reads components the way `check` does (ADR 0019).
 
+`hosted/` is a separate service that draws any public Python repo from its GitHub address
+(`archview_hosted`, ADR 0042). It depends on archview, never the other way round.
+
 Other repos add the check in one step (ADR 0036): `.pre-commit-hooks.yaml`, the GitHub
 Action in `action.yml`, and the Claude Code plugin in `plugins/archview/`, listed by
 `.claude-plugin/marketplace.json`.
@@ -100,6 +103,8 @@ uv run archview metrics                           # Ca, Ce, I, A, D, zone per co
 uv run archview check [--format json] [--update-baseline]   # exit 0 pass, 1 problems, 2 could not run
 uv run archview check examples/shop               # exit 1: the demo's planted cycle and broken rule
 uv run archview serve examples/shop --plan examples/shop/plan.example.toml  # a plan (ADR 0025)
+(cd hosted && uv run archview-hosted)             # the hosted viewer, on localhost (ADR 0042)
+bash hosted/scripts/check_image.sh                 # build the hosted image and check it answers
 uv run archview why cli networkx                   # also: deps X, rdeps X, cycles [--root X]
 uv run archview init <repo> --config /tmp/rules.toml   # rules kept outside that repo
 uv run archview graph tests/fixtures/ts-sample     # TypeScript (needs node + npm ci there)
@@ -117,7 +122,9 @@ UPDATE_GOLDEN=1 uv run pytest                      # accept new golden files, th
 uv run scripts/build_pages.py _site                # the public demo as a static site (ADR 0022)
 ```
 
-Releasing: bump `version` in `pyproject.toml`, commit, wait for CI, then
+Releasing: bump `version` in `pyproject.toml`, run `uv lock` in `hosted/` (its `uv.lock`
+records arch-viewer's version, and the hosted CI job's `uv sync --locked` fails without it),
+commit both, wait for CI, then
 `git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z`. The Release workflow checks that
 the tag matches the version, reruns CI, builds, creates the GitHub release, publishes the
 same tag to PyPI as `arch-viewer` with trusted publishing (ADR 0029; no token), then moves
