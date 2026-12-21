@@ -45,30 +45,7 @@ them too. The `viewer-*` ones open the real page in jsdom (`tests/ui/page.mjs`).
 ## A change to the viewer
 
 A pull request that changes what the viewer shows has two screenshots in its
-description: one from before the change and one from after. That is most changes under
-`src/archview/ui/`, and any other change that alters what the page draws. Take both of
-the same view, at the same window size, with the same panel open or the same box
-hovered, so the change is the only thing that differs.
-
-Take the before shot from `main`, before you change the code or from a worktree of
-`main`, and the after shot from your branch. `uv run archview serve examples/shop` opens
-the shop in the viewer. Show another project when the shop cannot show the change.
-Playwright, which `video/` installs, can take the screenshot from a script when the
-change needs a click or a hover first.
-
-The images go in the description, not in git. On GitHub, drag them into the
-description. From the command line, gh 2.99 or later uploads them with `--attach`. Keep
-the body and the images in one folder outside the repo, and refer to each image in the
-body by its file name:
-
-```bash
-# /tmp/shots/body.md shows ![Before](before.png) and ![After](after.png)
-gh pr create --title "..." --body-file /tmp/shots/body.md --attach /tmp/shots/before.png --attach /tmp/shots/after.png
-gh pr edit 123 --body-file /tmp/shots/body.md --attach /tmp/shots/before.png --attach /tmp/shots/after.png   # one already open
-```
-
-gh uploads each file and puts its URL where the body names it. Uploading needs push
-access to the repository, so from a fork, drag the images in on GitHub.
+description, not in git: the same view before the change and after it.
 
 ## How the code is organised
 
