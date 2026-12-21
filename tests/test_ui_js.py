@@ -1,13 +1,10 @@
 """The viewer's JavaScript modules have Node tests in tests/ui, and tsc checks them against the
-server's types (ADR 0043), the modules in jsconfig.strict.json in strict mode (ADR 0044); this
-runs both with pytest."""
+server's types (ADR 0043) in strict mode (ADR 0044); this runs both with pytest."""
 
 import json
 import re
 import subprocess
 from pathlib import Path
-
-import pytest
 
 from archview.server.snapshot import answers
 from archview.server.state import ViewerState
@@ -51,11 +48,10 @@ def test_the_ui_modules_pass_their_node_tests():
 
 
 @requires_node_packages
-@pytest.mark.parametrize("config", ["jsconfig.json", "jsconfig.strict.json"])
-def test_the_viewer_type_checks(config: str):
+def test_the_viewer_type_checks():
     tsc = REPO / "node_modules" / ".bin" / "tsc"
     result = subprocess.run(
-        [str(tsc), "-p", config], cwd=REPO, capture_output=True, text=True, check=False
+        [str(tsc), "-p", "jsconfig.json"], cwd=REPO, capture_output=True, text=True, check=False
     )
     assert result.returncode == 0, result.stdout + result.stderr
 

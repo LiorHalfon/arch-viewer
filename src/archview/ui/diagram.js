@@ -135,7 +135,7 @@ function previewMove(id, by) {
     if (g.dataset.source !== id && g.dataset.target !== id) return;
     const line = /** @type {Element} */ (g.querySelector(".line"));
     const route = clearOfBoxes(straightLine(shownLayout(), at, keys, ends(g)), Number(g.dataset.count), boxes);
-    const geo = edgeGeometry(route, Number.parseFloat(line.getAttribute("stroke-width") ?? "") || 1);
+    const geo = edgeGeometry(route, Number(line.getAttribute("stroke-width")) || 1);
     line.setAttribute("d", geo.d);
     /** @type {Element} */ (g.querySelector(".hit")).setAttribute("d", geo.d);
     g.querySelector(".arrow")?.setAttribute("points", geo.arrow);

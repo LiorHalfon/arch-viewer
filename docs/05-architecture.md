@@ -47,7 +47,7 @@ archview/
   cli.py             # archview serve | check | init | graph | metrics | why | deps | rdeps | cycles
   server/            # local FastAPI app: /api/view?root=..., /api/source?module=..., static UI
   ui/                # plain ES modules, no build step; Graphviz-WASM lays out, the UI draws the SVG
-    types.d.ts       # what the server sends; tsc checks the modules against it (ADR 0043)
+    types.d.ts       # what the server sends; tsc checks the modules against it, strict (ADRs 0043, 0044)
     app.js           # starts the viewer and wires the modules below (ADR 0027)
     view.js, toolbar.js, files.js, report.js, panel.js, diagram.js, stage.js,
     navigation.js, options.js, api.js, state.js     # the page, one responsibility each
