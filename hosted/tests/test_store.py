@@ -241,3 +241,12 @@ def test_summary_keys_are_sorted(store: Store):
     summary = store.summary()
     assert list(summary) == sorted(summary)
     assert list(summary["reasons"]) == ["busy", "not_found", "typescript"]
+
+
+def test_a_repo_tried_but_never_opened_counts(store: Store):
+    store.count(Repo("o", "big"), "too_large")
+    store.opened(Repo("o", "plain"))
+    summary = store.summary()
+    assert summary["opened"] == 2
+    assert summary["reasons"] == {"too_large": 1}
+    assert summary["with_map"] == 0

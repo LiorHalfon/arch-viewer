@@ -117,7 +117,7 @@ class Store:
     def summary(self) -> dict[str, Any]:
         with self._lock:
             infos = self._infos()
-            opened = [info for info in infos if info["opens"] > 0]
+            opened = [info for info in infos if info["opens"] > 0 or info["last_outcome"]]
             with_map = [info for info in opened if _drawn(info)]
             share = round(len(with_map) / len(opened), 2) if opened else 0
             return {
@@ -129,7 +129,7 @@ class Store:
             }
 
     def _reasons(self, opened: list[dict[str, Any]]) -> dict[str, int]:
-        """Why opened repos have no map, from their last outcome and the anonymous counts."""
+        """Why tried repos have no map, from their last outcome and the anonymous counts."""
         counts = _load(self._root / _COUNTS)
         reasons: dict[str, int] = dict(counts) if isinstance(counts, dict) else {}
         for info in opened:
