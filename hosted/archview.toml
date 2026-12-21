@@ -16,6 +16,7 @@ packages = ["outcomes"]
 unpack = ["outcomes"]
 github = ["names", "outcomes"]
 store = ["names"]
+draw = ["bake", "github", "names", "outcomes", "packages", "store", "unpack"]
 
 [archview.change_reason]
 bake = "when the analysis process's limits change"
@@ -26,3 +27,4 @@ packages = "when how a repo's packages are found or chosen changes"
 unpack = "when what we keep from an archive changes"
 github = "when GitHub's API changes"
 store = "when what we keep on disk changes"
+draw = "when the steps from a repo to a map change"
