@@ -25,7 +25,7 @@ from archview.model.flow import find_flow
 from archview.model.graph import ExtractionWarning, Import, Model, Pair
 from archview.model.layers import assign_layers
 from archview.model.metrics import DEFAULT_THRESHOLD
-from archview.model.query import Cycle, _cycle
+from archview.model.query import Cycle, cycles_among
 from archview.model.view import View, ViewEdge, ViewNode
 from archview.project import Project, open_project, package_dir, project_report, rules_files
 from archview.rules.baseline import Baseline, apply_baseline, baseline_of, load_baseline
@@ -887,7 +887,11 @@ def _module_count(model: Model) -> int:
 
 def workspace_cycles(ws: Workspace) -> tuple[Cycle, ...]:
     """The cycles among the packages themselves, with a path each - the workspace's
-    top-level analogue of `archview.model.query.all_cycles` for a single level."""
-    view = workspace_view(ws)
-    edges = {(e.source, e.target): e.imports for e in view.edges}
-    return tuple(_cycle(ws.name, members, edges, None) for members in view.cycles)
+    top-level analogue of `archview.model.query.all_cycles` for a single level.
+
+    The path follows the lines between packages, as `workspace_view` finds its cycles,
+    not the lines as drawn: one drawn to a component a package publishes is a line to
+    that package (ADR 0013).
+    """
+    names = (p.name for p in ws.packages)
+    return tuple(cycles_among(ws.name, names, cross_edges(ws).by_package))

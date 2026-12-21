@@ -8,7 +8,7 @@ import { api, planQuery } from "./api.js";
 import { flash, focusOn, pin, unfocus } from "./diagram.js";
 import { neighbours, reach } from "./focus.js";
 import { boxHtml, boxTitle, metricsTable, tableTitle } from "./html-builders/box.js";
-import { cyclesHtml, cyclesTitle, linesAmong, loopKeys, loopText, tanglesIn } from "./html-builders/cycles.js";
+import { allFocus, cyclesHtml, cyclesTitle, loopFocus, loopText, tangleFocus, tanglesIn } from "./html-builders/cycles.js";
 import { rulesHtml } from "./html-builders/rules.js";
 import { enterOrOpen } from "./navigation.js";
 import { openEdge, openPanel, openSource, select } from "./panel.js";
@@ -51,23 +51,21 @@ export function openMetricsPanel() {
 // The cycles at this level, each broken into the loops it is made of. Hovering a
 // row lights it up on the diagram; a click keeps it lit.
 export function openCycles(tangle = null) {
-  const { cycles, edges } = state.view;
   const tangles = tanglesIn(state.view);
-  const body = openPanel(cyclesTitle(tangles), cyclesHtml(tangles, edges, short));
+  const body = openPanel(cyclesTitle(tangles), cyclesHtml(tangles, short));
   const restore = () => (state.sticky ? focusOn(state.sticky.ids, state.sticky) : unfocus());
-  const light = (row, ids, edges, label) => {
+  const light = (row, { ids, edges }, label) => {
     row.onmouseenter = () => focusOn(ids, { strict: true, edges });
     row.onmouseleave = restore;
     row.onclick = () => pin(ids, label, true, null, null, edges);
   };
   body.querySelectorAll(".cycle-row").forEach((row) => {
     const t = tangles[Number(row.dataset.tangle)];
-    const members = new Set(t.members);
-    if (row.dataset.loop === undefined) return light(row, members, new Set(linesAmong(edges, members)), cycleText(t.members, short));
+    if (row.dataset.loop === undefined) return light(row, tangleFocus(t), cycleText(t.members, short));
     const loop = t.loops[Number(row.dataset.loop)];
-    light(row, new Set(loop), new Set(loopKeys(loop)), loopText(loop, short));
+    light(row, loopFocus(t, loop), loopText(loop, short));
   });
-  light($("cycles-all"), new Set(cycles.flat()), new Set(cycles.flatMap((c) => linesAmong(edges, new Set(c)))), "every cycle");
+  light($("cycles-all"), allFocus(tangles), "every cycle");
   if (tangle !== null) body.querySelector(`section[data-tangle="${tangle}"]`)?.scrollIntoView({ block: "nearest" });
 }
 

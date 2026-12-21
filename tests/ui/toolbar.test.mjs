@@ -139,3 +139,20 @@ test("the strip keeps what it says already, with the lines above the cycles", ()
   media.change(false);
   assert.ok(strip().includes("Focus:") && strip().includes("Cycles at this level") && !strip().includes("dependencies"));
 });
+
+test("a cycle in the notes lights its lines, also one to a component a package publishes", () => {
+  // A workspace whose core publishes `ports` (ADR 0013): plugin's line lands on that box.
+  const li = { dataset: { cycle: "0" } };
+  page.notes = { ...element(), querySelectorAll: (query) => (query === "li[data-cycle]" ? [li] : []) };
+  const box = (id, parent = null) => ({ id, name: id, kind: "package", parent });
+  show({
+    nodes: [box("core"), box("plugin"), box("core.ports", "core")],
+    edges: [edge("core", "plugin", 1), edge("plugin", "core.ports", 1)],
+    cycles: [["core", "plugin"]],
+  });
+
+  li.onclick();
+
+  assert.deepEqual([...state.sticky.ids].sort(), ["core", "core.ports", "plugin"]);
+  assert.deepEqual([...state.sticky.edges].sort(), ["core>plugin", "plugin>core.ports"]);
+});

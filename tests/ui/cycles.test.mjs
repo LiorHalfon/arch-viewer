@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { loopsIn } from "../../src/archview/ui/cycles.js";
+import { loopSteps, loopsIn, tangleLines } from "../../src/archview/ui/cycles.js";
 
 const edges = (...pairs) => pairs.map((p) => { const [source, target] = p.split(">"); return { source, target }; });
 
@@ -35,4 +35,34 @@ test("a big tangle lists the first loops and says there are more", () => {
   assert.equal(first.loops.length, 7);
   assert.equal(first.more, true);
   assert.deepEqual(first.loops.map((loop) => loop.length), [2, 2, 2, 2, 2, 2, 3], "the six pairs come first");
+});
+
+// A workspace whose core publishes `ports` and `model` (ADR 0013): those boxes are drawn
+// inside core, and a line from plugin lands on one of them, or on core itself when it
+// reaches a part core keeps private.
+const box = (id, parent = null) => ({ id, parent });
+const nodes = [box("core"), box("plugin"), box("web"), box("core.model", "core"), box("core.ports", "core")];
+const drawn = [
+  { source: "core", target: "plugin", count: 1 },
+  { source: "plugin", target: "core", count: 1 },
+  { source: "plugin", target: "core.ports", count: 2 },
+  { source: "plugin", target: "web", count: 1 },  // leaves the tangle
+  { source: "web", target: "core.model", count: 1 },  // ditto
+];
+
+test("a line to a box drawn inside a member is a line to that member", () => {
+  const lines = tangleLines(["core", "plugin"], drawn, nodes);
+
+  assert.deepEqual(lines, [
+    { source: "core", target: "plugin", drawn: drawn[0] },
+    { source: "plugin", target: "core", drawn: drawn[1] },
+    { source: "plugin", target: "core", drawn: drawn[2] },
+  ]);
+  assert.deepEqual(loopsIn(["core", "plugin"], lines).loops, [["core", "plugin"]]);
+});
+
+test("each step of a loop has the lines drawn for it", () => {
+  const lines = tangleLines(["core", "plugin"], drawn, nodes);
+
+  assert.deepEqual(loopSteps(["core", "plugin"], lines), [[drawn[0]], [drawn[1], drawn[2]]]);
 });
