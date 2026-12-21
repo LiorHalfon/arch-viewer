@@ -56,6 +56,12 @@ def test_skipped_folders_hold_no_package(tmp_path, folder):
     assert find(tmp_path, mostly_python=True) == []
 
 
+def test_a_private_folder_is_a_package_when_it_has_an_init_but_is_never_walked_into(tmp_path):
+    touch(tmp_path, "src/_pytest/__init__.py", "src/_pytest/a.py", "_vendor/pkg/__init__.py")
+
+    assert find(tmp_path, mostly_python=True) == [Found("src/_pytest", 2)]
+
+
 def test_a_skipped_folder_below_a_package_still_counts_its_files(tmp_path):
     touch(tmp_path, "pkg/__init__.py", "pkg/tests/test_a.py")
 
@@ -125,6 +131,12 @@ def test_the_package_with_the_repos_name_is_picked_ignoring_case_and_dashes():
     found = [pkg("src/other", 9), pkg("src/My_Lib", 3), pkg("tools/my_lib", 2)]
 
     assert choose(found, "my-lib", None) == pkg("src/My_Lib", 3)
+
+
+def test_leading_underscores_do_not_count_in_the_name_and_the_largest_match_wins():
+    found = [pkg("src/_pytest", 70), pkg("src/pytest", 2)]
+
+    assert choose(found, "pytest", None) == pkg("src/_pytest", 70)
 
 
 def test_several_packages_and_no_match_ask_the_visitor():

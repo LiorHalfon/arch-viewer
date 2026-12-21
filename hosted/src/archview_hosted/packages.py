@@ -27,21 +27,22 @@ def choose(found: list[Found], repo_name: str, asked: str | None) -> Found:
     """The package to draw, or a NoMap saying why there is none."""
     if not found:
         raise NoMap("no_package")
-    paths = tuple(package.path for package in found)
-    if asked is not None:
-        picked = next((package for package in found if package.path == asked), None)
-        if picked is None:
-            raise NoMap("choose", packages=paths)
-    elif len(found) == 1:
-        picked = found[0]
-    else:
-        picked = next((package for package in found if _same_name(package.path, repo_name)), None)
-        if picked is None:
-            raise NoMap("choose", packages=paths)
+    picked = _pick(found, repo_name, asked)
+    if picked is None:
+        raise NoMap("choose", packages=tuple(package.path for package in found))
     if picked.files <= 1:
-        others = tuple(path for path in paths if path != picked.path)
+        others = tuple(package.path for package in found if package != picked)
         raise NoMap("single_file", files=picked.files, packages=others)
     return picked
+
+
+def _pick(found: list[Found], repo_name: str, asked: str | None) -> Found | None:
+    """The package asked for, else the only one, else the largest named like the repo."""
+    if asked is not None:
+        return next((package for package in found if package.path == asked), None)
+    if len(found) == 1:
+        return found[0]
+    return next((package for package in found if _same_name(package.path, repo_name)), None)
 
 
 def _same_name(path: str, repo_name: str) -> bool:
@@ -49,7 +50,8 @@ def _same_name(path: str, repo_name: str) -> bool:
 
 
 def _normal(name: str) -> str:
-    return name.lower().replace("-", "_")
+    """A name as a repo and its package can both spell it: pytest's code is in _pytest."""
+    return name.lower().replace("-", "_").lstrip("_")
 
 
 def _importable(name: str) -> bool:
@@ -57,13 +59,15 @@ def _importable(name: str) -> bool:
 
 
 def _skipped(name: str) -> bool:
-    return name in SKIP_DIRS or name.startswith((".", "_")) or "{{" in name
+    return name in SKIP_DIRS or name.startswith(".") or "{{" in name
 
 
 def _by_init(root: Path) -> list[Found]:
     """Rule 1: a folder with `__init__.py` is a package, and nothing below it is looked at.
 
-    The top folder is never one. A walk with a stack, not recursion, as folders nest deep."""
+    The top folder is never one. A private folder (`_pytest`) can be a package, but is not
+    walked into otherwise: `_vendor` holds someone else's code. A walk with a stack, not
+    recursion, as folders nest deep."""
     found: list[Found] = []
     pending = [root]
     while pending:
@@ -74,7 +78,7 @@ def _by_init(root: Path) -> list[Found]:
             path = Path(entry.path)
             if _importable(entry.name) and (path / "__init__.py").is_file():
                 found.append(_found(root, path))
-            else:
+            elif not entry.name.startswith("_"):
                 pending.append(path)
     return found
 
