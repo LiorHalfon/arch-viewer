@@ -118,7 +118,7 @@ class Store:
         with self._lock:
             infos = self._infos()
             opened = [info for info in infos if info["opens"] > 0]
-            with_map = [info for info in opened if info["packages"]]
+            with_map = [info for info in opened if _drawn(info)]
             share = round(len(with_map) / len(opened), 2) if opened else 0
             return {
                 "repos": len(infos),
@@ -133,7 +133,7 @@ class Store:
         counts = _load(self._root / _COUNTS)
         reasons: dict[str, int] = dict(counts) if isinstance(counts, dict) else {}
         for info in opened:
-            if not info["packages"] and info["last_outcome"]:
+            if not _drawn(info) and info["last_outcome"]:
                 reasons[info["last_outcome"]] = reasons.get(info["last_outcome"], 0) + 1
         return dict(sorted(reasons.items()))
 
@@ -186,6 +186,11 @@ class Store:
         info["packages"], info["default"] = {}, None
         self._write_info(repo, info)
         return freed
+
+
+def _drawn(info: dict[str, Any]) -> bool:
+    """A repo with a map, or one that drew and lost its map to the limit."""
+    return bool(info["packages"]) or info["last_outcome"] == "map"
 
 
 def _file_name(package: str) -> str:

@@ -216,3 +216,17 @@ def test_damaged_counts_start_again(tmp_path: Path, store: Store):
     assert store.summary()["reasons"] == {}
     store.count(None, "busy")
     assert store.summary()["reasons"] == {"busy": 1}
+
+
+def test_an_evicted_map_still_counts_as_drawn(tmp_path: Path):
+    clock = Clock()
+    store = Store(tmp_path, clock=clock)
+    store.put(saved(), b"x" * 10, default=True)
+    store.opened(REPO)
+    store.count(REPO, "map")
+    store = Store(tmp_path, limit=5, clock=clock)
+    store.put(saved(repo=Repo("o", "new")), b"x" * 10, default=True)
+    assert store.find(Ask(REPO, None)) is None
+    summary = store.summary()
+    assert summary["with_map"] == 1
+    assert "map" not in summary["reasons"]
