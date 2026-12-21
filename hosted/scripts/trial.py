@@ -196,6 +196,8 @@ def child(args: argparse.Namespace) -> None:
             row["language"] = no.language
         if no.files is not None and "files" not in row:
             row["files"] = no.files
+        if no.limit is not None:
+            row["limit"] = no.limit
     except Exception:
         logging.getLogger("trial").exception("the repo crashed the trial")
         row["status"] = "crash"
@@ -297,6 +299,8 @@ def result(row: Row) -> str:
     if row["status"] != "map" and row["status"] != "nomap":
         return {"timeout": "stopped: too slow", "crash": "crashed"}.get(row["status"], "?")
     text = "map" if row["status"] == "map" else f"no map: {row.get('case')}"
+    if row.get("limit"):
+        text += f" ({row['limit']})"
     if row.get("chooses"):
         text += f", visitor chooses ({row['chooses']} packages)"
     if row.get("language") and row["status"] == "nomap":

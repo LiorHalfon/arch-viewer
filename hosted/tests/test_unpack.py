@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from archview_hosted.outcomes import NoMap
-from archview_hosted.unpack import Limits, Unpacked, unpack
+from archview_hosted.unpack import DEFAULT_LIMITS, Limits, Unpacked, unpack
 
 TOP = "x-sha/"
 
@@ -119,13 +119,19 @@ def test_a_file_over_the_limit_stays_as_an_empty_module(tmp_path):
     assert result == Unpacked(files=2, oversized=("pkg/big.py",))
 
 
+def test_the_limits_fit_the_largest_repos_the_trial_drew():
+    # airflow: 8,196 files and 80 MB of Python; transformers: 86 MB.
+    wanted = Limits(files=10_000, total=100_000_000, each=2_000_000, expanded=2_000_000_000)
+    assert wanted == DEFAULT_LIMITS
+
+
 def test_too_many_files(tmp_path):
     members = [(file_info(f"{TOP}p/{n}.py", 1), b"1") for n in range(3)]
 
     with pytest.raises(NoMap) as caught:
         unpack(pieces(archive(members)), tmp_path, Limits(files=2))
 
-    assert (caught.value.case, caught.value.files) == ("too_large", 3)
+    assert (caught.value.case, caught.value.files, caught.value.limit) == ("too_large", 3, "files")
 
 
 def test_too_many_bytes_in_all(tmp_path):
@@ -134,7 +140,7 @@ def test_too_many_bytes_in_all(tmp_path):
     with pytest.raises(NoMap) as caught:
         unpack(pieces(archive(members)), tmp_path, Limits(total=15))
 
-    assert caught.value.case == "too_large"
+    assert (caught.value.case, caught.value.limit) == ("too_large", "total")
 
 
 def test_sizes_are_counted_not_believed(tmp_path):
@@ -150,7 +156,7 @@ def test_sizes_are_counted_not_believed(tmp_path):
     with pytest.raises(NoMap) as caught:
         unpack(chunks(), tmp_path, Limits(expanded=100_000))
 
-    assert caught.value.case == "too_large"
+    assert (caught.value.case, caught.value.limit) == ("too_large", "expanded")
     assert len(taken) < len(bomb) // 50 // 2  # it did not read the rest
 
 
@@ -260,7 +266,7 @@ def test_a_lying_size_is_stopped_by_the_expanded_limit(tmp_path):
     with pytest.raises(NoMap) as caught:
         unpack(pieces(data), tmp_path, Limits(expanded=1_000_000))
 
-    assert caught.value.case == "too_large"
+    assert (caught.value.case, caught.value.limit) == ("too_large", "expanded")
 
 
 def test_a_pax_header_over_the_limit_is_refused(tmp_path):
@@ -426,7 +432,7 @@ def test_folders_are_limited_before_they_are_made(tmp_path):
     with pytest.raises(NoMap) as caught:
         unpack(pieces(archive(members)), tmp_path, Limits(files=100))
 
-    assert caught.value.case == "too_large"
+    assert (caught.value.case, caught.value.limit) == ("too_large", "folders")
     assert [p for p in tmp_path.rglob("*")] == []
 
 

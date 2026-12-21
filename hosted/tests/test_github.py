@@ -398,7 +398,7 @@ def test_archive_stops_past_the_limit_before_reading_everything(monkeypatch):
     with pytest.raises(NoMap) as caught:
         list(serving(body).archive(Facts(REPO, SHA, None)))
 
-    assert caught.value.case == "too_large"
+    assert (caught.value.case, caught.value.limit) == ("too_large", "archive")
     assert body.sent == 2
     assert body.closed
 

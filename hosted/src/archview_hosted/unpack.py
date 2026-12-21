@@ -41,8 +41,8 @@ _NO_DATA = (
 
 @dataclass(frozen=True, slots=True)
 class Limits:
-    files: int = 5_000
-    total: int = 50_000_000
+    files: int = 10_000
+    total: int = 100_000_000
     each: int = 2_000_000
     expanded: int = 2_000_000_000  # everything in the archive, kept or not
 
@@ -114,7 +114,7 @@ class _Inflater:
             self._input, self._more = self._inflater.unconsumed_tail, len(out) == _STEP
         self._made += len(out)
         if self._made > self._limit:
-            raise NoMap("too_large")
+            raise NoMap("too_large", limit="expanded")
         self._buffer += out
         return True
 
@@ -181,13 +181,13 @@ class _Kept:
     def file(self, relative: tuple[str, ...]) -> None:
         self.files += 1
         if self.files > self.limits.files:
-            raise NoMap("too_large", files=self.files)
+            raise NoMap("too_large", files=self.files, limit="files")
         _count_folders(self.folders, relative, self.limits.files)
 
     def data(self, size: int) -> None:
         self.total += size
         if self.total > self.limits.total:
-            raise NoMap("too_large")
+            raise NoMap("too_large", limit="total")
 
 
 def _header(reader: _Inflater) -> tarfile.TarInfo | None:
@@ -308,7 +308,7 @@ def _count_folders(folders: set[str], relative: tuple[str, ...], most: int) -> N
     for depth in range(1, len(relative)):
         folders.add("/".join(relative[:depth]))
     if len(folders) > most:
-        raise NoMap("too_large")
+        raise NoMap("too_large", limit="folders")
 
 
 def _write(dest: Path, data: bytes) -> None:

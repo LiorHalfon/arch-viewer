@@ -166,7 +166,7 @@ def test_a_map_over_ten_megabytes(tmp_path, monkeypatch, scratch):
     package(tmp_path, "p", {"__init__.py": "", "a.py": ""})
     with pytest.raises(NoMap) as raised:
         bake(tmp_path, "p", REPO, "c")
-    assert raised.value.case == "too_large"
+    assert (raised.value.case, raised.value.limit) == ("too_large", "map")
     assert not list(scratch.iterdir())
 
 

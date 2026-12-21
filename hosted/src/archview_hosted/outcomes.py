@@ -20,6 +20,11 @@ Case = Literal[
     "choose",
 ]
 
+# The limit a "too_large" repo went over: its Python files (the count is in `files`), its
+# folders, the bytes of its Python files, everything its archive inflates to, the
+# download, or the map drawn from it.
+Limit = Literal["files", "folders", "total", "expanded", "archive", "map"]
+
 
 class NoMap(Exception):
     """A repo that gets no map, and why. Not an error in the service."""
@@ -32,6 +37,7 @@ class NoMap(Exception):
         files: int | None = None,
         packages: tuple[str, ...] = (),
         commit: str | None = None,
+        limit: Limit | None = None,
     ):
         # Only the case is the message: text from a repo must not reach a log by accident.
         super().__init__(case)
@@ -40,6 +46,7 @@ class NoMap(Exception):
         self.files = files
         self.packages = packages
         self.commit = commit
+        self.limit = limit
 
     def __str__(self) -> str:
         return self.case

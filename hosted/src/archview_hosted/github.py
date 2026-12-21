@@ -100,7 +100,7 @@ class GitHub:
             for chunk in response.iter_raw():
                 size += len(chunk)
                 if size > MAX_ARCHIVE:
-                    raise NoMap("too_large")
+                    raise NoMap("too_large", limit="archive")
                 yield chunk
 
     def _commit(self, repo: Repo, branch: str) -> str:

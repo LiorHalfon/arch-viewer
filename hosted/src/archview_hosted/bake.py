@@ -112,7 +112,7 @@ def _read(work: Path) -> Map:
         if facts.get("single_file"):
             raise NoMap("single_file", files=1)
         if path.stat().st_size > MAX_MAP:
-            raise NoMap("too_large")
+            raise NoMap("too_large", limit="map")
         return Map(
             data=path.read_bytes(),
             boxes=facts["boxes"],
