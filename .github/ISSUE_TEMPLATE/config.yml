@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Ask a question or show your map
+    url: https://github.com/LiorHalfon/arch-viewer/discussions
+    about: Questions, and maps of your own code, go in Discussions; bugs and ideas stay here
   - name: Try the live demo
     url: https://liorhalfon.github.io/arch-viewer/
     about: The viewer on the example shop, nothing to install

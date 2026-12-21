@@ -203,8 +203,9 @@ an MCP server.
 
 Tried it on your code? Tell me what it got right and wrong in an
 [issue](https://github.com/LiorHalfon/arch-viewer/issues/new/choose): a bug, a missing
-language, a view that did not make sense. [CONTRIBUTING.md](CONTRIBUTING.md) has the
-setup and the checks a pull request has to pass.
+language, a view that did not make sense. Questions, and maps of your own code, go in
+[Discussions](https://github.com/LiorHalfon/arch-viewer/discussions).
+[CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the checks a pull request has to pass.
 
 ## Docs
 
