@@ -233,14 +233,19 @@ def _info(path: Path) -> dict[str, Any] | None:
 
 
 def _typed(data: dict[str, Any]) -> bool:
-    texts = (data["owner"], data["name"])
     optional = (data["default"], data["last_outcome"])
     return (
-        all(isinstance(text, str) and text for text in texts)
-        and all(text is None or isinstance(text, str) for text in optional)
+        all(text is None or isinstance(text, str) for text in optional)
         and isinstance(data["packages"], dict)
-        and isinstance(data["opens"], int)
-        and isinstance(data["last_opened"], (int, float))
+        and _named(data)
+    )
+
+
+def _named(data: dict[str, Any]) -> bool:
+    names = (data["owner"], data["name"])
+    numbers = (data["opens"], data["last_opened"])
+    return all(isinstance(name, str) and name for name in names) and all(
+        isinstance(number, (int, float)) for number in numbers
     )
 
 
