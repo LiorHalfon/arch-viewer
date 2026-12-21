@@ -1,0 +1,218 @@
+import gzip
+import json
+from pathlib import Path
+
+import pytest
+
+from archview_hosted.names import Ask, Repo
+from archview_hosted.store import FORMAT, Saved, Store
+
+REPO = Repo("Encode", "Uvicorn")
+
+
+def saved(package: str = "uvicorn", repo: Repo = REPO, **changes: object) -> Saved:
+    fields: dict[str, object] = {
+        "repo": repo,
+        "package": package,
+        "commit": "a" * 40,
+        "archview": "0.1",
+        "format": FORMAT,
+        "made": 1.0,
+        "checked": 1.0,
+        "boxes": 5,
+        "dependencies": 7,
+        "packages": ("uvicorn", "docs/x"),
+    }
+    return Saved(**(fields | changes))  # type: ignore[arg-type]
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 100.0
+
+    def __call__(self) -> float:
+        self.now += 1
+        return self.now
+
+
+@pytest.fixture
+def store(tmp_path: Path) -> Store:
+    return Store(tmp_path, clock=Clock())
+
+
+def names(root: Path) -> list[str]:
+    return sorted(str(path.relative_to(root)) for path in root.rglob("*"))
+
+
+def test_put_then_find_in_any_case_and_default(tmp_path: Path, store: Store):
+    store.put(saved(), gzip.compress(b"{}"), default=True)
+    again = Store(tmp_path)
+    for asked in (REPO, Repo("encode", "uvicorn"), Repo("ENCODE", "UVICORN")):
+        found = again.find(Ask(asked, "UviCorn"))
+        assert found == saved()
+        assert again.find(Ask(asked, None)) == saved()
+    assert again.path(saved()).read_bytes() == gzip.compress(b"{}")
+    assert again.find(Ask(REPO, "other")) is None
+
+
+def test_second_put_replaces_and_keeps_other_packages(store: Store):
+    store.put(saved(), b"one", default=True)
+    store.put(saved("docs/x"), b"two", default=False)
+    store.put(saved(boxes=9), b"three", default=False)
+    assert store.find(Ask(REPO, "uvicorn")) == saved(boxes=9)
+    assert store.path(saved()).read_bytes() == b"three"
+    assert store.find(Ask(REPO, "docs/x")) == saved("docs/x")
+    assert store.path(saved("docs/x")).name == "docs%2Fx.json.gz"
+    assert store.find(Ask(REPO, None)) == saved(boxes=9)
+
+
+def test_default_moves_when_asked(store: Store):
+    store.put(saved(), b"one", default=True)
+    store.put(saved("docs/x"), b"two", default=True)
+    found = store.find(Ask(REPO, None))
+    assert found is not None
+    assert found.package == "docs/x"
+
+
+def test_limit_removes_the_repos_opened_longest_ago(tmp_path: Path):
+    clock = Clock()
+    store = Store(tmp_path, clock=clock)
+    a, b, c = (Repo("o", name) for name in "abc")
+    for repo in (a, b, c):
+        store.put(saved(repo=repo), b"x" * 10, default=True)
+    store.opened(c)
+    store.opened(a)
+    store = Store(tmp_path, limit=25, clock=clock)
+    store.put(saved(repo=Repo("o", "d")), b"x" * 10, default=True)
+    assert store.find(Ask(b, None)) is None
+    assert store.find(Ask(c, None)) is None
+    assert store.find(Ask(a, None)) is not None
+    assert store.find(Ask(Repo("o", "d"), None)) is not None
+    assert (tmp_path / "o" / "b" / "repo.json").exists()
+    assert not list((tmp_path / "o" / "b").glob("*.json.gz"))
+
+
+def test_limit_never_removes_the_repo_just_put(tmp_path: Path):
+    store = Store(tmp_path, limit=5, clock=Clock())
+    store.put(saved(), b"x" * 10, default=True)
+    assert store.find(Ask(REPO, None)) is not None
+
+
+def test_other_format_is_not_found_and_is_replaced(store: Store):
+    store.put(saved(format=0), b"old", default=True)
+    assert store.find(Ask(REPO, None)) is None
+    store.put(saved(), b"new", default=True)
+    assert store.find(Ask(REPO, None)) == saved()
+
+
+def test_checked_keeps_the_time(tmp_path: Path, store: Store):
+    store.put(saved(), b"x", default=True)
+    now = store.checked(saved())
+    assert now.checked > 1.0
+    assert Store(tmp_path).find(Ask(REPO, None)) == now
+    assert store.checked(saved("gone")).package == "gone"
+
+
+def test_rename_to_another_name_and_back_in_case(tmp_path: Path, store: Store):
+    store.put(saved(), b"x", default=True)
+    store.opened(REPO)
+    new = Repo("encode", "starlette")
+    store.rename(REPO, new)
+    assert store.find(Ask(REPO, None)) is None
+    found = store.find(Ask(new, None))
+    assert found is not None
+    assert found.repo == new
+    assert store.path(found).read_bytes() == b"x"
+    assert not (tmp_path / "encode" / "uvicorn").exists()
+    store.rename(new, Repo("ENCODE", "Starlette"))
+    again = store.find(Ask(new, None))
+    assert again is not None
+    assert again.repo == Repo("ENCODE", "Starlette")
+    store.rename(Repo("no", "such"), Repo("no", "one"))
+
+
+def test_rename_over_an_existing_repo(store: Store):
+    store.put(saved(), b"x", default=True)
+    other = Repo("a", "b")
+    store.put(saved(repo=other), b"y", default=True)
+    store.rename(REPO, other)
+    found = store.find(Ask(other, None))
+    assert found is not None
+    assert store.path(found).read_bytes() == b"x"
+
+
+def test_drop_leaves_no_file_with_the_name(tmp_path: Path, store: Store):
+    store.put(saved(), b"x", default=True)
+    store.count(REPO, "failed")
+    store.drop(REPO)
+    store.drop(REPO)
+    assert store.find(Ask(REPO, None)) is None
+    assert names(tmp_path) == []
+
+
+def test_anonymous_count_holds_no_name(tmp_path: Path, store: Store):
+    store.count(None, "not_found")
+    store.count(None, "not_found")
+    assert store.summary()["reasons"] == {"not_found": 2}
+    assert names(tmp_path) == ["counts.json"]
+    assert "encode" not in (tmp_path / "counts.json").read_text().lower()
+
+
+def test_summary(store: Store):
+    other, third = Repo("o", "none"), Repo("o", "idle")
+    store.put(saved(), b"x", default=True)
+    store.opened(REPO)
+    store.opened(other)
+    store.count(other, "typescript")
+    store.count(REPO, "map")
+    store.put(saved(repo=third), b"x", default=True)
+    store.count(None, "not_found")
+    assert store.summary() == {
+        "repos": 3,
+        "opened": 2,
+        "with_map": 1,
+        "share_with_map": 0.5,
+        "reasons": {"not_found": 1, "typescript": 1},
+    }
+
+
+def test_summary_of_an_empty_store(store: Store):
+    assert store.summary() == {
+        "repos": 0,
+        "opened": 0,
+        "with_map": 0,
+        "share_with_map": 0,
+        "reasons": {},
+    }
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{",
+        "[]",
+        "",
+        '{"owner": "Encode"}',
+        '{"owner": "Encode", "name": "Uvicorn", "packages": []}',
+        '{"owner": "Encode", "name": "Uvicorn", "opens": "x"}',
+        '{"owner": "Encode", "name": "Uvicorn", "default": "uvicorn", "packages": {"uvicorn": {}}}',
+        '{"owner": "Encode", "name": "Uvicorn", "default": "uvicorn", "packages": {"uvicorn": 3}}',
+    ],
+)
+def test_damaged_repo_json_counts_as_no_map(tmp_path: Path, store: Store, text: str):
+    folder = tmp_path / "encode" / "uvicorn"
+    folder.mkdir(parents=True)
+    (folder / "repo.json").write_text(text)
+    assert store.find(Ask(REPO, None)) is None
+    assert store.summary()["repos"] in (0, 1)
+    store.opened(REPO)
+    store.put(saved(), b"x", default=True)
+    assert store.find(Ask(REPO, None)) == saved()
+    assert json.loads((folder / "repo.json").read_text())["owner"] == "Encode"
+
+
+def test_damaged_counts_start_again(tmp_path: Path, store: Store):
+    (tmp_path / "counts.json").write_text("{")
+    assert store.summary()["reasons"] == {}
+    store.count(None, "busy")
+    assert store.summary()["reasons"] == {"busy": 1}

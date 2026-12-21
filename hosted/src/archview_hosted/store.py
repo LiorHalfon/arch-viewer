@@ -1,0 +1,250 @@
+"""Saved maps and counts on disk: `<owner>/<name>/repo.json` and one gzipped map per package."""
+
+import json
+import os
+import shutil
+import tempfile
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, replace
+from pathlib import Path
+from typing import Any
+
+from archview_hosted.names import Ask, Repo
+
+FORMAT = 1
+_COUNTS = "counts.json"
+
+
+@dataclass(frozen=True, slots=True)
+class Saved:
+    repo: Repo
+    package: str
+    commit: str
+    archview: str  # the version that made it
+    format: int
+    made: float  # seconds since 1970
+    checked: float  # last compared with GitHub
+    boxes: int
+    dependencies: int
+    packages: tuple[str, ...]  # every package in the repo, for the header's menu
+
+
+class Store:
+    """Every change takes one lock, since jobs and requests run in several threads."""
+
+    def __init__(
+        self,
+        root: Path,
+        limit: int = 5_000_000_000,
+        clock: Callable[[], float] = time.time,
+    ):
+        self._root = root
+        self._limit = limit
+        self._clock = clock
+        self._lock = threading.RLock()
+
+    def find(self, ask: Ask) -> Saved | None:
+        """The saved map, whatever the letter case; None when there is none to show."""
+        with self._lock:
+            data = self._read(ask.repo)
+            return _saved(data, ask.package) if data else None
+
+    def path(self, saved: Saved) -> Path:
+        return self._folder(saved.repo) / _file_name(saved.package)
+
+    def put(self, saved: Saved, data: bytes, default: bool) -> None:
+        with self._lock:
+            folder = self._folder(saved.repo)
+            folder.mkdir(parents=True, exist_ok=True)
+            _write(folder / _file_name(saved.package), data)
+            info = self._read(saved.repo) or _fresh(saved.repo)
+            info["owner"], info["name"] = saved.repo.owner, saved.repo.name
+            key = saved.package.lower()
+            info["packages"][key] = _fields(saved)
+            if default or not info["default"]:
+                info["default"] = key
+            self._write_info(saved.repo, info)
+            self._evict(saved.repo)
+
+    def checked(self, saved: Saved) -> Saved:
+        """The map as compared with GitHub just now."""
+        with self._lock:
+            now = replace(saved, checked=self._clock())
+            info = self._read(saved.repo)
+            if info and saved.package.lower() in info["packages"]:
+                info["packages"][saved.package.lower()]["checked"] = now.checked
+                self._write_info(saved.repo, info)
+            return now
+
+    def opened(self, repo: Repo) -> None:
+        with self._lock:
+            info = self._read(repo) or _fresh(repo)
+            info["opens"] += 1
+            info["last_opened"] = self._clock()
+            self._write_info(repo, info)
+
+    def count(self, repo: Repo | None, outcome: str) -> None:
+        """Count an outcome. With no repo, only the outcome is kept, never a name."""
+        with self._lock:
+            if repo is None:
+                counts = _load(self._root / _COUNTS)
+                counts = counts if isinstance(counts, dict) else {}
+                counts[outcome] = counts.get(outcome, 0) + 1
+                self._root.mkdir(parents=True, exist_ok=True)
+                _write(self._root / _COUNTS, json.dumps(counts, sort_keys=True).encode())
+                return
+            info = self._read(repo) or _fresh(repo)
+            info["last_outcome"] = outcome
+            self._write_info(repo, info)
+
+    def rename(self, old: Repo, new: Repo) -> None:
+        """GitHub moved the repo: keep its maps and counts under the new name."""
+        with self._lock:
+            info = self._read(old)
+            if info is None:
+                return
+            if old.key != new.key:
+                self._move(old, new)
+            info["owner"], info["name"] = new.owner, new.name
+            self._write_info(new, info)
+
+    def drop(self, repo: Repo) -> None:
+        with self._lock:
+            self._remove_folder(self._folder(repo))
+
+    def summary(self) -> dict[str, Any]:
+        with self._lock:
+            infos = self._infos()
+            opened = [info for info in infos if info["opens"] > 0]
+            with_map = [info for info in opened if info["packages"]]
+            share = round(len(with_map) / len(opened), 2) if opened else 0
+            return {
+                "repos": len(infos),
+                "opened": len(opened),
+                "with_map": len(with_map),
+                "share_with_map": share,
+                "reasons": self._reasons(opened),
+            }
+
+    def _reasons(self, opened: list[dict[str, Any]]) -> dict[str, int]:
+        """Why opened repos have no map, from their last outcome and the anonymous counts."""
+        counts = _load(self._root / _COUNTS)
+        reasons: dict[str, int] = dict(counts) if isinstance(counts, dict) else {}
+        for info in opened:
+            if not info["packages"] and info["last_outcome"]:
+                reasons[info["last_outcome"]] = reasons.get(info["last_outcome"], 0) + 1
+        return dict(sorted(reasons.items()))
+
+    def _folder(self, repo: Repo) -> Path:
+        return self._root / repo.owner.lower() / repo.name.lower()
+
+    def _read(self, repo: Repo) -> dict[str, Any] | None:
+        return _info(self._folder(repo) / "repo.json")
+
+    def _write_info(self, repo: Repo, info: dict[str, Any]) -> None:
+        folder = self._folder(repo)
+        folder.mkdir(parents=True, exist_ok=True)
+        _write(folder / "repo.json", json.dumps(info, sort_keys=True).encode())
+
+    def _infos(self) -> list[dict[str, Any]]:
+        files = sorted(self._root.glob("*/*/repo.json"))
+        return [info for info in map(_info, files) if info]
+
+    def _move(self, old: Repo, new: Repo) -> None:
+        target = self._folder(new)
+        self._remove_folder(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(self._folder(old), target)
+        self._remove_folder(self._folder(old).parent, only_if_empty=True)
+
+    def _remove_folder(self, folder: Path, only_if_empty: bool = False) -> None:
+        if only_if_empty:
+            if folder.is_dir() and not any(folder.iterdir()):
+                folder.rmdir()
+            return
+        shutil.rmtree(folder, ignore_errors=True)
+        self._remove_folder(folder.parent, only_if_empty=True)
+
+    def _evict(self, keep: Repo) -> None:
+        """Delete the maps of the repos opened longest ago, until the maps fit the limit."""
+        total = sum(file.stat().st_size for file in self._root.glob("*/*/*.json.gz"))
+        for info in sorted(self._infos(), key=lambda info: (info["last_opened"], info["owner"])):
+            if total <= self._limit:
+                return
+            repo = Repo(info["owner"], info["name"])
+            if repo.key != keep.key and info["packages"]:
+                total -= self._delete_maps(repo, info)
+
+    def _delete_maps(self, repo: Repo, info: dict[str, Any]) -> int:
+        freed = 0
+        for key in info["packages"]:
+            file = self._folder(repo) / _file_name(key)
+            freed += file.stat().st_size if file.exists() else 0
+            file.unlink(missing_ok=True)
+        info["packages"], info["default"] = {}, None
+        self._write_info(repo, info)
+        return freed
+
+
+def _file_name(package: str) -> str:
+    return package.lower().replace("/", "%2F") + ".json.gz"
+
+
+def _fresh(repo: Repo) -> dict[str, Any]:
+    return {
+        "owner": repo.owner,
+        "name": repo.name,
+        "default": None,
+        "opens": 0,
+        "last_opened": 0.0,
+        "last_outcome": None,
+        "packages": {},
+    }
+
+
+def _fields(saved: Saved) -> dict[str, Any]:
+    fields = asdict(saved)
+    del fields["repo"]
+    return fields
+
+
+def _load(path: Path) -> Any:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def _info(path: Path) -> dict[str, Any] | None:
+    """What repo.json holds, with the fields a repo that has no map may lack filled in."""
+    data = _load(path)
+    if not isinstance(data, dict) or not isinstance(data.get("packages", {}), dict):
+        return None
+    if not isinstance(data.get("owner"), str) or not isinstance(data.get("name"), str):
+        return None
+    for key, value in _fresh(Repo("", "")).items():
+        data.setdefault(key, value)
+    if not isinstance(data["opens"], int) or not isinstance(data["last_opened"], (int, float)):
+        return None
+    return data
+
+
+def _saved(info: dict[str, Any], package: str | None) -> Saved | None:
+    """The map of that package, or of the default one; None if it is not whole."""
+    key = info["default"] if package is None else package.lower()
+    fields = info["packages"].get(key)
+    try:
+        saved = Saved(Repo(info["owner"], info["name"]), **fields)
+        return replace(saved, packages=tuple(saved.packages)) if saved.format == FORMAT else None
+    except (TypeError, AttributeError):  # a field is missing, or the entry is not a mapping
+        return None
+
+
+def _write(path: Path, data: bytes) -> None:
+    """Write beside the final name, then move into place, so a reader never sees half."""
+    handle, temp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
+    with os.fdopen(handle, "wb") as file:
+        file.write(data)
+    os.replace(temp, path)
