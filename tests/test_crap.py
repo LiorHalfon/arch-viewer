@@ -1,4 +1,4 @@
-"""scripts/crap.py holds every function to a CRAP score (ADRs 0038 and 0040)."""
+"""scripts/crap.py holds every function to a CRAP score (ADRs 0038 and 0041)."""
 
 import importlib.util
 import json
@@ -153,7 +153,7 @@ def test_the_script_says_so_when_no_tests_were_measured(tmp_path):
     assert "pytest --cov" in result.stderr
 
 
-# ---------- JavaScript (ADR 0040) ----------
+# ---------- JavaScript (ADR 0041) ----------
 
 PAGE = """
 export function pick(n) {

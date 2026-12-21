@@ -14,10 +14,10 @@ const classes = (...names) => names.filter(Boolean).join(" ");
 const planAttr = (item) => (planMark(item) ? ` data-plan="${planMark(item)}"` : "");
 
 // Width in pixels at zoom 1: 1 for one import, about 4.6 for 94, never above 6.
-// Cycle and rule-break lines stay at least 2 wide, as they always were.
-export function edgeWidth(count, { cycle = false, violation = false } = {}) {
+// Lines against the flow and rule-break lines stay at least 2 wide.
+export function edgeWidth(count, { against = false, violation = false } = {}) {
   const width = Math.min(6, 1 + Math.log2(Math.max(1, count)) / 1.8);
-  return cycle || violation ? Math.max(2, width) : width;
+  return against || violation ? Math.max(2, width) : width;
 }
 
 export function edgeGeometry(route, width) {
@@ -50,10 +50,11 @@ function strike(label, exporting) {
 // and nothing is wrong with it any more.
 function flagClasses(edge) {
   if (edge.removing) return [];
-  return [edge.in_cycle && "cycle", edge.violation && "violation", !edge.violation && edge.type_checking && "typing"];
+  return [edge.in_cycle && "cycle", edge.against && "against", edge.violation && "violation", !edge.violation && edge.type_checking && "typing"];
 }
 
-const edgeClasses = (edge) => classes("edge", ...flagClasses(edge), edge.abstract && "abstract", edge.planned && "planned", edge.removing && "removing");
+// `marks` are the classes of the page's own state: a quiet line, the open line.
+const edgeClasses = (edge, marks) => classes("edge", ...flagClasses(edge), edge.abstract && "abstract", edge.planned && "planned", edge.removing && "removing", marks);
 
 function edgeData(edge) {
   const status = edgeStatus(edge);
@@ -62,15 +63,15 @@ function edgeData(edge) {
 
 const countText = (edge, label, look) => (label ? `<text class="count" x="${n(label[0])}" y="${n(label[1])}" dy=".35em" text-anchor="middle"${look}>${edge.count}</text>` : "");
 
-function drawEdge(edge, route, weighted, exporting, nameOf) {
-  const width = weighted ? edgeWidth(edge.count, { cycle: edge.in_cycle, violation: edge.violation }) : 1;
+function drawEdge(edge, route, weighted, exporting, nameOf, marks) {
+  const width = weighted ? edgeWidth(edge.count, { against: edge.against, violation: edge.violation }) : 1;
   const g = edgeGeometry(route, width);
   const look = edgePaint(edge, exporting);
   const stroke = weighted || exporting ? ` stroke-width="${width.toFixed(2)}"` : "";
   const said = esc(describeEdge(edge, nameOf));
   // On screen the hover card says it, and a wider line under this one takes the pointer.
   const under = exporting ? `<title>${said}</title>` : `<path class="hit" d="${g.d}"/>`;
-  return `<g class="${edgeClasses(edge)}" ${edgeData(edge)} role="img" aria-label="${said}">${under}`
+  return `<g class="${edgeClasses(edge, marks)}" ${edgeData(edge)} role="img" aria-label="${said}">${under}`
     + `<path class="line" d="${g.d}"${stroke}${look.line}/>`
     + (g.arrow ? `<polygon class="arrow" points="${g.arrow}"${look.arrow}/>` : "")
     + `${countText(edge, g.label, look.count)}${edge.removing ? strike(g.label, exporting) : ""}</g>`;
@@ -134,11 +135,24 @@ function exportLegend(view, scheme, box) {
   return { markup: `<g class="legend">${title}${items.join("")}</g>`, height: 28 + rows.length * 18 };
 }
 
-function drawEdges(view, { routes, weighted }, exporting) {
+// Below an exported drawing that leaves lines out: how many, in small print.
+function exportNote(view, quiet, box) {
+  const left = view.edges.filter((e) => quiet.has(edgeKey(e.source, e.target))).length;
+  if (!left) return { markup: "", height: 0 };
+  const words = `${left} of ${view.edges.length} dependencies not drawn`;
+  return { markup: `<text class="note" x="${n(box.x + 8)}" y="${n(box.y + box.h + 14)}" fill="${P["--muted"]}" font-size="11">${words}</text>`, height: 22 };
+}
+
+// A quiet line is hidden until asked for: a class on screen, so a focus can bring it back,
+// and left out of an export.
+const edgeMarks = (key, { quiet, open }) => classes(quiet.has(key) && "quiet", key === open && "selected");
+
+function drawEdges(view, look, exporting) {
   const names = new Map(view.nodes.map((node) => [node.id, node.name]));
   const nameOf = (id) => names.get(id) ?? shortName(id, view.project, view.separator);
-  const routed = view.edges.filter((e) => routes[edgeKey(e.source, e.target)]);
-  return routed.map((e) => drawEdge(e, routes[edgeKey(e.source, e.target)], weighted, exporting, nameOf));
+  const keyed = view.edges.map((e) => [e, edgeKey(e.source, e.target)]);
+  const shown = keyed.filter(([, key]) => look.routes[key] && !(exporting && look.quiet.has(key)));
+  return shown.map(([e, key]) => drawEdge(e, look.routes[key], look.weighted, exporting, nameOf, exporting ? "" : edgeMarks(key, look)));
 }
 
 function drawNodes(view, layout, { positions, scheme, palette }, exporting) {
@@ -150,19 +164,23 @@ function drawNodes(view, layout, { positions, scheme, palette }, exporting) {
   });
 }
 
-// A file of its own: a size, a font, a white page and the scheme's legend.
-function standalone(view, scheme, box, drawing) {
-  const legend = exportLegend(view, scheme, box);
-  const full = { ...box, w: Math.max(box.w, legend.height ? 220 : 0), h: box.h + legend.height };
+// A file of its own: a size, a font, a white page, and under the drawing how many lines
+// it leaves out and the scheme's legend.
+function standalone(view, { scheme, box, quiet }, drawing) {
+  const note = exportNote(view, quiet, box);
+  const legend = exportLegend(view, scheme, { ...box, h: box.h + note.height });
+  const below = note.height + legend.height;
+  const full = { ...box, w: Math.max(box.w, below ? 220 : 0), h: box.h + below };
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(full.x)} ${n(full.y)} ${n(full.w)} ${n(full.h)}" width="${n(full.w)}" height="${n(full.h)}" font-family="Helvetica, Arial, sans-serif">`
-    + `<rect x="${n(full.x)}" y="${n(full.y)}" width="${n(full.w)}" height="${n(full.h)}" fill="#ffffff"/>${drawing}${legend.markup}</svg>`;
+    + `<rect x="${n(full.x)}" y="${n(full.y)}" width="${n(full.w)}" height="${n(full.h)}" fill="#ffffff"/>${drawing}${note.markup}${legend.markup}</svg>`;
 }
 
 // `opts` says what differs from Graphviz's own drawing: `positions`, `routes`, `clusters`
 // and `box` after boxes moved, `weighted` line widths, the colour `scheme` and the theme's
-// `palette`, and `mode: "export"` for a file that stands alone.
+// `palette`, the edgeKeys of the `quiet` lines, the edgeKey of the line whose panel is
+// `open`, and `mode: "export"` for a file that stands alone.
 export function drawSvg(view, layout, opts = {}) {
-  const asLaidOut = { positions: {}, routes: layout.routes, clusters: layout.clusters, box: { x: 0, y: 0, w: layout.w, h: layout.h }, scheme: "none", palette: LIGHT };
+  const asLaidOut = { positions: {}, routes: layout.routes, clusters: layout.clusters, box: { x: 0, y: 0, w: layout.w, h: layout.h }, scheme: "none", palette: LIGHT, quiet: new Set() };
   const given = Object.fromEntries(Object.entries(opts).filter(([, value]) => value));
   const look = { ...asLaidOut, ...given };
   const exporting = look.mode === "export";
@@ -172,6 +190,6 @@ export function drawSvg(view, layout, opts = {}) {
     ...drawEdges(view, look, exporting),
     ...drawNodes(view, layout, look, exporting),
   ].join("");
-  if (exporting) return standalone(view, look.scheme, box, drawing);
+  if (exporting) return standalone(view, look, drawing);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(box.x)} ${n(box.y)} ${n(box.w)} ${n(box.h)}">${drawing}</svg>`;
 }

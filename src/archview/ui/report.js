@@ -17,9 +17,9 @@ import { cycleText, esc } from "./text.js";
 import { renderMetricsPanel } from "./widgets.js";
 
 export function openNode(node) {
-  select(`#graph g.node[data-id="${CSS.escape(node.id)}"]`);
   const { edges } = state.view;
   const body = openPanel(boxTitle(node), boxHtml(node, edges, short));
+  select(`#graph g.node[data-id="${CSS.escape(node.id)}"]`);
   const actions = {
     open: () => enterOrOpen(node.id),
     source: () => openSource(node.id),

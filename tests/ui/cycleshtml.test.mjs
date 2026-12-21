@@ -31,3 +31,10 @@ test("a loop lights its own lines, a cycle every line among its boxes", () => {
   assert.deepEqual(linesAmong(edges, new Set(view.cycles[0])), ["s.a>s.b", "s.b>s.a", "s.b>s.c", "s.c>s.a"]);
   assert.equal(loopText(["s.a", "s.b"], short), "a → b → a");
 });
+
+test("the cycles panel says what red and orange mean, above Highlight all", () => {
+  const html = cyclesHtml(tanglesIn(view), edges, short);
+  const sentence = "The boxes are in an order that leaves few imports going up. Those are red, or orange when they also break a rule. Another order can be just as good.";
+  assert.ok(html.includes(sentence));
+  assert.ok(html.indexOf(sentence) < html.indexOf("Highlight all"));
+});

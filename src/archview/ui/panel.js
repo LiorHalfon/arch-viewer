@@ -4,6 +4,7 @@
 // the rest.
 
 import { api } from "./api.js";
+import { edgeKey } from "./layout.js";
 import { saveOptions, sizePanel } from "./options.js";
 import { enableResize, PANEL_DEFAULT } from "./resize.js";
 import { byLine, lineHtml, lineTitle, sourceHtml, sourceTitle, warningsHtml } from "./sourcehtml.js";
@@ -24,7 +25,10 @@ const grammarOf = (file) => {
   return window.hljs && hljs.getLanguage(name) ? name : "plaintext";
 };
 
+// Opens with nothing marked on the diagram: a panel about a line, a box or a file marks it
+// once this has run.
 export function openPanel(titleHtml, bodyHtml, code = false) {
+  unmark();
   if (!code && state.source) { state.source = null; sourceChanged(); }
   state.metricsPanel = null;  // any panel replaces the metrics panel; openMetricsPanel sets it again
   state.aboutOpen = false;    // and the snapshot's note; openAbout sets it again
@@ -46,12 +50,17 @@ export function closePanel() {
   $("main").classList.remove("with-panel");
   $("panel").hidden = true;
   if (state.source) { state.source = null; sourceChanged(); }
+  unmark();
+}
+
+function unmark() {
+  state.openLine = null;
   document.querySelectorAll("#graph .selected").forEach((g) => g.classList.remove("selected"));
 }
 
+// Marks what the open panel is about on the diagram.
 export function select(selector) {
-  document.querySelectorAll("#graph .selected").forEach((g) => g.classList.remove("selected"));
-  if (selector) document.querySelectorAll(selector).forEach((g) => g.classList.add("selected"));
+  document.querySelectorAll(selector).forEach((g) => g.classList.add("selected"));
 }
 
 function wireImports(container, imports) {
@@ -62,8 +71,10 @@ function wireImports(container, imports) {
 }
 
 export function openEdge(edge) {
-  select(`#graph g.edge[data-source="${CSS.escape(edge.source)}"][data-target="${CSS.escape(edge.target)}"]`);
   const body = openPanel(lineTitle(edge, short), lineHtml(edge, short));
+  // A line drawn again while its panel is open keeps its mark, and stays drawn if quiet.
+  state.openLine = edgeKey(edge.source, edge.target);
+  select(`#graph g.edge[data-source="${CSS.escape(edge.source)}"][data-target="${CSS.escape(edge.target)}"]`);
   wireImports(body, edge.imports);
 }
 
@@ -90,11 +101,11 @@ export async function openSource(module, line = null) {
     toast(error.message);
     return;
   }
-  select(`#graph g.node[data-id="${CSS.escape(module)}"]`);
   state.source = module;
   sourceChanged();
   const grammar = grammarOf(source.file);
   const body = openPanel(sourceTitle(source, short(module), line), sourceHtml(source, line, grammar, coloured(source.text, grammar)), true);
+  select(`#graph g.node[data-id="${CSS.escape(module)}"]`);
   const imported = byLine(source.imports);
   body.querySelectorAll(".gutter span.imp").forEach((span) => {
     span.onclick = () => openSource(imported.get(Number(span.dataset.line))[0].imported);

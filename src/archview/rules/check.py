@@ -9,6 +9,7 @@ is what comes out. The metrics and their zones are worked out here.
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Collection
 from dataclasses import replace
 
 from archview.model.graph import Import, Model, Pair
@@ -34,10 +35,15 @@ from archview.rules.why import explained
 
 
 def check(
-    model: Model, config: Config, in_workspace: bool = False, whole: Model | None = None
+    model: Model,
+    config: Config,
+    in_workspace: bool = False,
+    whole: Model | None = None,
+    planned: Collection[Import] = (),
 ) -> Report:
     """`model` against `config`. A nested scope passes the `whole` project too, since a
-    chain between its children may run through the rest of it (ADR 0035)."""
+    chain between its children may run through the rest of it (ADR 0035). `planned` are
+    the imports a plan added: a cycle's hint prefers to name one that closes the loop."""
     whole = checked_imports(whole or model, config)
     model = checked_imports(model, config)
     components = component_map(config, model)
@@ -61,7 +67,7 @@ def check(
                     *chain_problems(whole, read, components, names, edges.exceptions_used),
                 ]
             ),
-            *cycle_problems(edges.internal, present, config),
+            *cycle_problems(edges.internal, present, config, planned),
             *_zone_problems(measured, config),
         ],
         config.change_reason,

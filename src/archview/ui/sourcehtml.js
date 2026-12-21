@@ -18,10 +18,12 @@ export function importItems(imports, showTarget) {
   }).join("");
 }
 
+const cycleBadge = (edge) => `<span class="badge">${edge.against ? "in a cycle, against the flow" : "cycle"}</span>`;
+
 export function lineTitle(edge, short) {
   const badges = [
     edge.violation && '<span class="badge warn">breaks a rule</span>',
-    edge.in_cycle && '<span class="badge">cycle</span>',
+    edge.in_cycle && cycleBadge(edge),
     edge.abstract && '<span class="badge abs">abstraction</span>',
   ].filter(Boolean).join(" ");
   return `<h2>${esc(short(edge.source))} → ${esc(short(edge.target))} ${badges}</h2>

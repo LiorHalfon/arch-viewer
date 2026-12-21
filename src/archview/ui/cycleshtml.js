@@ -26,7 +26,8 @@ export function cyclesHtml(tangles, edges, short) {
   const loopRow = (loop, i, j) => `<li class="cycle-row" data-tangle="${i}" data-loop="${j}">
          <div>${esc(loopText(loop, short))}</div>
          <div class="n">imports along it: ${loopKeys(loop).map((k) => counts.get(k)).join(", ")}</div></li>`;
-  return `<p class="cycles-head"><button id="cycles-all">Highlight all</button> <span class="hint">hover a loop to light it up, click to keep it lit</span></p>
+  return `<p class="hint">The boxes are in an order that leaves few imports going up. Those are red, or orange when they also break a rule. Another order can be just as good.</p>
+     <p class="cycles-head"><button id="cycles-all">Highlight all</button> <span class="hint">hover a loop to light it up, click to keep it lit</span></p>
      ${tangles.map((t, i) => `<section data-tangle="${i}">
        <h3 class="group cycle-row" data-tangle="${i}">${esc(cycleText(t.members, short))}</h3>
        <div class="hint loop-count">${t.more ? `the first ${t.loops.length} loops, shortest first` : plural(t.loops.length, "loop")}</div>

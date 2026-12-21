@@ -36,7 +36,7 @@ uv run archview check                             # archview's own architecture 
 
 CRAP is complexity and missing coverage in one number per function, in Python
 ([ADR 0038](docs/decisions/0038-no-function-scores-over-8-crap.md)) and in JavaScript
-([ADR 0040](docs/decisions/0040-no-javascript-function-scores-over-8-crap.md)). When a
+([ADR 0041](docs/decisions/0041-no-javascript-function-scores-over-8-crap.md)). When a
 function is over 8, the check says whether to split it or to test it.
 
 `node --test "tests/ui/*.test.mjs"` runs the viewer's JavaScript tests alone; pytest runs

@@ -1,4 +1,4 @@
-// The complexity and coverage of each JavaScript function, for scripts/crap.py (ADR 0040).
+// The complexity and coverage of each JavaScript function, for scripts/crap.py (ADR 0041).
 //
 //   node scripts/crap.mjs <coverage folder> <folder>...
 //

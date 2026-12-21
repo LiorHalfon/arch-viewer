@@ -1,5 +1,5 @@
 """Hold every function to a CRAP score: complex code needs tests, and code that is too
-complex needs splitting however well it is tested (ADRs 0038 and 0040).
+complex needs splitting however well it is tested (ADRs 0038 and 0041).
 
     uv run pytest --cov && uv run scripts/crap.py
 

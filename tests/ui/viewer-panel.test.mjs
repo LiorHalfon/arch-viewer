@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
+import { edgeKey } from "../../src/archview/ui/layout.js";
 import { CHECKOUT, openViewer, shopAnswers, until } from "./page.mjs";
 
 const coloured = [];
@@ -140,6 +141,33 @@ test("the warnings open from the stats, and each opens its file", async () => {
   await until(() => page.find("#panel .source"));
   assert.equal(page.text("#panel-title .sub"), "shop/orders/checkout/receipt.py:4");
   state.project.warnings = [];
+});
+
+// What is marked on the diagram now: a box by its name, a line by its ends.
+const marked = () => page.all("#graph .selected").map((g) => (g.dataset.id ?? `${g.dataset.source}>${g.dataset.target}`).replaceAll(`${CHECKOUT}.`, ""));
+
+test("the panel of a line, a box or a file leaves its mark on the diagram, and only that one", async () => {
+  page.click(page.line(receipt, cart));
+  assert.deepEqual(marked(), ["receipt>cart"]);
+  assert.equal(state.openLine, edgeKey(receipt, cart));
+
+  page.click(page.box(shipping), { shiftKey: true });
+  assert.deepEqual(marked(), ["shipping"]);
+  assert.equal(state.openLine, null);
+
+  page.click(page.line(receipt, cart));
+  await source(cart);
+  assert.deepEqual(marked(), ["cart"]);
+  assert.equal(state.openLine, null);
+});
+
+test("another panel, or none, leaves no line open and nothing marked", () => {
+  for (const next of ["#show-cycles", "#panel-close"]) {
+    page.click(page.line(receipt, cart));
+    assert.ok(marked().length && state.openLine, next);
+    page.click(next);
+    assert.deepEqual([marked(), state.openLine], [[], null], next);
+  }
 });
 
 test("the handle resizes the panel, keeps the width, and a double click puts it back", () => {

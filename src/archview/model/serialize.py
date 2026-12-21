@@ -61,6 +61,8 @@ def view_to_dict(view: View) -> dict[str, Any]:
                 "target": e.target,
                 "count": e.count,
                 "in_cycle": e.in_cycle,
+                "against": e.against,
+                "main": e.main,
                 "abstract": e.abstract,
                 "type_checking": e.type_checking,
                 "imports": [asdict(i) for i in e.imports],

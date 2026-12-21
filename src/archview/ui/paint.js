@@ -18,11 +18,11 @@ const REMOVED = {
   count: ` fill="${P["--removing"]}" font-size="10" text-decoration="line-through"${COUNT_HALO}`,
 };
 
-// A planned line is purple unless it is in a cycle or breaks a rule, which keep their
-// colour so the problem shows.
+// A line that breaks a rule is orange, also when it goes up against the flow, as on the
+// page. A planned line is purple unless it does either, so the problem shows.
 function lineColour(edge) {
-  if (edge.in_cycle) return "--danger";
   if (edge.violation) return "--violation";
+  if (edge.against) return "--danger";
   return edge.planned ? "--planned" : "--edge";
 }
 
@@ -36,7 +36,7 @@ export function edgePaint(edge, exporting) {
   if (!exporting) return UNPAINTED;
   if (edge.removing) return REMOVED;
   const colour = P[lineColour(edge)];
-  const count = edge.in_cycle || edge.violation ? colour : P["--muted"];
+  const count = edge.violation || edge.against ? colour : P["--muted"];
   return {
     line: ` fill="none" stroke="${colour}"${lineDash(edge)}`,
     arrow: ` fill="${edge.abstract ? P["--surface"] : colour}" stroke="${colour}" stroke-width="1"`,

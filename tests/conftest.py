@@ -1,5 +1,5 @@
 """`pytest --cov` measures the viewer's JavaScript too: every Node process the tests start
-writes what it ran to .coverage-js, where scripts/crap.py reads it (ADR 0040)."""
+writes what it ran to .coverage-js, where scripts/crap.py reads it (ADR 0041)."""
 
 import os
 import shutil

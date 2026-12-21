@@ -4,7 +4,8 @@ Date: 2026-09-16
 
 ## Status
 
-Accepted.
+Accepted. Amended by ADR 0040: the cycle hint names the thinnest of the lines that go
+against the flow, in a new sentence.
 
 ## Context
 

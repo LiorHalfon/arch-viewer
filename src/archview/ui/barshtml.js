@@ -2,18 +2,26 @@
 // notes under the diagram. `scoped` is true inside one package of a workspace, where the
 // project's own counts still cover the whole workspace (ADR 0012) and have to say so.
 
-import { cycleText, esc, plural, warningSummary } from "./text.js";
+import { switchText, switchTitle } from "./lines.js";
+import { cycleNote, esc, plural, warningSummary } from "./text.js";
 
 function warningsButton(warnings, scoped) {
   const title = `Imports the analysis could not resolve or follow${scoped ? " - workspace-wide, not just this package" : ""}`;
   return `<button class="link" id="show-warnings" title="${esc(title)}">⚠ ${scoped ? "workspace: " : ""}${warningSummary(warnings)}</button>`;
 }
 
-export function statsHtml(view, warnings, scoped) {
+// After the count of dependencies, in a view that hides some, the button that shows them or
+// hides them again: `every` line is shown.
+function linesButton(view, every) {
+  const switched = switchText(view, every);
+  return switched ? `, <button class="link plain" id="show-lines" title="${switchTitle(every)}">${switched}</button>` : "";
+}
+
+export function statsHtml(view, warnings, scoped, every) {
   const violations = view.edges.filter((e) => e.violation).length;
   return [
     plural(view.nodes.length, "box", "boxes"),
-    plural(view.edges.length, "dependency", "dependencies"),
+    plural(view.edges.length, "dependency", "dependencies") + linesButton(view, every),
     view.cycles.length ? `<button class="link bad" id="show-cycles" title="List the cycles at this level">${plural(view.cycles.length, "cycle")}</button>` : "no cycles",
     violations && `<span class="bad">${plural(violations, "rule break")}</span>`,
     warnings.length && warningsButton(warnings, scoped),
@@ -32,10 +40,12 @@ export function rulesLabel(project, scoped) {
   return { html: `${prefix} ✓`, title, bad: false };
 }
 
-// A section for the pinned focus and one for the cycles at this level, or "".
-export function notesHtml(sticky, cycles, short) {
+// A section for the pinned focus, one for the hidden lines when `strip` says what to put in
+// it (lines.js's stripText), and one for the cycles at this level, or "".
+export function notesHtml(sticky, view, short, strip) {
   const focus = sticky ? `<section class="focus-bar">Focus: <strong>${esc(sticky.label)}</strong> <button id="clear-focus">Clear</button></section>` : "";
-  if (!cycles.length) return focus;
-  return `${focus}<section><h2>Cycles at this level</h2><ul>${cycles
-    .map((c, i) => `<li data-cycle="${i}" title="Highlight">${esc(cycleText(c, short))}</li>`).join("")}</ul></section>`;
+  const lines = strip ? `<section class="lines-bar"><span id="strip-lines">${strip.words}</span> <button id="strip-switch">${strip.button}</button></section>` : "";
+  if (!view.cycles.length) return focus + lines;
+  return `${focus}${lines}<section><h2>Cycles at this level</h2><ul>${view.cycles
+    .map((c, i) => `<li data-cycle="${i}" title="Highlight">${esc(cycleNote(c, view.edges, short))}</li>`).join("")}</ul></section>`;
 }

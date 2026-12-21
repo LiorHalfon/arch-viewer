@@ -5,7 +5,9 @@ Date: 2026-10-09
 ## Status
 
 Accepted. Amends ADR 0007: the DOT stays the single *layout* spec, and the UI no longer restyles
-Graphviz's own SVG.
+Graphviz's own SVG. Amended by ADR 0040: the DOT the page lays out holds the main lines only
+and is no longer the DOT export, the page routes every line around the boxes from the first
+frame on, and moved boxes are kept under `archview.layout.v2`.
 
 ## Context
 

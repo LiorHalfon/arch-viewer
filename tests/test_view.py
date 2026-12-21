@@ -60,18 +60,44 @@ def test_layers_importers_above_the_packages_they_import():
     assert {n.name: n.layer for n in view.nodes} == {"api": 0, "services": 1, "domain": 2}
 
 
-def test_gives_the_members_of_a_cycle_the_same_layer():
+def test_the_boxes_of_a_tangle_get_rows_of_their_own():
     m = model(
         ("pkg.a.x", "pkg.b.y"),
+        ("pkg.a.x", "pkg.b.z"),
         ("pkg.b.y", "pkg.a.x"),
+        ("pkg.b.y", "pkg.c.z"),
+    )
+
+    view = build_view(m, "pkg")
+
+    assert {n.name: n.layer for n in view.nodes} == {"a": 0, "b": 1, "c": 2}
+    assert [(e.source, e.target) for e in view.edges if e.against] == [("pkg.b", "pkg.a")]
+    assert all(e.in_cycle for e in view.edges if e.target != "pkg.c")
+
+
+def test_an_implied_line_is_not_a_main_line():
+    m = model(
+        ("pkg.a.x", "pkg.b.y"),
+        ("pkg.b.y", "pkg.c.z"),
         ("pkg.a.x", "pkg.c.z"),
     )
 
     view = build_view(m, "pkg")
 
-    layers = {n.name: n.layer for n in view.nodes}
-    assert layers["a"] == layers["b"]
-    assert layers["c"] > layers["a"]
+    assert {(e.source[4:], e.target[4:]): e.main for e in view.edges} == {
+        ("a", "b"): True,
+        ("a", "c"): False,
+        ("b", "c"): True,
+    }
+
+
+def test_a_line_against_the_flow_is_not_a_main_line():
+    view = build_view(model(("pkg.a.x", "pkg.b.y"), ("pkg.b.y", "pkg.a.x")), "pkg")
+
+    assert [(e.source, e.against, e.main) for e in view.edges] == [
+        ("pkg.a", True, False),
+        ("pkg.b", False, True),
+    ]
 
 
 def test_counts_fan_in_and_fan_out_per_node():

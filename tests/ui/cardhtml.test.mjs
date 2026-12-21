@@ -68,3 +68,8 @@ test("a box's card says what it is, its imports each way and what a click does",
   assert.match(cardHtml({ ...core, instability: null, zone: "new" }, view), /width:0%"><\/i><\/span><span>–<.*zone-new">new</s);
   assert.equal(words({ ...api, kind: "external" }), "api third-party package imports 0 boxes · 0 imports imported by 1 box · 4 imports click for details");
 });
+
+test("a line that goes up says so, another line in a tangle keeps the short form", () => {
+  assert.match(lineCardHtml(edge({ in_cycle: true, against: true }), short), /1 import · in a cycle, against the flow/);
+  assert.doesNotMatch(lineCardHtml(edge({ in_cycle: true }), short), /against/);
+});

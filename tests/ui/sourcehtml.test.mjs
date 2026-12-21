@@ -11,6 +11,12 @@ const unresolved = { kind: "unresolved_import", file: "shop/old.py", line: 3, te
 const source = (fields) => ({ file: "shop/old.py", text: "a\nb\nc\n", abstract: false, imports: [], warnings: [], ...fields });
 const found = (html, pattern) => [...html.matchAll(pattern)].map((m) => m[1]);
 
+test("a line's badge says when it goes up, and another line in a tangle keeps the short word", () => {
+  const edge = { source: "shop.a", target: "shop.b", count: 1, imports: [], in_cycle: true, against: false };
+  assert.match(lineTitle(edge, short), /<span class="badge">cycle<\/span>/);
+  assert.match(lineTitle({ ...edge, against: true }, short), /<span class="badge">in a cycle, against the flow<\/span>/);
+});
+
 test("the warnings list says why a file could not be read, and what that costs", () => {
   const html = warningsHtml([unread, dynamic, { ...dynamic, target: "x.y" }, unresolved]);
 

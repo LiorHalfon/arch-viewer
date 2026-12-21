@@ -19,7 +19,7 @@ from archview.extract.discover import find_named, find_packages, has_init, top_p
 from archview.extract.errors import ExtractionError
 from archview.extract.python import build_model
 from archview.model.filter import scoped_model, without_files
-from archview.model.graph import Model
+from archview.model.graph import Import, Model
 from archview.model.index import index_of
 from archview.model.names import stripped_source_root, within
 from archview.model.query import Cycle, all_cycles, cycles_among
@@ -61,6 +61,7 @@ class Project:
     config_path: Path | None
     model: Model
     opened: str | None = None  # the package inside `package` that the path is (ADR 0034)
+    planned: frozenset[Import] = frozenset()  # the imports in `model` that a plan added
 
 
 @dataclass(frozen=True, slots=True)
@@ -358,7 +359,7 @@ def project_report(project: Project, in_workspace: bool = False) -> Report:
     """`archview check` for this project and each nested scope, each with its own
     baseline applied when there is one."""
     scopes, notices = nested_scopes(project)
-    report = check(project.model, project.config, in_workspace)
+    report = check(project.model, project.config, in_workspace, planned=project.planned)
     warnings = (*report.warnings, *_empty_source_root_warnings(project), *notices)
     report = replace(report, warnings=warnings)
     report = _baselined(report, baseline_path(project), project.config.baseline)
@@ -404,7 +405,9 @@ def fresh_baselines(project: Project) -> list[tuple[Path, Baseline]]:
 
 
 def _scope_report(project: Project, scope: Scope, in_workspace: bool) -> Report:
-    report = check_scope(project.model, scope.id, scope.config, in_workspace)
+    report = check_scope(
+        project.model, scope.id, scope.config, in_workspace, planned=project.planned
+    )
     path = scope_baseline_path(scope)
     return _baselined(report, path, scope.config.baseline, shown_path(project, path))
 

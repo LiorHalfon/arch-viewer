@@ -1,4 +1,4 @@
-# 40. No JavaScript function scores over 8 CRAP either
+# 41. No JavaScript function scores over 8 CRAP either
 
 Date: 2026-12-20
 

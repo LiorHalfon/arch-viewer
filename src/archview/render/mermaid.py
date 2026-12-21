@@ -82,5 +82,5 @@ def _class_lines(view: View) -> list[str]:
 
 def _cycle_lines(view: View) -> list[str]:
     """The style of the arrows in a cycle, which Mermaid names by their place in the list."""
-    cyclic = [str(i) for i, e in enumerate(view.edges) if e.in_cycle]
+    cyclic = [str(i) for i, e in enumerate(view.edges) if e.against]
     return [f"  linkStyle {','.join(cyclic)} stroke:#d62828,stroke-width:2px"] if cyclic else []

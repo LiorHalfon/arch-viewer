@@ -27,9 +27,13 @@ test("the Rules button says how many fail, that all pass, or that the file is wr
   assert.deepEqual(said({ failing: 2 }, true), ["Workspace rules: 2 failing", "archview check against archview.toml - counts every package in the workspace, not just this one", true]);
 });
 
-test("the notes have a section for the focus and one for the cycles", () => {
-  assert.equal(notesHtml(null, [], short), "");
-  assert.equal(words(notesHtml({ label: "<cart>" }, [], short)), "Focus: &lt;cart&gt; Clear");
-  assert.equal(words(notesHtml(null, [["s.a", "s.b"]], short)), "Cycles at this levela → b → a");
-  assert.equal(notesHtml({ label: "x" }, [["s.a", "s.b"]], short).split("<section").length - 1, 2);
+test("the notes have a section for the focus, one for the hidden lines and one for the cycles", () => {
+  const view = (cycles) => ({ cycles, edges: [] });
+  const strip = { words: "2 of 40 dependencies hidden", button: "Show all" };
+  assert.equal(notesHtml(null, view([]), short, false), "");
+  assert.equal(words(notesHtml({ label: "<cart>" }, view([]), short, null)), "Focus: &lt;cart&gt; Clear");
+  assert.equal(words(notesHtml(null, view([]), short, strip)), "2 of 40 dependencies hidden Show all");
+  assert.equal(words(notesHtml(null, view([["s.a", "s.b"]]), short, false)), "Cycles at this levela → b → a");
+  const all = notesHtml({ label: "x" }, view([["s.a", "s.b"]]), short, strip);
+  assert.deepEqual([...all.matchAll(/<section( class="[\w-]+")?/g)].map((m) => m[1]), [' class="focus-bar"', ' class="lines-bar"', undefined]);
 });

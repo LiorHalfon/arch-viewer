@@ -6,7 +6,8 @@
 import { enableDrag, layoutKey, loadMoved, saveMoved } from "./drag.js";
 import { drawSvg, edgeGeometry } from "./draw.js";
 import { lit } from "./focus.js";
-import { bounds, clusterFrames, edgeKey, layoutView, routesAfterMove, straightRoute } from "./layout.js";
+import { boxesAt, clearOfBoxes, clusterFrames, edgeKey, extent, layoutView, routesAfterMove, straightLine } from "./layout.js";
+import { quietLines, stillHidden } from "./lines.js";
 import { planSize } from "./plan.js";
 import { drawingAt, frame, handHeld, setZoom } from "./stage.js";
 import { $, centre, nodeById, short, state } from "./state.js";
@@ -34,6 +35,7 @@ export function draw(view) {
   const box = drawingBox(at, clusters);
   graph.innerHTML = drawSvg(view, state.layout, {
     positions: at, routes: state.routes, clusters, box, weighted: true, scheme: state.options.colour, palette: state.palette,
+    quiet: quietLines(view, state.options.everyLine), open: state.openLine,
   });
   state.natural = { w: box.w, h: box.h };
   state.box = box;
@@ -59,7 +61,7 @@ const viewKey = () => layoutKey({
 
 // Lay the view out with Graphviz, then put back the boxes moved in it before.
 export function layOut(view) {
-  state.layout = view.nodes.length ? layoutView(state.viz, view.dot) : null;
+  state.layout = view.nodes.length ? layoutView(state.viz, view) : null;
   state.moved = state.layout ? loadMoved(storage(), viewKey(), new Set(Object.keys(state.layout.nodes))) : new Map();
   state.routes = state.layout ? state.layout.routes : {};
   if (state.moved.size) state.routes = routesFor(new Set(state.moved.keys()), state.layout.routes);
@@ -69,20 +71,12 @@ export const positions = () => Object.fromEntries(state.moved);
 
 function routesFor(moved, previous) {
   const started = performance.now();
-  const edges = state.view.edges.map(({ source, target }) => ({ source, target }));
-  const routes = routesAfterMove(state.viz, state.layout, positions(), edges, previous, moved);
+  const routes = routesAfterMove(state.viz, state.layout, positions(), state.view.edges, previous, moved);
   console.debug("archview: rerouted in", Math.round(performance.now() - started), "ms");
   return routes;
 }
 
-// Graphviz's own SVG pads the drawing by 4 points; a box dragged past that grows it.
-export function drawingBox(at, clusters) {
-  const pad = { x: -4, y: -4, w: state.layout.w + 8, h: state.layout.h + 8 };
-  if (!state.moved.size) return pad;
-  const b = bounds(state.layout, at, state.routes, clusters, 4);
-  const x = Math.min(pad.x, b.x), y = Math.min(pad.y, b.y);
-  return { x, y, w: Math.max(pad.x + pad.w, b.x + b.w) - x, h: Math.max(pad.y + pad.h, b.y + b.h) - y };
-}
+export const drawingBox = (at, clusters) => extent(state.layout, at, state.routes, clusters);
 
 function svgPoint(svg, e) {
   const p = svg.createSVGPoint();
@@ -97,12 +91,12 @@ function previewMove(id, by) {
   const svg = $("graph").querySelector("svg");
   svg.querySelector(`g.node[data-id="${CSS.escape(id)}"]`).setAttribute("transform", `translate(${by.x} ${by.y})`);
   const from = centre(id);
-  const at = (other) => (other === id ? { x: from.x + by.x, y: from.y + by.y } : centre(other));
+  const at = { ...positions(), [id]: { x: from.x + by.x, y: from.y + by.y } };
+  const keys = new Set(Object.keys(state.routes)), boxes = boxesAt(state.layout, at);
   svg.querySelectorAll("g.edge").forEach((g) => {
-    const { source, target } = g.dataset;
-    if (source !== id && target !== id) return;
+    if (g.dataset.source !== id && g.dataset.target !== id) return;
     const line = g.querySelector(".line");
-    const route = straightRoute(at(source), state.layout.nodes[source], at(target), state.layout.nodes[target]);
+    const route = clearOfBoxes(straightLine(state.layout, at, keys, g.dataset), g.dataset.count, boxes);
     const geo = edgeGeometry(route, Number.parseFloat(line.getAttribute("stroke-width")) || 1);
     line.setAttribute("d", geo.d);
     g.querySelector(".hit").setAttribute("d", geo.d);
@@ -208,6 +202,13 @@ export function focusOn(ids, pinned = null) {
     g.classList.toggle("related", boxes.has(g.dataset.id));
     g.classList.toggle("focus-root", !!pinned && pinned.root === g.dataset.id);
   });
+}
+
+// The lines of the view that are hidden now, for an export to leave out: a pinned focus
+// shows its own, as it does on the page.
+export function hiddenLines() {
+  const pinned = state.sticky && lit(state.view.edges, state.sticky.ids, state.sticky).lines;
+  return stillHidden(quietLines(state.view, state.options.everyLine), pinned, state.openLine);
 }
 
 export function unfocus() {
