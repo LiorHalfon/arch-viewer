@@ -59,12 +59,15 @@ jobs:
         working-directory: .
       - name: Install
         run: uv sync --locked
+      - name: Install the browser the browser test uses
+        run: uv run playwright install --with-deps chromium
       - name: Type check
         run: uv run mypy
       - name: Tests, with coverage (fails under 95%)
         run: uv run pytest --cov
         env:
           HOSTED_REQUIRE_NODE: "1"
+          HOSTED_REQUIRE_BROWSER: "1"
       - name: No function over 8 CRAP (ADR 0038)
         run: uv run python ../scripts/crap.py
       - name: The service passes its own rules

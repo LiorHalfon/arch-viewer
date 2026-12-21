@@ -11,9 +11,13 @@ dependencies = [
     "uvicorn>=0.53.0",
 ]
 
+[project.scripts]
+archview-hosted = "archview_hosted.main:main"
+
 [dependency-groups]
 dev = [
     "mypy>=2.4",
+    "playwright>=1.66.1",
     "pytest>=8.3",
     "pytest-cov>=6",
     "radon>=6.0.1",
