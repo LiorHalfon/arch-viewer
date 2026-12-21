@@ -42,6 +42,11 @@ function is over 8, the check says whether to split it or to test it.
 `node --test "tests/ui/**/*.test.mjs"` runs the viewer's JavaScript tests alone; pytest runs
 them too. The `viewer-*` ones open the real page in jsdom (`tests/ui/page.mjs`).
 
+## A change to the viewer
+
+A pull request that changes what the viewer shows has before and after screenshots in
+its description, not in git.
+
 ## How the code is organised
 
 [AGENTS.md](AGENTS.md) is the short map: the layout under `src/archview/`, the decisions
