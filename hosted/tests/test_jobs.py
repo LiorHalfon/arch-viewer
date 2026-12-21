@@ -72,8 +72,13 @@ def jobs_for(fake: Fake, clock: Clock, **options: object) -> Jobs:
     return Jobs(fake, clock=clock, **options)  # type: ignore[arg-type]
 
 
+def state_of(jobs: Jobs, ask: Ask) -> str | None:
+    status = jobs.status(ask)
+    return None if status is None else status.state
+
+
 def finished(jobs: Jobs, ask: Ask) -> Status:
-    wait_until(lambda: (jobs.status(ask) or Status("none")).state == "ready")
+    wait_until(lambda: state_of(jobs, ask) in ("ready", "none"))
     status = jobs.status(ask)
     assert status is not None
     return status
@@ -92,7 +97,7 @@ def test_two_asks_for_one_repo_draw_once_and_cost_one(fake: Fake, clock: Clock) 
     assert jobs.ask(ask_for("r"), "a") == done  # remembered, still free
     assert fake.calls == ["r"]
     refused = jobs.ask(ask_for("other"), "a")
-    assert refused.state == "ready" and refused.problem is not None
+    assert refused.state == "none" and refused.problem is not None
     assert refused.problem.case == "busy"
 
 
@@ -116,20 +121,16 @@ def test_two_run_the_third_waits_and_the_23rd_is_busy(fake: Fake, clock: Clock) 
     jobs = jobs_for(fake, clock, per_hour=100)
     for n in range(2):
         jobs.ask(ask_for(f"r{n}"), "a")
-    wait_until(
-        lambda: all(
-            (jobs.status(ask_for(f"r{n}")) or Status("none")).state == "working" for n in range(2)
-        )
-    )
+    wait_until(lambda: all(state_of(jobs, ask_for(f"r{n}")) == "working" for n in range(2)))
     for n in range(2, 22):
         assert jobs.ask(ask_for(f"r{n}"), "a").state == "waiting"
     busy = jobs.ask(ask_for("r22"), "a")
-    assert busy.state == "ready" and busy.problem is not None and busy.problem.case == "busy"
+    assert busy.state == "none" and busy.problem is not None and busy.problem.case == "busy"
     assert jobs.status(ask_for("r22")) is None  # busy is not remembered
     other = jobs.ask(ask_for("r23"), "b", check=True)  # a full queue still refuses a check
     assert other.problem is not None and other.problem.case == "busy"
     fake.release.set()
-    wait_until(lambda: (jobs.status(ask_for("r21")) or Status("none")).state == "ready")
+    wait_until(lambda: state_of(jobs, ask_for("r21")) == "ready")
     again = jobs.ask(ask_for("r22"), "a")  # a refusal left nothing behind
     assert again.problem is None
     assert finished(jobs, ask_for("r22")).saved is not None
@@ -190,6 +191,7 @@ def test_an_unexpected_error_is_logged_without_the_name_and_becomes_failed(
     with caplog.at_level(logging.ERROR):
         jobs.ask(ask_for("secret-repo"), "a")
         failed = finished(jobs, ask_for("secret-repo"))
+    assert failed.state == "none"
     assert failed.problem is not None and failed.problem.case == "failed"
     assert "Traceback" in caplog.text and "boom" in caplog.text
     assert "secret-repo" not in caplog.text
@@ -205,7 +207,7 @@ def test_github_and_failed_start_over_when_asked_again(fake: Fake, clock: Clock,
     finished(jobs, ask_for("r"))
     del fake.raises["r"]
     again = jobs.ask(ask_for("r"), "a")
-    assert again.state != "ready" or again.problem is None
+    assert again.state in ("waiting", "working") or again.problem is None
     assert finished(jobs, ask_for("r")).saved is not None
 
 
@@ -242,3 +244,24 @@ def test_a_map_that_is_gone_is_drawn_again(fake: Fake, clock: Clock) -> None:
     gone.add("r")
     jobs.ask(ask_for("r"), "a")
     wait_until(lambda: fake.calls == ["r", "r"])
+
+
+def test_a_gone_map_is_forgotten_even_when_the_new_job_is_refused(fake: Fake, clock: Clock) -> None:
+    gone: set[str] = set()
+    jobs = Jobs(fake, per_hour=1, clock=clock, present=lambda saved: saved.repo.name not in gone)
+    jobs.ask(ask_for("r"), "a")
+    assert finished(jobs, ask_for("r")).state == "ready"
+    gone.add("r")
+    assert jobs.status(ask_for("r")) is None  # no ready for a deleted map
+    refused = jobs.ask(ask_for("r"), "a")  # a's one map this hour is used
+    assert refused.state == "none" and refused.problem is not None
+    assert refused.problem.case == "busy"
+    assert jobs.status(ask_for("r")) is None
+
+
+def test_a_busy_result_would_not_be_kept(fake: Fake, clock: Clock) -> None:
+    jobs = jobs_for(fake, clock, per_hour=1)
+    jobs.ask(ask_for("a"), "v")
+    assert jobs.ask(ask_for("b"), "v").state == "none"
+    clock.now += 3601
+    assert jobs.ask(ask_for("b"), "v").state in ("waiting", "working")

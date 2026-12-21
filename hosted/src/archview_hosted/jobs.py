@@ -16,12 +16,12 @@ from archview_hosted.store import Saved
 log = logging.getLogger(__name__)
 
 _HOUR = 3600.0
-_RESTART = ("github", "failed")  # a result worth asking for again
+_RESTART = ("github", "busy", "failed")  # a result worth asking for again
 
 
 @dataclass(frozen=True, slots=True)
 class Status:
-    """ "ready" holds a map or the reason there is none, a refusal for "busy" included."""
+    """ "ready" holds a map; "none" holds the reason there is none, a refusal as "busy" too."""
 
     state: Literal["waiting", "working", "ready", "none"]
     step: str | None = None
@@ -33,19 +33,22 @@ class Status:
 @dataclass(slots=True)
 class _Job:
     ask: Ask
-    state: Literal["waiting", "working", "ready"] = "waiting"
+    state: Literal["waiting", "working", "ready", "none"] = "waiting"
     step: str | None = None
     files: int | None = None
     saved: Saved | None = None
     problem: NoMap | None = None
     finished: float = 0.0
 
+    def done(self) -> bool:
+        return self.state in ("ready", "none")
+
     def status(self) -> Status:
         return Status(self.state, self.step, self.files, self.saved, self.problem)
 
 
 Key = tuple[str, str | None]
-_BUSY = Status("ready", problem=NoMap("busy"))
+_BUSY = Status("none", problem=NoMap("busy"))
 
 
 def _key(ask: Ask) -> Key:
@@ -87,6 +90,7 @@ class Jobs:
             job = self._jobs.get(_key(ask))
             if job is not None and self._keeps(job):
                 return job.status()
+            self._jobs.pop(_key(ask), None)  # forgotten, whether or not we start over
             if not check and self._used(visitor) >= self._per_hour:
                 return _BUSY
             if self._waiting >= self._room:
@@ -99,11 +103,13 @@ class Jobs:
         with self._lock:
             self._forget(self._clock())
             job = self._jobs.get(_key(ask))
-            return None if job is None else job.status()
+            if job is None or (job.state == "ready" and not self._keeps(job)):
+                return None
+            return job.status()
 
     def _keeps(self, job: _Job) -> bool:
         """Whether asking again joins this job or its result, rather than starting over."""
-        if job.state != "ready":
+        if not job.done():
             return True
         if job.problem is not None:
             return job.problem.case not in _RESTART
@@ -121,7 +127,7 @@ class Jobs:
 
     def _forget(self, now: float) -> None:
         for key, job in list(self._jobs.items()):
-            if job.state == "ready" and now - job.finished > self._remember:
+            if job.done() and now - job.finished > self._remember:
                 del self._jobs[key]
         for visitor, times in list(self._visitors.items()):
             while times and now - times[0] >= _HOUR:
@@ -138,7 +144,8 @@ class Jobs:
             saved, problem = self._run(job)
             with self._lock:
                 job.saved, job.problem = saved, problem
-                job.state, job.finished = "ready", self._clock()
+                job.state = "none" if problem is not None else "ready"
+                job.finished = self._clock()
 
     def _run(self, job: _Job) -> tuple[Saved | None, NoMap | None]:
         def say(step: str, files: int | None = None) -> None:
