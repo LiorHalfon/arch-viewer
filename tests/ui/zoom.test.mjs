@@ -162,6 +162,21 @@ test("a pan ends when the button is up, however the release arrives", () => {
   assert.equal(stage.classList.contains("panning"), false);
 });
 
+test("a pointer that is gone before it can be captured still pans, and Space held swallows its click", () => {
+  const stage = fakeStage();
+  stage.setPointerCapture = () => { throw new Error("no such pointer"); };
+  enablePan(stage, { hand: () => true });
+  stage.fire("pointerdown", at(50, 50, 1, onBox));
+  stage.fire("pointermove", at(80, 50, 1, onBox));
+  assert.deepEqual([stage.scrollLeft, stage.scrollTop], [70, 100]);
+  stage.fire("pointerup", at(80, 50, 0, onBox));
+
+  swallowed = 0;
+  stage.fire("pointerdown", at(50, 50, 1, onBox));
+  stage.fire("pointermove", at(50, 50, 0, onBox));  // let go without moving
+  assert.equal(swallowed, 1);
+});
+
 test("the middle button pans anywhere, the left on the background, or anywhere with Space", () => {
   assert.equal(grabs({ button: 1, target: onBox }), true);
   assert.equal(grabs({ button: 0, target: background }), true);

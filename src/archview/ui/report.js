@@ -1,63 +1,29 @@
 // What the side panel reports about a box and about the whole view: a box's details
 // and the focus buttons, the cycles broken into loops, the rule problems from
-// archview check, the metrics table, the metrics explained, and a demo's note.
+// archview check, the metrics table, the metrics explained, and a demo's note. What
+// each says is made in html-builders/: box.js, cycles.js and rules.js. This opens it
+// and makes it answer the mouse.
 
 import { api, planQuery } from "./api.js";
-import { focusOf, loopSteps, loopsIn, tangleLines } from "./cycles.js";
 import { flash, focusOn, pin, unfocus } from "./diagram.js";
 import { neighbours, reach } from "./focus.js";
+import { boxHtml, boxTitle, metricsTable, tableTitle } from "./html-builders/box.js";
+import { allFocus, cyclesHtml, cyclesTitle, loopFocus, loopText, tangleFocus, tanglesIn } from "./html-builders/cycles.js";
+import { rulesHtml } from "./html-builders/rules.js";
 import { enterOrOpen } from "./navigation.js";
-import { importItems, openEdge, openPanel, openSource, select } from "./panel.js";
+import { openEdge, openPanel, openSource, select } from "./panel.js";
 import { $, nodeById, short, state, toast } from "./state.js";
-import { cycleText, esc, leadThere, num, plural } from "./text.js";
-import { renderMetricsPanel, ZONE_NAMES } from "./widgets.js";
-
-function linkList(edges, pick) {
-  if (!edges.length) return '<p class="hint">none</p>';
-  const marks = (e) => (e.violation ? ' <span class="badge warn">rule</span>' : "")
-    + (e.planned ? ' <span class="badge plan">will be added</span>' : "")
-    + (e.removing ? ' <span class="badge plan">will be removed</span>' : "");
-  return `<ul class="links">${edges.map((e) => `<li data-s="${esc(e.source)}" data-t="${esc(e.target)}">${esc(short(pick(e)))} <span class="n">(${e.count})</span>${marks(e)}</li>`).join("")}</ul>`;
-}
+import { cycleText, esc } from "./text.js";
+import { renderMetricsPanel } from "./widgets.js";
 
 export function openNode(node) {
-  const view = state.view;
-  const incoming = view.edges.filter((e) => e.target === node.id);
-  const outgoing = view.edges.filter((e) => e.source === node.id);
-  const zone = node.zone === "pain" || node.zone === "useless" ? `<span class="zone zone-${node.zone}">${ZONE_NAMES[node.zone]}</span>` : ZONE_NAMES[node.zone];
-  const metrics = node.kind === "external" ? "" : `
-      <dt>Instability I</dt><dd>${num(node.instability)}</dd>
-      <dt>Abstractness A</dt><dd>${num(node.abstractness)}</dd>
-      <dt>Distance D</dt><dd>${num(node.distance)}</dd>
-      <dt>Zone</dt><dd>${zone}</dd>
-      <dt></dt><dd><button class="link" data-explain>What do these mean?</button></dd>`;
-  // A planned box has no file yet: its panel says so, with the plan's note.
-  const planned = node.planned
-    ? `<p class="plan-note"><span class="badge plan">will be added</span> Planned, not built yet.${node.note ? ` ${esc(node.note)}` : ""}</p>` : "";
-  const body = openPanel(
-    `<h2>${esc(node.name)} ${node.abstract ? '<span class="badge abs">abstract</span>' : ""}${node.in_cycle ? ' <span class="badge">cycle</span>' : ""}</h2><div class="sub">${esc(node.id)}</div>`,
-    `${planned}<div class="actions">
-       ${node.has_children ? '<button data-act="open">Open</button>' : ""}
-       ${node.kind === "module" && !node.planned ? '<button data-act="source">Source</button>' : ""}
-       <button data-act="neighbours">Focus neighbours</button>
-       <button data-act="reaches" title="Everything this depends on, directly or not">What it reaches</button>
-       <button data-act="reached" title="Everything that depends on this, directly or not">What reaches it</button>
-     </div>
-     <dl class="facts">
-       <dt>Kind</dt><dd>${node.kind}${node.kind === "package" ? `, ${plural(node.module_count, "module")}` : ""}</dd>
-       <dt>Layer</dt><dd>${node.layer}</dd>
-       <dt>Imports</dt><dd>${node.fan_out}</dd>
-       <dt>Imported by</dt><dd>${node.fan_in}</dd>
-       ${metrics}
-     </dl>
-     <h3>Depends on</h3>${linkList(outgoing, (e) => e.target)}
-     <h3>Depended on by</h3>${linkList(incoming, (e) => e.source)}`,
-  );
+  const { edges } = state.view;
+  const body = openPanel(boxTitle(node), boxHtml(node, edges, short));
   select(`#graph g.node[data-id="${CSS.escape(node.id)}"]`);
   const actions = {
     open: () => enterOrOpen(node.id),
     source: () => openSource(node.id),
-    neighbours: () => pin(neighbours(view.edges, node.id), `${node.name} and its neighbours`, false, node.id),
+    neighbours: () => pin(neighbours(edges, node.id), `${node.name} and its neighbours`, false, node.id),
     reaches: () => pin(reach(state.view.edges, node.id, true), `what ${node.name} reaches`, true, node.id),
     reached: () => pin(reach(state.view.edges, node.id, false), `what reaches ${node.name}`, true, node.id),
   };
@@ -65,7 +31,7 @@ export function openNode(node) {
   const explain = body.querySelector("[data-explain]");
   if (explain) explain.onclick = openMetricsPanel;
   body.querySelectorAll(".links li").forEach((li) => {
-    li.onclick = () => openEdge(view.edges.find((e) => e.source === li.dataset.s && e.target === li.dataset.t));
+    li.onclick = () => openEdge(edges.find((e) => e.source === li.dataset.s && e.target === li.dataset.t));
   });
 }
 
@@ -85,41 +51,21 @@ export function openMetricsPanel() {
 // The cycles at this level, each broken into the loops it is made of. Hovering a
 // row lights it up on the diagram; a click keeps it lit.
 export function openCycles(tangle = null) {
-  const view = state.view;
-  const tangles = view.cycles.map((members) => {
-    const lines = tangleLines(members, view.edges, view.nodes);
-    return { members, lines, drawn: lines.map((l) => l.drawn), ...loopsIn(members, lines) };
-  });
-  const imports = (step) => step.reduce((n, e) => n + e.count, 0);
-  const loopText = (loop) => [...loop, loop[0]].map(short).join(" → ");
-  const total = tangles.reduce((n, t) => n + t.loops.length, 0);
-  const more = tangles.some((t) => t.more);
-  const body = openPanel(
-    `<h2>Cycles at this level</h2><div class="sub">${plural(view.cycles.length, "cycle")}, made of ${total}${more ? "+" : ""} ${total === 1 && !more ? "loop" : "loops"}</div>`,
-    `<p class="hint">The boxes are in an order that leaves few imports going up. Those are red, or orange when they also break a rule. Another order can be just as good.</p>
-     <p class="cycles-head"><button id="cycles-all">Highlight all</button> <span class="hint">hover a loop to light it up, click to keep it lit</span></p>
-     ${tangles.map((t, i) => `<section data-tangle="${i}">
-       <h3 class="group cycle-row" data-tangle="${i}">${esc(cycleText(t.members, short))}</h3>
-       <div class="hint loop-count">${t.more ? `the first ${t.loops.length} loops, shortest first` : plural(t.loops.length, "loop")}</div>
-       <ul class="links loops">${t.loops.map((loop, j) => `<li class="cycle-row" data-tangle="${i}" data-loop="${j}">
-         <div>${esc(loopText(loop))}</div>
-         <div class="n">imports along it: ${loopSteps(loop, t.lines).map(imports).join(", ")}</div></li>`).join("")}</ul>
-     </section>`).join("")}`,
-  );
+  const tangles = tanglesIn(state.view);
+  const body = openPanel(cyclesTitle(tangles), cyclesHtml(tangles, short));
   const restore = () => (state.sticky ? focusOn(state.sticky.ids, state.sticky) : unfocus());
-  const light = (row, members, drawn, label) => {
-    const { ids, edges } = focusOf(members, drawn);
+  const light = (row, { ids, edges }, label) => {
     row.onmouseenter = () => focusOn(ids, { strict: true, edges });
     row.onmouseleave = restore;
     row.onclick = () => pin(ids, label, true, null, null, edges);
   };
   body.querySelectorAll(".cycle-row").forEach((row) => {
     const t = tangles[Number(row.dataset.tangle)];
-    if (row.dataset.loop === undefined) return light(row, t.members, t.drawn, cycleText(t.members, short));
+    if (row.dataset.loop === undefined) return light(row, tangleFocus(t), cycleText(t.members, short));
     const loop = t.loops[Number(row.dataset.loop)];
-    light(row, loop, loopSteps(loop, t.lines).flat(), loopText(loop));
+    light(row, loopFocus(t, loop), loopText(loop, short));
   });
-  light($("cycles-all"), view.cycles.flat(), tangles.flatMap((t) => t.drawn), "every cycle");
+  light($("cycles-all"), allFocus(tangles), "every cycle");
   if (tangle !== null) body.querySelector(`section[data-tangle="${tangle}"]`)?.scrollIntoView({ block: "nearest" });
 }
 
@@ -132,56 +78,8 @@ export async function openRules() {
     toast(error.message);
     return;
   }
-  // At a workspace's top level `/api/check` returns the workspace report (ADR 0012): the
-  // rules between packages, plus each package's own report. Anywhere else, one project.
-  const workspace = Boolean(report.between);
-  const order = (r) => [...r.problems.filter((p) => p.fails), ...r.problems.filter((p) => !p.fails)];
-  const failingIn = (r) => r.problems.filter((p) => p.fails).length
-    + (r.scopes || []).reduce((n, s) => n + failingIn(s), 0);
-  const lists = [];  // every list of imports shown, in order: data-p indexes into it across all sections
-  const failing = (workspace ? [report.between, ...report.packages] : [report])
-    .reduce((n, r) => n + failingIn(r), 0);
-  const listed = (imports) => (imports.length
-    ? `<ul class="imports" data-p="${lists.push(imports) - 1}">${importItems(imports.slice(0, 20), true)}</ul>` : "");
-  // A rule broken through other code (ADR 0035): the first chain step by step, then the
-  // imports that start the others.
-  const chained = ([first, ...others]) => listed(first) + (others.length
-    ? `<div class="sub">${esc(leadThere(others.length, "more import"))}</div>${listed(others.map((c) => c[0]))}` : "");
-  const card = (p) => {
-    const what = p.kind === "cycle" ? cycleText(p.components, short) : p.components.join(" → ");
-    const known = p.baselined ? ` · ${p.baselined} in the baseline` : "";
-    const status = p.fails ? "" : p.baselined ? " (known)" : " (reported only)";
-    return `<div class="problem ${p.fails ? "" : "known"}">
-      <div class="head">${esc(p.kind.replace("_", " "))}: ${esc(what)}${status}</div>
-      <div class="sub">${esc(p.rule)} · ${p.chains ? `indirect, ${leadThere(p.count)}` : plural(p.count, p.kind === "cycle" ? "edge" : "import")}${known}</div>
-      ${p.reason ? `<div class="reason"><b>Why:</b> ${esc(p.reason)}</div>` : ""}
-      <div class="hint">${esc(p.hint)}</div>
-      ${p.chains ? chained(p.chains) : listed(p.imports)}
-    </div>`;
-  };
-  const section = (r, empty) => {
-    const problems = order(r);
-    const unused = r.unused_allowances.length
-      ? `<h3>Allowed but unused</h3><ul class="links">${r.unused_allowances.map((u) => `<li>${esc(u.from)} → ${esc(u.to)}</li>`).join("")}</ul>` : "";
-    const warnings = r.warnings.length
-      ? `<h3>Warnings</h3><ul class="links">${r.warnings.map((w) => `<li>${esc(w.message)}</li>`).join("")}</ul>` : "";
-    return (problems.length ? problems.map(card).join("") : empty) + unused + warnings;
-  };
-  const none = '<p class="hint">No problems.</p>';
-  const scopeSection = (s) => `<h3 class="group">${esc(s.project)}</h3><div class="sub">${esc(s.rules)} · ${plural(s.components.length, "component")}</div>`
-    + section(s, none);
-  const scopes = (r) => (r.scopes || []).map(scopeSection).join("");
-  const packageSection = (p) => `<h3 class="group">${esc(p.package)}</h3><div class="sub">${plural(p.components.length, "component")}</div>`
-    + section(p, none) + scopes(p);
-  const [counted, content] = workspace
-    ? [plural(report.between.components.length, "package"),
-      `<h3 class="group">Between packages</h3>${section(report.between, none)}${report.packages.map(packageSection).join("")}`]
-    : [plural(report.components.length, "component"),
-      section(report, (report.scopes || []).length ? "" : none) + scopes(report)];
-  const body = openPanel(
-    `<h2>${failing ? plural(failing, "failing problem") : "Rules pass"}</h2><div class="sub">${esc(state.project.rules)} · ${counted}</div>`,
-    content,
-  );
+  const { title, body: html, lists } = rulesHtml(report, state.project.rules, short);
+  const body = openPanel(title, html);
   body.querySelectorAll(".imports[data-p]").forEach((ul) => {
     const imports = lists[Number(ul.dataset.p)];
     ul.querySelectorAll("li").forEach((li) => {
@@ -193,26 +91,11 @@ export async function openRules() {
 
 export function openMetricsTable() {
   $("view-menu").open = false;
-  const nodes = state.view.nodes.filter((n) => n.kind !== "external");
-  const columns = [
-    ["name", "Box"], ["fan_in", "In"], ["fan_out", "Out"], ["instability", "I"], ["abstractness", "A"], ["distance", "D"], ["zone", "Zone"],
-  ];
+  const { nodes } = state.view;
   let sortKey = "distance";
   let descending = true;
   const render = () => {
-    const sorted = [...nodes].sort((a, b) => {
-      const x = a[sortKey] ?? -1, y = b[sortKey] ?? -1;
-      const order = typeof x === "string" ? x.localeCompare(y) : x - y;
-      return (descending ? -order : order) || a.name.localeCompare(b.name);
-    });
-    const rows = sorted.map((n) => `<tr data-id="${esc(n.id)}">
-        <td>${esc(n.name)}${n.abstract ? ' <span class="badge abs">abs</span>' : ""}</td><td>${n.fan_in}</td><td>${n.fan_out}</td>
-        <td>${num(n.instability)}</td><td>${num(n.abstractness)}</td><td>${num(n.distance)}</td>
-        <td><span class="zone zone-${n.zone}">${ZONE_NAMES[n.zone]}</span></td></tr>`).join("");
-    const body = openPanel(
-      `<h2>Metrics</h2><div class="sub">${esc(state.root)} · I = instability, A = abstractness, D = |A + I − 1| · <button class="link" data-explain>What do these mean?</button></div>`,
-      `<table class="metrics"><thead><tr>${columns.map(([k, label]) => `<th data-k="${k}">${label}${k === sortKey ? (descending ? " ▾" : " ▴") : ""}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>`,
-    );
+    const body = openPanel(tableTitle(state.root), metricsTable(nodes, sortKey, descending));
     $("panel-title").querySelector("[data-explain]").onclick = openMetricsPanel;
     body.querySelectorAll("th").forEach((th) => {
       th.onclick = () => { descending = th.dataset.k === sortKey ? !descending : true; sortKey = th.dataset.k; render(); };

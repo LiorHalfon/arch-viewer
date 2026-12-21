@@ -117,3 +117,13 @@ test("with Space held a press on a box leaves it where it is, for the stage to p
   svg.fire("pointermove", pointer(20));
   assert.equal(moves, 1, "without Space the box drags");
 });
+
+test("a pointer that is gone before it can be captured still drags", () => {
+  const svg = fakeSvg();
+  let moves = 0;
+  enableDrag(svg, { toSvgPoint: (e) => ({ x: e.clientX, y: e.clientY }), onMove: () => { moves += 1; }, onDrop: () => {} });
+  const gone = { ...box, setPointerCapture: () => { throw new Error("no such pointer"); } };
+  svg.fire("pointerdown", { ...pointer(0), target: { closest: () => gone } });
+  svg.fire("pointermove", pointer(20));
+  assert.equal(moves, 1);
+});

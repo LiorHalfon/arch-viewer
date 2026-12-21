@@ -1,11 +1,21 @@
 // The loops inside a tangle and the lines to light for it, for the cycles panel and
-// the note under the map. A tangle (one of a view's
-// `cycles`) is a strongly connected set of boxes; a loop is one way round it that
-// visits no box twice. Seeing the loops one at a time shows which imports to cut.
+// the note under the map. A tangle (one of a view's `cycles`) is a strongly connected
+// set of boxes; a loop is one way round it that visits no box twice. Seeing the loops
+// one at a time shows which imports to cut.
 
 import { edgeKey } from "./layout.js";
 
 const BUDGET = 200_000;  // search steps before a very dense tangle stops listing
+
+// Where each box leads inside the tangle, as places in `names`, each once, in name order.
+function targetsIn(names, edges) {
+  const index = new Map(names.map((name, i) => [name, i]));
+  const next = names.map(() => new Set());
+  for (const { source, target } of edges) {
+    if (index.has(source) && index.has(target) && source !== target) next[index.get(source)].add(index.get(target));
+  }
+  return next.map((targets) => [...targets].sort((a, b) => a - b));
+}
 
 // The loops among `members` along `edges` ({source, target}; edges leaving the
 // tangle are ignored, and several between the same two members count as one),
@@ -13,13 +23,7 @@ const BUDGET = 200_000;  // search steps before a very dense tangle stops listin
 // without the return to it. At most `limit` of them; `more` says there were others.
 export function loopsIn(members, edges, limit = 30) {
   const names = [...members].sort();
-  const index = new Map(names.map((name, i) => [name, i]));
-  const ahead = names.map(() => new Set());
-  for (const { source, target } of edges) {
-    if (index.has(source) && index.has(target) && source !== target) ahead[index.get(source)].add(index.get(target));
-  }
-  const next = ahead.map((targets) => [...targets].sort((a, b) => a - b));
-
+  const next = targetsIn(names, edges);
   const loops = [];
   let steps = 0;
   const full = () => loops.length > limit || steps > BUDGET;

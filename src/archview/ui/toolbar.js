@@ -1,13 +1,14 @@
 // The bars around the diagram: the header's stats and Rules button, the View menu's
 // filters and colour scheme, the Export menu, the legend, and the notes under the
 // diagram (a pinned focus, the cycles at this level, and at a phone's width the count of
-// hidden lines).
+// hidden lines). What they say is made in html-builders/bars.js.
 
 import { api, viewQuery } from "./api.js";
 import { classOf } from "./colour.js";
 import { focusOf, tangleLines } from "./cycles.js";
 import { clearFocus, drawingBox, hiddenLines, pin, positions, redraw, resetLayout } from "./diagram.js";
 import { drawSvg } from "./draw.js";
+import { notesHtml, rulesLabel, statsHtml } from "./html-builders/bars.js";
 import { clusterFrames } from "./layout.js";
 import { stripText, switchText, switchTitle } from "./lines.js";
 import { enableFold, NARROW } from "./narrow.js";
@@ -15,32 +16,20 @@ import { applyOptions, saveOptions } from "./options.js";
 import { openWarnings } from "./panel.js";
 import { openAbout, openCycles, openMetricsPanel, openMetricsTable, openRules } from "./report.js";
 import { $, insideAPackage, sep, short, state, toast } from "./state.js";
-import { cycleNote, cycleText, esc, plural, warningSummary } from "./text.js";
+import { cycleText } from "./text.js";
 import { renderLegend } from "./widgets.js";
 
 // ---------- the header ----------
 
 export function stats(view) {
-  const switched = switchText(view, state.options.everyLine);
-  const lines = switched ? `, <button class="link plain" id="show-lines" title="${switchTitle(state.options.everyLine)}">${switched}</button>` : "";
-  const parts = [plural(view.nodes.length, "box", "boxes"), plural(view.edges.length, "dependency", "dependencies") + lines];
-  parts.push(view.cycles.length ? `<button class="link bad" id="show-cycles" title="List the cycles at this level">${plural(view.cycles.length, "cycle")}</button>` : "no cycles");
-  const violations = view.edges.filter((e) => e.violation).length;
-  if (violations) parts.push(`<span class="bad">${plural(violations, "rule break")}</span>`);
-  const warnings = state.project.warnings;
-  if (warnings.length) {
-    const scoped = insideAPackage();
-    const title = "Imports the analysis could not resolve or follow" + (scoped ? " - workspace-wide, not just this package" : "");
-    parts.push(`<button class="link" id="show-warnings" title="${esc(title)}">⚠ ${scoped ? "workspace: " : ""}${warningSummary(warnings)}</button>`);
-  }
-  $("stats").innerHTML = parts.join(" · ");
+  $("stats").innerHTML = statsHtml(view, state.project.warnings, insideAPackage(), state.options.everyLine);
   const button = $("show-warnings");
   if (button) button.onclick = openWarnings;
   const cycles = $("show-cycles");
   if (cycles) cycles.onclick = () => openCycles();
   const every = $("show-lines");
   if (every) every.onclick = switchLines;
-  $("opt-lines-row").hidden = !switched;
+  $("opt-lines-row").hidden = !switchText(view, state.options.everyLine);
 }
 
 // The header's button, the strip's button and the View menu's checkbox are one option. The
@@ -62,15 +51,11 @@ const switchLines = () => showEveryLine(!state.options.everyLine);
 
 export function rulesButton() {
   const button = $("rules");
-  const p = state.project;
-  const scoped = insideAPackage();
-  const prefix = scoped ? "Workspace rules" : "Rules";
-  button.hidden = !p.rules;
-  button.classList.toggle("bad", p.failing > 0 || !!p.rules_error);
-  // On a phone's width the count alone says it, so the crumbs keep their room (V22).
-  button.innerHTML = p.rules_error ? `${prefix} ⚠` : p.failing ? `<span class="wide-only">${prefix}: </span>${p.failing} failing` : `${prefix} ✓`;
-  const base = p.rules_error || `archview check against ${p.rules}`;
-  button.title = scoped ? `${base} - counts every package in the workspace, not just this one` : base;
+  const { html, title, bad } = rulesLabel(state.project, insideAPackage());
+  button.hidden = !state.project.rules;
+  button.classList.toggle("bad", bad);
+  button.innerHTML = html;
+  button.title = title;
 }
 
 // ---------- the notes under the diagram ----------
@@ -79,18 +64,9 @@ export function notes() {
   const view = state.view;
   if (!view) return;
   const el = $("notes");
-  const sections = [];
-  if (state.sticky) {
-    sections.push(`<section class="focus-bar">Focus: <strong>${esc(state.sticky.label)}</strong> <button id="clear-focus">Clear</button></section>`);
-  }
-  const lines = matchMedia(NARROW).matches && stripText(view, state.options.everyLine);
-  if (lines) sections.push(`<section class="lines-bar"><span id="strip-lines">${lines.words}</span> <button id="strip-switch">${lines.button}</button></section>`);
-  if (view.cycles.length) {
-    sections.push(`<section><h2>Cycles at this level</h2><ul>${view.cycles
-      .map((c, i) => `<li data-cycle="${i}" title="Highlight">${esc(cycleNote(c, view.edges, short))}</li>`).join("")}</ul></section>`);
-  }
-  el.hidden = sections.length === 0;
-  el.innerHTML = sections.join("");
+  const strip = matchMedia(NARROW).matches && stripText(view, state.options.everyLine);
+  el.innerHTML = notesHtml(state.sticky, view, short, strip);
+  el.hidden = !el.innerHTML;
   el.querySelectorAll("li[data-cycle]").forEach((li) => {
     const n = Number(li.dataset.cycle);
     const cycle = view.cycles[n];

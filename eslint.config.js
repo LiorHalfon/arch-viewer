@@ -23,9 +23,10 @@ export default defineConfig([
     languageOptions: { globals: { ...globals.browser, Viz: "readonly", hljs: "readonly" } },
   },
   {
-    // The viewer's tests, the TypeScript reader, the demo video's scripts and this file run in Node.
+    // The viewer's tests, the TypeScript reader, the scripts and this file run in Node.
     files: [
       "tests/ui/**/*.mjs",
+      "scripts/**/*.mjs",
       "src/archview/extract/**/*.mjs",
       "video/scripts/**/*.mjs",
       "eslint.config.js",
