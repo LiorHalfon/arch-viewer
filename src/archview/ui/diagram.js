@@ -12,7 +12,7 @@ import { boxesAt, clearOfBoxes, clusterFrames, edgeKey, extent, layoutView, rout
 import { quietLines, stillHidden } from "./lines.js";
 import { planSize } from "./plan.js";
 import { drawingAt, frame, handHeld, setZoom } from "./stage.js";
-import { $, centre, nodeById, short, state } from "./state.js";
+import { $, centre, nodeById, projectSummary, short, state } from "./state.js";
 import { hideCard, showCard, showLineCard } from "./widgets.js";
 
 /**
@@ -65,7 +65,7 @@ const browserStorage = (() => {
 const storage = () => (state.project?.plan || planSize(state.linkPlan) ? null : browserStorage);
 
 const viewKey = () => layoutKey({
-  repo: state.project.repo, project: state.view.project, package: state.package,
+  repo: projectSummary().repo, project: state.view.project, package: state.package,
   root: state.root, externals: state.options.externals, hideTests: state.options.tests,
 });
 
@@ -121,8 +121,8 @@ function previewMove(id, by) {
     g.querySelector(".arrow")?.setAttribute("points", geo.arrow);
     const count = g.querySelector(".count");
     if (count && geo.label) {
-      count.setAttribute("x", geo.label[0]);
-      count.setAttribute("y", geo.label[1]);
+      count.setAttribute("x", String(geo.label[0]));
+      count.setAttribute("y", String(geo.label[1]));
     }
     g.classList.add("preview");
   });

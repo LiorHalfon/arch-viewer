@@ -12,7 +12,7 @@ import { closePanel } from "./panel.js";
 import { openPlan, planButton } from "./planpanel.js";
 import { openMetricsPanel } from "./report.js";
 import { fitZoom, frame, homeAt, rememberPlace, setZoom } from "./stage.js";
-import { $, parentOf, state, toast } from "./state.js";
+import { $, parentOf, projectSummary, state, toast } from "./state.js";
 import { esc, plural } from "./text.js";
 import { legend, notes, rulesButton, stats } from "./toolbar.js";
 
@@ -124,8 +124,8 @@ export function poll() {
   setInterval(async () => {
     try {
       const summary = await api("/api/project");
-      if (summary.error && summary.error !== state.project.error) toast(summary.error);
-      if (summary.generation !== state.project.generation) await refresh(summary, "Source changed: view updated");
+      if (summary.error && summary.error !== projectSummary().error) toast(summary.error);
+      if (summary.generation !== projectSummary().generation) await refresh(summary, "Source changed: view updated");
       else state.project = summary;
     } catch { /* server stopped; try again next tick */ }
   }, 2000);

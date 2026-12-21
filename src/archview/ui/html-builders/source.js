@@ -2,7 +2,9 @@
 // imports with the rules it breaks, a file with its import lines marked, and the
 // extraction warnings.
 
-/** @import { Import, LineRule, Source, ViewEdge, Warning } from "../types" */
+/** @import { Import, LineRule, ModelImport, Source, ViewEdge, Warning } from "../types" */
+
+/** @typedef {ModelImport & { violation?: boolean }} Listed  an import in a list: a line's, or a problem's */
 
 import { chainText, esc, plural, WARNING_LABELS } from "../text.js";
 
@@ -10,7 +12,7 @@ import { chainText, esc, plural, WARNING_LABELS } from "../text.js";
 
 // A row's data-n is its place in `imports`.
 /**
- * @param {Import[]} imports
+ * @param {Listed[]} imports
  * @param {boolean} showTarget
  */
 export function importItems(imports, showTarget) {

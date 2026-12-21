@@ -17,7 +17,7 @@ import { enableFold, NARROW } from "./narrow.js";
 import { applyOptions, saveOptions } from "./options.js";
 import { openWarnings } from "./panel.js";
 import { openAbout, openCycles, openMetricsPanel, openMetricsTable, openRules } from "./report.js";
-import { $, $$, $maybe, insideAPackage, sep, short, state, toast } from "./state.js";
+import { $, $$, $maybe, insideAPackage, projectSummary, sep, short, state, toast } from "./state.js";
 import { cycleText } from "./text.js";
 import { renderLegend } from "./widgets.js";
 
@@ -25,7 +25,7 @@ import { renderLegend } from "./widgets.js";
 
 /** @param {View} view */
 export function stats(view) {
-  $("stats").innerHTML = statsHtml(view, state.project.warnings, insideAPackage(), state.options.everyLine);
+  $("stats").innerHTML = statsHtml(view, projectSummary().warnings, insideAPackage(), state.options.everyLine);
   const button = $maybe("show-warnings");
   if (button) button.onclick = openWarnings;
   const cycles = $maybe("show-cycles");
@@ -54,8 +54,8 @@ const switchLines = () => showEveryLine(!state.options.everyLine);
 
 export function rulesButton() {
   const button = $("rules");
-  const { html, title, bad } = rulesLabel(state.project, insideAPackage());
-  button.hidden = !state.project.rules;
+  const { html, title, bad } = rulesLabel(projectSummary(), insideAPackage());
+  button.hidden = !projectSummary().rules;
   button.classList.toggle("bad", bad);
   button.innerHTML = html;
   button.title = title;

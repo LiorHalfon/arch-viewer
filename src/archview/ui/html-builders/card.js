@@ -1,7 +1,7 @@
 // The hover cards' HTML: what a box's card and a line's card say. widgets.js puts them
 // beside what they are about.
 
-/** @import { View, ViewEdge, ViewNode } from "../types" */
+/** @import { LineRule, View, ViewEdge, ViewNode } from "../types" */
 
 import { edgeFlags } from "../describe.js";
 import { chainText, esc, num, plural, ZONE_NAMES } from "../text.js";
@@ -9,11 +9,19 @@ import { chainText, esc, num, plural, ZONE_NAMES } from "../text.js";
 /** @param {ViewEdge[]} edges */
 const sum = (edges) => edges.reduce((total, e) => total + e.count, 0);
 
-/** @param {ViewEdge[]} edges */
+/**
+ * @param {string} label
+ * @param {string} cls
+ * @param {ViewEdge[]} edges
+ */
 function importsRow(label, cls, edges) {
   return `<div class="row"><span class="${cls}">${label}</span><span>${plural(edges.length, "box", "boxes")} · ${plural(sum(edges), "import")}</span></div>`;
 }
 
+/**
+ * @param {string} label
+ * @param {number | null} value
+ */
 function bar(label, value) {
   const width = Math.round(Math.max(0, Math.min(1, value || 0)) * 100);
   return `<span class="k">${label}</span><span class="bar"><i style="width:${width}%"></i></span><span>${num(value)}</span>`;
@@ -23,6 +31,7 @@ function bar(label, value) {
 /**
  * @param {ViewNode} node
  * @param {View} view
+ * @param {boolean} drag
  */
 export function cardHtml(node, view, drag) {
   const outs = view.edges.filter((e) => e.source === node.id);
@@ -42,6 +51,10 @@ export function cardHtml(node, view, drag) {
     <div class="tip">${hint}</div>`;
 }
 
+/**
+ * @param {LineRule} rule
+ * @param {(id: string) => string} nameOf
+ */
 function ruleHtml(rule, nameOf) {
   const chain = rule.chain ? `<div class="chain">${esc(chainText(rule, nameOf))}</div>` : "";
   return `<div class="rule">[${esc(rule.rule)}]</div>${chain}${rule.reason ? `<div class="why">${esc(rule.reason)}</div>` : ""}`;
@@ -51,7 +64,10 @@ function ruleHtml(rule, nameOf) {
 // it breaks with why that matters, when the rules file says (ADR 0031), and the chain
 // of a rule it breaks through other code (ADR 0035). A line the plan removes will no
 // longer break anything.
-/** @param {ViewEdge} edge */
+/**
+ * @param {ViewEdge} edge
+ * @param {(id: string) => string} [nameOf]
+ */
 export function lineCardHtml(edge, nameOf = (id) => id) {
   const planned = edge.planned && "planned, will be added";
   const flags = edge.removing ? ["will be removed"] : [planned, ...edgeFlags(edge)].filter(Boolean);

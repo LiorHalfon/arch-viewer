@@ -26,6 +26,7 @@ export function saveOptions() {
 }
 
 export function applyOptions() {
+  /** @param {string} id */
   const input = (id) => /** @type {HTMLInputElement} */ ($(id));
   input("opt-tests").checked = state.options.tests;
   input("opt-externals").checked = state.options.externals;
@@ -42,6 +43,7 @@ export function applyOptions() {
 
 // The side panel's width, kept with the options; app.css holds it to the same bounds
 // when the window shrinks.
+/** @param {number} width */
 export function sizePanel(width) {
   state.options.panel = panelWidth(width, $("main").clientWidth);
   $("main").style.setProperty("--panel-w", `${state.options.panel}px`);

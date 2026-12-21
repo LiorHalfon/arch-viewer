@@ -27,6 +27,13 @@
     "src/archview/ui/lines.js",
     "src/archview/ui/paint.js",
     "src/archview/ui/state.js",
-    "src/archview/ui/zoom.js"
+    "src/archview/ui/zoom.js",
+    "src/archview/ui/draw.js",
+    "src/archview/ui/html-builders/bars.js",
+    "src/archview/ui/html-builders/card.js",
+    "src/archview/ui/html-builders/cycles.js",
+    "src/archview/ui/html-builders/rules.js",
+    "src/archview/ui/navigation.js",
+    "src/archview/ui/options.js"
   ]
 }

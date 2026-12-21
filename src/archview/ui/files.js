@@ -10,7 +10,7 @@ import { treeHead, treeHtml } from "./html-builders/tree.js";
 import { go } from "./navigation.js";
 import { applyOptions, saveOptions } from "./options.js";
 import { openSource } from "./panel.js";
-import { $, fileSuffix, state, toast } from "./state.js";
+import { $, fileSuffix, projectSummary, state, toast } from "./state.js";
 import { esc } from "./text.js";
 import { createFinder } from "./widgets.js";
 
@@ -69,11 +69,11 @@ let finder = null;
 
 async function findEntries() {
   if (state.isWorkspace && !state.package) {
-    const members = state.project.packages;
+    const members = projectSummary().packages;
     const trees = await Promise.all(members.map((member) => treeFor(member, null)));
     return trees.flatMap((tree, i) => flatten(tree, members[i]));
   }
-  const project = state.view ? state.view.project : state.project.project;
+  const project = state.view ? state.view.project : projectSummary().project;
   return flatten(await treeFor(state.package, project), state.package);
 }
 
@@ -84,7 +84,7 @@ function pickFound(entry) {
   if (entry.parent === null) {
     if (!state.isWorkspace) return go(entry.id, null);
     state.pendingFlash = entry.member;
-    return go(state.project.project, null);
+    return go(projectSummary().project, null);
   }
   if (entry.parent === state.root && pkg === state.package) return flashInView(entry.id);
   state.pendingFlash = entry.id;

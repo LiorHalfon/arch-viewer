@@ -3,6 +3,15 @@
 // `g.node[data-id]` per box and one `g.edge[data-source][data-target]` per edge.
 
 /** @import { View, ViewEdge, ViewNode } from "./types" */
+/** @import { Cluster, Layout, Place, Point, Positions, Route } from "./layout.js" */
+
+/**
+ * @typedef {{ positions: Positions, routes: Record<string, Route>, clusters: Cluster[],
+ *   box: { x: number, y: number, w: number, h: number }, weighted: boolean, scheme: string,
+ *   palette: Record<string, string>, quiet: Set<string>, open?: string | null, mode?: "export" }} Look
+ *   how to draw a view: see drawSvg
+ * @typedef {{ shape: string, name: string, sub: string }} Paint  the attributes of a box's parts
+ */
 
 import { classOf, legendRows, LIGHT } from "./colour.js";
 import { describeEdge, describeNode, edgeStatus, planMark } from "./describe.js";
@@ -10,18 +19,30 @@ import { edgeKey } from "./layout.js";
 import { edgePaint, exportPaint, screenPaint } from "./paint.js";
 import { esc, shortName } from "./text.js";
 
+/** @param {number} v */
 const n = (v) => Number(v.toFixed(2));
+/** @type {(p: Point) => string} */
 const pt = ([x, y]) => `${n(x)},${n(y)}`;
+/** @param {...(string | boolean | null | undefined)} names */
 const classes = (...names) => names.filter(Boolean).join(" ");
+/** @param {{ planned?: boolean, removing?: boolean }} item */
 const planAttr = (item) => (planMark(item) ? ` data-plan="${planMark(item)}"` : "");
 
 // Width in pixels at zoom 1: 1 for one import, about 4.6 for 94, never above 6.
 // Lines against the flow and rule-break lines stay at least 2 wide.
+/**
+ * @param {number} count
+ * @param {{ against?: boolean, violation?: boolean }} [flags]
+ */
 export function edgeWidth(count, { against = false, violation = false } = {}) {
   const width = Math.min(6, 1 + Math.log2(Math.max(1, count)) / 1.8);
   return against || violation ? Math.max(2, width) : width;
 }
 
+/**
+ * @param {Route} route
+ * @param {number} width
+ */
 export function edgeGeometry(route, width) {
   const p = route.points;
   let d = p.length ? `M${pt(p[0])}` : "";
@@ -33,7 +54,7 @@ export function edgeGeometry(route, width) {
     const len = Math.hypot(dx, dy) || 1;
     const half = 3.4 + width * 0.55;
     const [px, py] = [(-dy / len) * half, (dx / len) * half];
-    arrow = [route.tip, [base[0] + px, base[1] + py], [base[0] - px, base[1] - py]].map(pt).join(" ");
+    arrow = /** @type {Point[]} */ ([route.tip, [base[0] + px, base[1] + py], [base[0] - px, base[1] - py]]).map(pt).join(" ");
   }
   return { d, arrow, label: route.label };
 }
@@ -41,6 +62,10 @@ export function edgeGeometry(route, width) {
 const P = LIGHT;
 
 // Two short strokes across a removed line, at its count: a strike, readable in grey.
+/**
+ * @param {Point | null} label
+ * @param {boolean} exporting
+ */
 function strike(label, exporting) {
   if (!label) return "";
   const [x, y] = label;
@@ -57,7 +82,10 @@ function flagClasses(edge) {
 }
 
 // `marks` are the classes of the page's own state: a quiet line, the open line.
-/** @param {ViewEdge} edge */
+/**
+ * @param {ViewEdge} edge
+ * @param {string} marks
+ */
 const edgeClasses = (edge, marks) => classes("edge", ...flagClasses(edge), edge.abstract && "abstract", edge.planned && "planned", edge.removing && "removing", marks);
 
 /** @param {ViewEdge} edge */
@@ -66,10 +94,21 @@ function edgeData(edge) {
   return `data-source="${esc(edge.source)}" data-target="${esc(edge.target)}" data-count="${edge.count}"${status ? ` data-status="${status}"` : ""}${planAttr(edge)}`;
 }
 
-/** @param {ViewEdge} edge */
+/**
+ * @param {ViewEdge} edge
+ * @param {Point | null} label
+ * @param {string} look
+ */
 const countText = (edge, label, look) => (label ? `<text class="count" x="${n(label[0])}" y="${n(label[1])}" dy=".35em" text-anchor="middle"${look}>${edge.count}</text>` : "");
 
-/** @param {ViewEdge} edge */
+/**
+ * @param {ViewEdge} edge
+ * @param {Route} route
+ * @param {boolean} weighted
+ * @param {boolean} exporting
+ * @param {(id: string) => string} nameOf
+ * @param {string} marks
+ */
 function drawEdge(edge, route, weighted, exporting, nameOf, marks) {
   const width = weighted ? edgeWidth(edge.count, { against: edge.against, violation: edge.violation }) : 1;
   const g = edgeGeometry(route, width);
@@ -93,10 +132,19 @@ function labelLines(node) {
   return [`${node.name}${node.tangled ? " ⟲" : ""}`, `(${modules})`];
 }
 
-/** @param {ViewNode} node */
+/**
+ * @param {ViewNode} node
+ * @param {number} x0
+ * @param {number} y0
+ * @param {number} w
+ * @param {number} h
+ * @param {string} look
+ */
 function shape(node, x0, y0, w, h, look) {
+  /** @type {(cls: string, x: number, y: number, width: number, height: number, r: number) => string} */
   const rect = (cls, x, y, width, height, r) => `<rect class="${cls}" x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}" rx="${r}"${look}/>`;
   if (node.kind !== "package") return rect("shape", x0, y0, w, h, 6);
+  /** @param {number} cy */
   const tab = (cy) => rect("shape tab", x0 - 4, cy - 2.5, 8, 5, 1);
   return rect("shape", x0, y0, w, h, 2) + tab(y0 + h / 4) + tab(y0 + (3 * h) / 4);
 }
@@ -108,10 +156,15 @@ function nodeClasses(node) {
 }
 
 // The name, and under it a package's module count, centred on the box.
-/** @param {ViewNode} node */
+/**
+ * @param {ViewNode} node
+ * @param {Place} at
+ * @param {Paint} look
+ */
 function nodeText(node, at, look) {
   const [name, sub] = labelLines(node);
   const italic = node.abstract ? ' font-style="italic"' : "";
+  /** @type {(c: string, y: number, value: string, style: string) => string} */
   const text = (c, y, value, style) => `<text class="${c}" x="${n(at.x)}" y="${n(y)}" text-anchor="middle"${style}>${esc(value)}</text>`;
   if (!sub) return text("name", at.y + 4.9, name, italic + look.name);
   return text("name", at.y - 3.5, name, italic + look.name) + text("sub", at.y + 13.3, sub, look.sub);
@@ -119,6 +172,10 @@ function nodeText(node, at, look) {
 
 /**
  * @param {ViewNode} node
+ * @param {{ w: number, h: number }} box
+ * @param {Place} at
+ * @param {Paint} look
+ * @param {boolean} exporting
  * @param {ViewEdge[]} edges
  */
 function drawNode(node, box, at, look, exporting, edges) {
@@ -129,15 +186,24 @@ function drawNode(node, box, at, look, exporting, edges) {
     + `${ring}${shape(node, x0, y0, w, h, look.shape)}${nodeText(node, at, look)}</g>`;
 }
 
+/**
+ * @param {Cluster} c
+ * @param {boolean} exporting
+ */
 function drawCluster(c, exporting) {
   const look = exporting ? ` fill="none" stroke="${P["--pkg-stroke"]}"` : "";
   return `<g class="cluster"><rect x="${n(c.x)}" y="${n(c.y)}" width="${n(c.w)}" height="${n(c.h)}" rx="8"${look}/></g>`;
 }
 
+/** @type {Record<string, string>} */
 const LEGEND_TITLES = { role: "Colour: role in this view", instability: "Colour: instability", zone: "Colour: zone" };
 
 // Below an exported drawing: one swatch and name per class that has boxes.
-/** @param {View} view */
+/**
+ * @param {View} view
+ * @param {string} scheme
+ * @param {Look["box"]} box
+ */
 function exportLegend(view, scheme, box) {
   const rows = scheme === "none" ? [] : legendRows(view, scheme).filter((r) => r.count);
   if (!rows.length) return { markup: "", height: 0 };
@@ -152,7 +218,11 @@ function exportLegend(view, scheme, box) {
 }
 
 // Below an exported drawing that leaves lines out: how many, in small print.
-/** @param {View} view */
+/**
+ * @param {View} view
+ * @param {Set<string>} quiet
+ * @param {Look["box"]} box
+ */
 function exportNote(view, quiet, box) {
   const left = view.edges.filter((e) => quiet.has(edgeKey(e.source, e.target))).length;
   if (!left) return { markup: "", height: 0 };
@@ -162,18 +232,29 @@ function exportNote(view, quiet, box) {
 
 // A quiet line is hidden until asked for: a class on screen, so a focus can bring it back,
 // and left out of an export.
+/** @type {(key: string, look: Look) => string} */
 const edgeMarks = (key, { quiet, open }) => classes(quiet.has(key) && "quiet", key === open && "selected");
 
-/** @param {View} view */
+/**
+ * @param {View} view
+ * @param {Look} look
+ * @param {boolean} exporting
+ */
 function drawEdges(view, look, exporting) {
   const names = new Map(view.nodes.map((node) => [node.id, node.name]));
+  /** @param {string} id */
   const nameOf = (id) => names.get(id) ?? shortName(id, view.project, view.separator);
   const keyed = view.edges.map((e) => /** @type {[ViewEdge, string]} */ ([e, edgeKey(e.source, e.target)]));
   const shown = keyed.filter(([, key]) => look.routes[key] && !(exporting && look.quiet.has(key)));
   return shown.map(([e, key]) => drawEdge(e, look.routes[key], look.weighted, exporting, nameOf, exporting ? "" : edgeMarks(key, look)));
 }
 
-/** @param {View} view */
+/**
+ * @param {View} view
+ * @param {Layout} layout
+ * @param {Look} look
+ * @param {boolean} exporting
+ */
 function drawNodes(view, layout, { positions, scheme, palette }, exporting) {
   const keys = classOf(view, scheme);
   const paint = exporting ? exportPaint : screenPaint;
@@ -185,7 +266,11 @@ function drawNodes(view, layout, { positions, scheme, palette }, exporting) {
 
 // A file of its own: a size, a font, a white page, and under the drawing how many lines
 // it leaves out and the scheme's legend.
-/** @param {View} view */
+/**
+ * @param {View} view
+ * @param {Look} look
+ * @param {string} drawing
+ */
 function standalone(view, { scheme, box, quiet }, drawing) {
   const note = exportNote(view, quiet, box);
   const legend = exportLegend(view, scheme, { ...box, h: box.h + note.height });
@@ -199,12 +284,16 @@ function standalone(view, { scheme, box, quiet }, drawing) {
 // and `box` after boxes moved, `weighted` line widths, the colour `scheme` and the theme's
 // `palette`, the edgeKeys of the `quiet` lines, the edgeKey of the line whose panel is
 // `open`, and `mode: "export"` for a file that stands alone.
-/** @param {{ mode?: "export" } & Record<string, unknown>} [opts] */
-/** @param {View} view */
+// A value left out, or null, keeps Graphviz's.
+/**
+ * @param {View} view
+ * @param {Layout} layout
+ * @param {{ [K in keyof Look]?: Look[K] | null }} [opts]
+ */
 export function drawSvg(view, layout, opts = {}) {
-  const asLaidOut = { positions: {}, routes: layout.routes, clusters: layout.clusters, box: { x: 0, y: 0, w: layout.w, h: layout.h }, scheme: "none", palette: LIGHT, quiet: new Set() };
+  const asLaidOut = { positions: {}, routes: layout.routes, clusters: layout.clusters, box: { x: 0, y: 0, w: layout.w, h: layout.h }, weighted: false, scheme: "none", palette: LIGHT, quiet: new Set() };
   const given = Object.fromEntries(Object.entries(opts).filter(([, value]) => value));
-  const look = { ...asLaidOut, ...given };
+  const look = /** @type {Look} */ ({ ...asLaidOut, ...given });
   const exporting = opts.mode === "export";
   const { box } = look;
   const drawing = [

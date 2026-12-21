@@ -10,7 +10,7 @@ import { byLine, lineHtml, lineTitle, sourceHtml, sourceTitle, warningsHtml } fr
 import { edgeKey } from "./layout.js";
 import { saveOptions, sizePanel } from "./options.js";
 import { enableResize, PANEL_DEFAULT } from "./resize.js";
-import { $, $$, short, state, toast } from "./state.js";
+import { $, $$, projectSummary, short, state, toast } from "./state.js";
 import { esc, grammarName } from "./text.js";
 
 let sourceChanged = () => {};
@@ -119,7 +119,7 @@ export async function openSource(module, line = null) {
 }
 
 export function openWarnings() {
-  const warnings = state.project.warnings;
+  const warnings = projectSummary().warnings;
   const body = openPanel(
     `<h2>Extraction warnings</h2><div class="sub">not resolved or followed by the analysis or the checker</div>`,
     warningsHtml(warnings),

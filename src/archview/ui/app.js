@@ -31,7 +31,7 @@ import { bindPanel, closePanel, onSourceChange, openEdge, openSource } from "./p
 import { bindPlan } from "./planpanel.js";
 import { openAbout, openNode } from "./report.js";
 import { bindStage, bindZoomButtons, hand, toggleHelp } from "./stage.js";
-import { $, state } from "./state.js";
+import { $, projectSummary, state } from "./state.js";
 import { esc } from "./text.js";
 import { bindButtons, bindMenuClosing, bindMenus, legend, notes, rulesButton } from "./toolbar.js";
 import { poll, reanalyze, show } from "./view.js";
@@ -107,7 +107,7 @@ async function start() {
     $("graph").innerHTML = `<p class="hint">Could not start: ${esc(error.message)}</p>`;
     return;
   }
-  state.isWorkspace = !!state.project.workspace;
+  state.isWorkspace = !!projectSummary().workspace;
   rulesButton();
   if (state.snapshot) {
     $("reanalyze").hidden = true;
@@ -115,7 +115,7 @@ async function start() {
     $("about").hidden = !state.snapshot.about;
     $("about").classList.add("hint");
   }
-  if (state.project.watching) poll();
+  if (projectSummary().watching) poll();
   // The note opens before the first view, so that view is fitted beside it.
   if (state.snapshot?.about && !narrow) openAbout();
   const place = here();

@@ -15,7 +15,7 @@ import { allFocus, cyclesHtml, cyclesTitle, loopFocus, loopText, tangleFocus, ta
 import { rulesHtml } from "./html-builders/rules.js";
 import { enterOrOpen } from "./navigation.js";
 import { openEdge, openPanel, openSource, select } from "./panel.js";
-import { $, $$, $maybe, nodeById, short, state, toast } from "./state.js";
+import { $, $$, $maybe, nodeById, projectSummary, short, state, toast } from "./state.js";
 import { cycleText, esc } from "./text.js";
 import { renderMetricsPanel } from "./widgets.js";
 
@@ -82,7 +82,7 @@ export async function openRules() {
     toast(error.message);
     return;
   }
-  const { title, body: html, lists } = rulesHtml(report, state.project.rules, short);
+  const { title, body: html, lists } = rulesHtml(report, projectSummary().rules, short);
   const body = openPanel(title, html);
   $$(".imports[data-p]", body).forEach((ul) => {
     const imports = lists[Number(ul.dataset.p)];

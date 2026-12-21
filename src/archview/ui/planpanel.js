@@ -11,7 +11,7 @@ import { hrefFor, placeKey } from "./navigation.js";
 import { openPanel } from "./panel.js";
 import { childId, planSize, withComponent, withImport, without } from "./plan.js";
 import { openRules } from "./report.js";
-import { $, $$, sep, short, state, toast } from "./state.js";
+import { $, $$, projectSummary, sep, short, state, toast } from "./state.js";
 import { esc, plural } from "./text.js";
 
 // The header button shows while a plan is on (from --plan or the link), counting what
@@ -20,7 +20,7 @@ import { esc, plural } from "./text.js";
 export function planButton() {
   const button = $("plan");
   const added = planSize(state.linkPlan);
-  button.hidden = !!state.snapshot || !(added || state.project.plan);
+  button.hidden = !!state.snapshot || !(added || projectSummary().plan);
   button.textContent = added ? `Plan · ${added}` : "Plan";
   $("plan-menu").hidden = !!state.snapshot;
 }
@@ -87,7 +87,7 @@ async function apply(candidate) {
 export function openPlan() {
   const view = state.view;
   const inWorkspaceTop = state.isWorkspace && !state.package;
-  const fromFile = state.project.plan;
+  const fromFile = projectSummary().plan;
   const counted = planSize(state.linkPlan);
   const body = openPanel(
     `<h2>Plan</h2><div class="sub">${counted ? `${plural(counted, "item")} added here` : "boxes and lines that will be added"}</div>`,
