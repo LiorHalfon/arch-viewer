@@ -264,8 +264,19 @@ class Pages:
             '  <meta name="viewport" content="width=device-width, initial-scale=1">\n'
             f"  {_head(title)}{extra}\n</head>\n"
             f'<body class="site"><main class="site-main">'
-            f'<a class="site-brand" href="/">archview</a>{body}</main></body>\n</html>\n'
+            f'<a class="site-brand" href="/">archview</a>{body}{_footer()}</main></body>\n</html>\n'
         )
+
+
+def _footer() -> str:
+    """The two next steps every page gives: run archview on your own code, and send feedback."""
+    feedback = _issue("idea.yml", title="Feedback on the hosted viewer")
+    return (
+        '<footer class="site-footer">'
+        f"<p>Run archview on your own code: <code>{_e(INSTALL)}</code></p>"
+        '<p class="muted">The same view for private code. Nothing leaves your machine.</p>'
+        f"<p>{_link(feedback, 'Send feedback')}</p></footer>"
+    )
 
 
 def _foot() -> str:

@@ -386,3 +386,41 @@ def test_every_site_file_ships_in_the_wheel(tmp_path: Path) -> None:
     names = zipfile.ZipFile(wheel).namelist()
     for name in ("site.css", "badge.svg", "preview.png", "home.json"):
         assert f"archview_hosted/site/{name}" in names
+
+
+def _contrast(foreground: str, background: str) -> float:
+    def light(colour: str) -> float:
+        parts = [int(colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in parts]
+        return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+    high, low = sorted((light(foreground), light(background)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def test_a_button_is_readable_in_both_themes() -> None:
+    css = (Path(__file__).parent.parent / "src/archview_hosted/site/site.css").read_text()
+    light, dark = css.split("@media (prefers-color-scheme: dark)")
+    for theme in (light, dark.split("}")[0]):
+        accent = re.search(r"--accent: (#\w+);", theme)
+        on_accent = re.search(r"--on-accent: (#\w+);", theme)
+        assert accent and on_accent
+        assert _contrast(on_accent.group(1), accent.group(1)) >= 4.5
+    assert "color: var(--on-accent)" in css
+
+
+def test_every_shell_page_gives_two_next_steps() -> None:
+    pages_ = [
+        make().home(),
+        make().waiting(Ask(REPO, None)),
+        make().no_map_page(REPO, NoMap("blocked")),
+        make().no_map_page(REPO, NoMap("failed", commit="abc")),
+    ]
+    for text in pages_:
+        footer = text[text.index('<footer class="site-footer">') : text.index("</footer>") + 9]
+        assert f"<code>{pages.INSTALL}</code>" in footer
+        assert "The same view for private code. Nothing leaves your machine." in footer
+        feedback = [h for h in hrefs(footer) if "template=idea.yml" in h]
+        assert feedback and feedback[0].startswith(ISSUES)
+        assert "\u2014" not in footer and "Claude" not in footer
+        parse(text)
