@@ -105,6 +105,7 @@ fail_under = 95
 show_missing = true
 skip_covered = true
 
-# scripts/crap.py: complexity² × (1 − coverage)³ + complexity, per function (ADR 0038).
+# scripts/crap.py: complexity² × (1 − coverage)³ + complexity, per function (ADRs 0038 and 0041).
 [tool.crap]
 max = 8
+javascript = ["src/archview"]  # third-party files are left out by eslint.config.js

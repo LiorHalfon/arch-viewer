@@ -243,6 +243,79 @@ test("a view without a plan has no data-plan anywhere", async () => {
   assert.ok(!drawSvg(view, layout).includes("data-plan"));
 });
 
+test("an export draws third-party boxes as dashed outlines, under every scheme", async () => {
+  const { view, layout } = await sample();
+  Object.assign(view.nodes[2], { kind: "external", abstract: false });
+  for (const scheme of ["none", "role", "zone"]) {
+    const g = group(drawSvg(view, layout, { mode: "export", scheme }), 'data-id="core.api"');
+    assert.ok(g.includes('fill="none" stroke="#9aa6b4" stroke-width="1" stroke-dasharray="4 3"'), scheme);
+    assert.ok(g.includes('fill="#5f6b7a" font-size="14">api</text>'), scheme);
+  }
+});
+
+test("an export colours a line by what is wrong with it", async () => {
+  const { view, layout } = await sample();
+  const painted = (fields) => {
+    const edges = [{ ...view.edges[1], ...fields }];
+    return group(drawSvg({ ...view, edges }, layout, { mode: "export" }), 'data-source="app" data-target="core"');
+  };
+  const line = (fields) => painted(fields).match(/class="line" d="[^"]*" stroke-width="1.00" fill="none" (.*?)\/>/)[1];
+  assert.equal(line({}), 'stroke="#6b7785"');
+  assert.equal(line({ type_checking: true }), 'stroke="#6b7785" stroke-dasharray="2 3"');
+  assert.equal(line({ in_cycle: true }), 'stroke="#6b7785"');
+  assert.equal(line({ in_cycle: true, planned: true }), 'stroke="#7048e8" stroke-dasharray="6 4"');
+  assert.equal(line({ against: true }), 'stroke="#c62828"');
+  assert.equal(line({ against: true, planned: true }), 'stroke="#c62828"');
+  assert.equal(line({ against: true, violation: true }), 'stroke="#d9480f" stroke-dasharray="6 4"');
+  assert.equal(line({ violation: true, type_checking: true }), 'stroke="#d9480f" stroke-dasharray="6 4"');
+  assert.match(painted({ against: true }), /fill="#c62828" font-size="10" stroke=/);
+  assert.match(painted({ in_cycle: true }), /fill="#5f6b7a" font-size="10" stroke=/);
+  assert.match(painted({ violation: true }), /fill="#d9480f" font-size="10" font-weight="600" stroke=/);
+  assert.match(painted({ abstract: true }), /class="arrow" points="[^"]*" fill="#ffffff" stroke="#6b7785"/);
+});
+
+test("a type-checking line is dotted on screen, unless it breaks a rule", async () => {
+  const { view, layout } = await sample();
+  const cls = (fields) => drawSvg({ ...view, edges: [{ ...view.edges[1], ...fields }] }, layout).match(/<g class="(edge[^"]*)"/)[1];
+  assert.equal(cls({ type_checking: true }), "edge typing");
+  assert.equal(cls({ type_checking: true, violation: true, in_cycle: true }), "edge cycle violation");
+  assert.equal(cls({ type_checking: true, in_cycle: true, against: true }), "edge cycle against typing");
+  assert.equal(cls({ type_checking: true, violation: true, in_cycle: true, abstract: true, removing: true }), "edge abstract removing");
+});
+
+test("a package of one module says so, and a box or a line without a place is left out", async () => {
+  const { view, layout } = await sample();
+  view.nodes[0].module_count = 1;
+  delete layout.nodes.core;
+  delete layout.routes["app>core"];
+  const svg = drawSvg(view, layout);
+  assert.ok(svg.includes(">(1 module)</text>"));
+  assert.deepEqual([count(svg, 'class="node '), count(svg, 'class="edge')], [2, 1]);
+});
+
+test("a line Graphviz gave no label or tip is drawn without a count or an arrow", async () => {
+  const { view, layout } = await sample();
+  const edges = [{ ...view.edges[1], removing: true }];
+  const bare = (points) => group(drawSvg({ ...view, edges }, layout, { routes: { "app>core": { points, tip: null, label: null } } }), 'data-source="app"');
+  assert.match(bare([[0, 0], [1, 1], [2, 2], [3, 3]]), /class="line" d="M0,0C1,1 2,2 3,3"/);
+  for (const part of ["count", "arrow", "strike"]) assert.ok(!bare([]).includes(`class="${part}"`), part);
+});
+
+test("a line to a box outside the view is named by its short name", async () => {
+  const { view, layout } = await sample();
+  const edges = [{ ...view.edges[1], target: "t.gone" }];
+  const svg = drawSvg({ ...view, project: "t", separator: ".", edges }, layout, { routes: { "app>t.gone": layout.routes["app>core"] } });
+  assert.ok(svg.includes("app imports gone: 1 import"));
+});
+
+test("an exported name in a cycle stays red, with a halo on a scheme's fill only", async () => {
+  const { view, layout } = await sample();
+  view.nodes[0].in_cycle = true;
+  const name = (scheme) => group(drawSvg(view, layout, { mode: "export", scheme }), 'data-id="app"').match(/class="name"[^>]*text-anchor="middle"( [^>]*)>/)[1];
+  assert.equal(name("none"), ' fill="#c62828" font-size="14" font-weight="600"');
+  assert.equal(name("role"), ' fill="#c62828" font-size="14" font-weight="600" stroke="#ffffff" stroke-width="3" stroke-linejoin="round" paint-order="stroke"');
+});
+
 // Lines hidden until asked for: on screen a class, so a focus can bring them back; in an
 // export, which has no stylesheet, they are left out.
 const API = 'data-source="app" data-target="core.api"';

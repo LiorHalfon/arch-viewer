@@ -2,12 +2,12 @@
 // The markup keeps the DOM contract the rest of the viewer relies on: one
 // `g.node[data-id]` per box and one `g.edge[data-source][data-target]` per edge.
 
-import { classOf, fillToken, inkFor, legendRows, LIGHT } from "./colour.js";
+import { classOf, legendRows, LIGHT } from "./colour.js";
 import { describeEdge, describeNode, edgeStatus, planMark } from "./describe.js";
 import { edgeKey } from "./layout.js";
-import { shortName } from "./text.js";
+import { edgePaint, exportPaint, screenPaint } from "./paint.js";
+import { esc, shortName } from "./text.js";
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const n = (v) => Number(v.toFixed(2));
 const pt = ([x, y]) => `${n(x)},${n(y)}`;
 const classes = (...names) => names.filter(Boolean).join(" ");
@@ -36,60 +36,45 @@ export function edgeGeometry(route, width) {
   return { d, arrow, label: route.label };
 }
 
-// On screen app.css styles the drawing; an export writes the same light colours into
-// each element, so the file needs no stylesheet.
 const P = LIGHT;
 
-// A line that breaks a rule is orange, also when it goes up against the flow, as on the page. A
-// planned line is purple unless it does either, so the problem shows; a line the plan removes is
-// faded and struck through.
-function edgePaint(edge, exporting) {
-  if (!exporting) return { line: "", arrow: "", count: "" };
-  if (edge.removing) {
-    const grey = P["--removing"];
-    return {
-      line: ` fill="none" stroke="${grey}" stroke-dasharray="3 4"`,
-      arrow: ` fill="${grey}" stroke="${grey}" stroke-width="1"`,
-      count: ` fill="${grey}" font-size="10" text-decoration="line-through" stroke="${P["--bg"]}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`,
-    };
-  }
-  const problem = edge.violation ? P["--violation"] : edge.against ? P["--danger"] : null;
-  const purple = edge.planned && !problem;
-  const colour = problem ?? (purple ? P["--planned"] : P["--edge"]);
-  const dash = edge.violation || purple ? ' stroke-dasharray="6 4"' : edge.type_checking ? ' stroke-dasharray="2 3"' : "";
-  return {
-    line: ` fill="none" stroke="${colour}"${dash}`,
-    arrow: ` fill="${edge.abstract ? P["--surface"] : colour}" stroke="${colour}" stroke-width="1"`,
-    count: ` fill="${problem ?? P["--muted"]}" font-size="10"${edge.violation ? ' font-weight="600"' : ""} stroke="${P["--bg"]}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`,
-  };
-}
-
 // Two short strokes across a removed line, at its count: a strike, readable in grey.
-function strike(label) {
+function strike(label, exporting) {
   if (!label) return "";
   const [x, y] = label;
-  return `<path class="strike" d="M${n(x - 9)},${n(y + 5)}L${n(x - 3)},${n(y - 5)}M${n(x + 3)},${n(y + 5)}L${n(x + 9)},${n(y - 5)}"/>`;
+  const look = exporting ? ` stroke="${P["--removing"]}" stroke-width="1.5"` : "";
+  return `<path class="strike" d="M${n(x - 9)},${n(y + 5)}L${n(x - 3)},${n(y - 5)}M${n(x + 3)},${n(y + 5)}L${n(x + 9)},${n(y - 5)}"${look}/>`;
+}
+
+// What is wrong with a line, or what kind of import it is. One the plan removes is gone,
+// and nothing is wrong with it any more.
+function flagClasses(edge) {
+  if (edge.removing) return [];
+  return [edge.in_cycle && "cycle", edge.against && "against", edge.violation && "violation", !edge.violation && edge.type_checking && "typing"];
 }
 
 // `marks` are the classes of the page's own state: a quiet line, the open line.
+const edgeClasses = (edge, marks) => classes("edge", ...flagClasses(edge), edge.abstract && "abstract", edge.planned && "planned", edge.removing && "removing", marks);
+
+function edgeData(edge) {
+  const status = edgeStatus(edge);
+  return `data-source="${esc(edge.source)}" data-target="${esc(edge.target)}" data-count="${edge.count}"${status ? ` data-status="${status}"` : ""}${planAttr(edge)}`;
+}
+
+const countText = (edge, label, look) => (label ? `<text class="count" x="${n(label[0])}" y="${n(label[1])}" dy=".35em" text-anchor="middle"${look}>${edge.count}</text>` : "");
+
 function drawEdge(edge, route, weighted, exporting, nameOf, marks) {
-  const live = !edge.removing;
-  const cls = classes("edge", live && edge.in_cycle && "cycle", live && edge.against && "against", live && edge.violation && "violation", live && !edge.violation && edge.type_checking && "typing", edge.abstract && "abstract", edge.planned && "planned", edge.removing && "removing", marks);
   const width = weighted ? edgeWidth(edge.count, { against: edge.against, violation: edge.violation }) : 1;
   const g = edgeGeometry(route, width);
   const look = edgePaint(edge, exporting);
   const stroke = weighted || exporting ? ` stroke-width="${width.toFixed(2)}"` : "";
-  const label = g.label ? `<text class="count" x="${n(g.label[0])}" y="${n(g.label[1])}" dy=".35em" text-anchor="middle"${look.count}>${edge.count}</text>` : "";
   const said = esc(describeEdge(edge, nameOf));
-  const status = edgeStatus(edge);
-  const struck = edge.removing ? strike(g.label).replace("/>", exporting ? ` stroke="${P["--removing"]}" stroke-width="1.5"/>` : "/>") : "";
-  return `<g class="${cls}" data-source="${esc(edge.source)}" data-target="${esc(edge.target)}" data-count="${edge.count}"`
-    + `${status ? ` data-status="${status}"` : ""}${planAttr(edge)} role="img" aria-label="${said}">`
-    + (exporting ? `<title>${said}</title>` : "")  // on screen the hover card says it
-    + (exporting ? "" : `<path class="hit" d="${g.d}"/>`)
+  // On screen the hover card says it, and a wider line under this one takes the pointer.
+  const under = exporting ? `<title>${said}</title>` : `<path class="hit" d="${g.d}"/>`;
+  return `<g class="${edgeClasses(edge, marks)}" ${edgeData(edge)} role="img" aria-label="${said}">${under}`
     + `<path class="line" d="${g.d}"${stroke}${look.line}/>`
     + (g.arrow ? `<polygon class="arrow" points="${g.arrow}"${look.arrow}/>` : "")
-    + `${label}${struck}</g>`;
+    + `${countText(edge, g.label, look.count)}${edge.removing ? strike(g.label, exporting) : ""}</g>`;
 }
 
 // Name and second line as render/dot.py's _label: packages at the top of the view
@@ -107,59 +92,26 @@ function shape(node, x0, y0, w, h, look) {
   return rect("shape", x0, y0, w, h, 2) + tab(y0 + h / 4) + tab(y0 + (3 * h) / 4);
 }
 
-// On screen: the scheme's fill and the label ink that reads on it, as inline styles
-// over the stylesheet; under "none" the stylesheet's own fills apply. A red name
-// (cycle) keeps its colour and gets a halo it can be read against on any fill.
-function screenPaint(node, scheme, key, palette) {
-  const token = scheme === "none" || node.planned ? null : fillToken(node, scheme, key);
-  if (!token) return { shape: "", name: "", sub: "" };
-  const ink = inkFor(palette[token] || LIGHT[token]);
-  const halo = inkFor(palette["--danger"] || LIGHT["--danger"]);
-  return {
-    shape: ` style="fill:var(${token})"`,
-    name: node.in_cycle || node.tangled
-      ? ` style="stroke:${halo};stroke-width:3px;stroke-linejoin:round;paint-order:stroke"`
-      : ` style="fill:${ink}"`,
-    sub: ` style="fill:${ink};fill-opacity:.75"`,
-  };
+function nodeClasses(node) {
+  const zone = ["pain", "useless"].includes(node.zone) && `zone-${node.zone}`;
+  return classes("node", node.kind, node.in_cycle && "cycle", node.tangled && "tangled", node.abstract && "abstract", zone, node.planned && "planned");
 }
 
-// In an export: everything app.css would have set, in light colours.
-function exportPaint(node, scheme, key) {
-  const external = node.kind === "external";
-  const token = fillToken(node, scheme, key);
-  const fill = external ? "none" : P[token];
-  const stroke = external ? P["--mod-stroke"] : node.abstract ? P["--abs-stroke"] : node.in_cycle ? P["--danger"] : node.kind === "package" ? P["--pkg-stroke"] : P["--mod-stroke"];
-  const width = node.kind === "module" ? 2 : 1;
-  const plain = scheme === "none" || external;
-  const ink = plain ? P[external ? "--muted" : "--text"] : inkFor(fill);
-  const red = node.in_cycle || node.tangled;
-  const halo = red && !plain ? ` stroke="${inkFor(P["--danger"])}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"` : "";
-  if (node.planned) {  // purple and dashed, whatever the scheme: it is not built yet
-    return {
-      shape: ` fill="${P["--planned-fill"]}" stroke="${P["--planned"]}" stroke-width="2" stroke-dasharray="5 4"`,
-      name: ` fill="${P["--planned"]}" font-size="14" font-weight="600"`,
-      sub: ` fill="${P["--planned"]}" fill-opacity=".75" font-size="14"`,
-    };
-  }
-  return {
-    shape: ` fill="${fill}" stroke="${stroke}" stroke-width="${width}"${external ? ' stroke-dasharray="4 3"' : ""}`,
-    name: ` fill="${red ? P["--danger"] : ink}" font-size="14"${red ? ' font-weight="600"' : ""}${halo}`,
-    sub: plain ? ` fill="${P["--muted"]}" font-size="14"` : ` fill="${ink}" fill-opacity=".75" font-size="14"`,
-  };
+// The name, and under it a package's module count, centred on the box.
+function nodeText(node, at, look) {
+  const [name, sub] = labelLines(node);
+  const italic = node.abstract ? ' font-style="italic"' : "";
+  const text = (c, y, value, style) => `<text class="${c}" x="${n(at.x)}" y="${n(y)}" text-anchor="middle"${style}>${esc(value)}</text>`;
+  if (!sub) return text("name", at.y + 4.9, name, italic + look.name);
+  return text("name", at.y - 3.5, name, italic + look.name) + text("sub", at.y + 13.3, sub, look.sub);
 }
 
 function drawNode(node, box, at, look, exporting, edges) {
   const { w, h } = box;
   const x0 = at.x - w / 2, y0 = at.y - h / 2;
-  const zone = (node.zone === "pain" || node.zone === "useless") && `zone-${node.zone}`;
-  const cls = classes("node", node.kind, node.in_cycle && "cycle", node.tangled && "tangled", node.abstract && "abstract", zone, node.planned && "planned");
-  const [name, sub] = labelLines(node);
-  const italic = (c) => (c === "name" && node.abstract ? ' font-style="italic"' : "");
-  const text = (c, y, value) => `<text class="${c}" x="${n(at.x)}" y="${n(y)}" text-anchor="middle"${italic(c)}${look[c]}>${esc(value)}</text>`;
-  const words = sub ? text("name", at.y - 3.5, name) + text("sub", at.y + 13.3, sub) : text("name", at.y + 4.9, name);
   const ring = exporting ? "" : `<rect class="ring" x="${n(x0 - 4)}" y="${n(y0 - 4)}" width="${n(w + 8)}" height="${n(h + 8)}" rx="8"/>`;
-  return `<g class="${cls}" data-id="${esc(node.id)}" data-kind="${node.kind}"${planAttr(node)} role="img" aria-label="${esc(describeNode(node, edges))}">${ring}${shape(node, x0, y0, w, h, look.shape)}${words}</g>`;
+  return `<g class="${nodeClasses(node)}" data-id="${esc(node.id)}" data-kind="${node.kind}"${planAttr(node)} role="img" aria-label="${esc(describeNode(node, edges))}">`
+    + `${ring}${shape(node, x0, y0, w, h, look.shape)}${nodeText(node, at, look)}</g>`;
 }
 
 function drawCluster(c, exporting) {
@@ -191,41 +143,53 @@ function exportNote(view, quiet, box) {
   return { markup: `<text class="note" x="${n(box.x + 8)}" y="${n(box.y + box.h + 14)}" fill="${P["--muted"]}" font-size="11">${words}</text>`, height: 22 };
 }
 
-// `quiet` holds the edgeKeys of the lines hidden until asked for: a class on screen, so a
-// focus can bring them back, and left out of an export. `open` is the edgeKey of the line
-// whose panel is open.
-export function drawSvg(view, layout, opts = {}) {
-  const positions = opts.positions || {};
-  const routes = opts.routes || layout.routes;
-  const clusters = opts.clusters || layout.clusters;
-  const box = opts.box || { x: 0, y: 0, w: layout.w, h: layout.h };
-  const exporting = opts.mode === "export";
-  const quiet = opts.quiet || new Set();
-  const parts = clusters.map((c) => drawCluster(c, exporting));
+// A quiet line is hidden until asked for: a class on screen, so a focus can bring it back,
+// and left out of an export.
+const edgeMarks = (key, { quiet, open }) => classes(quiet.has(key) && "quiet", key === open && "selected");
+
+function drawEdges(view, look, exporting) {
   const names = new Map(view.nodes.map((node) => [node.id, node.name]));
   const nameOf = (id) => names.get(id) ?? shortName(id, view.project, view.separator);
-  for (const e of view.edges) {
-    const key = edgeKey(e.source, e.target);
-    const route = routes[key];
-    if (!route || (exporting && quiet.has(key))) continue;
-    const marks = exporting ? "" : classes(quiet.has(key) && "quiet", key === opts.open && "selected");
-    parts.push(drawEdge(e, route, opts.weighted, exporting, nameOf, marks));
-  }
-  const scheme = opts.scheme || "none";
+  const keyed = view.edges.map((e) => [e, edgeKey(e.source, e.target)]);
+  const shown = keyed.filter(([, key]) => look.routes[key] && !(exporting && look.quiet.has(key)));
+  return shown.map(([e, key]) => drawEdge(e, look.routes[key], look.weighted, exporting, nameOf, exporting ? "" : edgeMarks(key, look)));
+}
+
+function drawNodes(view, layout, { positions, scheme, palette }, exporting) {
   const keys = classOf(view, scheme);
-  const palette = opts.palette || LIGHT;
-  for (const node of view.nodes) {
+  const paint = exporting ? exportPaint : screenPaint;
+  return view.nodes.filter((node) => layout.nodes[node.id]).map((node) => {
     const size = layout.nodes[node.id];
-    if (!size) continue;
-    const key = keys.get(node.id);
-    const look = exporting ? exportPaint(node, scheme, key) : screenPaint(node, scheme, key, palette);
-    parts.push(drawNode(node, size, positions[node.id] || size, look, exporting, view.edges));
-  }
-  if (!exporting) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(box.x)} ${n(box.y)} ${n(box.w)} ${n(box.h)}">${parts.join("")}</svg>`;
+    return drawNode(node, size, positions[node.id] || size, paint(node, scheme, keys.get(node.id), palette), exporting, view.edges);
+  });
+}
+
+// A file of its own: a size, a font, a white page, and under the drawing how many lines
+// it leaves out and the scheme's legend.
+function standalone(view, { scheme, box, quiet }, drawing) {
   const note = exportNote(view, quiet, box);
   const legend = exportLegend(view, scheme, { ...box, h: box.h + note.height });
   const below = note.height + legend.height;
   const full = { ...box, w: Math.max(box.w, below ? 220 : 0), h: box.h + below };
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(full.x)} ${n(full.y)} ${n(full.w)} ${n(full.h)}" width="${n(full.w)}" height="${n(full.h)}" font-family="Helvetica, Arial, sans-serif">`
-    + `<rect x="${n(full.x)}" y="${n(full.y)}" width="${n(full.w)}" height="${n(full.h)}" fill="#ffffff"/>${parts.join("")}${note.markup}${legend.markup}</svg>`;
+    + `<rect x="${n(full.x)}" y="${n(full.y)}" width="${n(full.w)}" height="${n(full.h)}" fill="#ffffff"/>${drawing}${note.markup}${legend.markup}</svg>`;
+}
+
+// `opts` says what differs from Graphviz's own drawing: `positions`, `routes`, `clusters`
+// and `box` after boxes moved, `weighted` line widths, the colour `scheme` and the theme's
+// `palette`, the edgeKeys of the `quiet` lines, the edgeKey of the line whose panel is
+// `open`, and `mode: "export"` for a file that stands alone.
+export function drawSvg(view, layout, opts = {}) {
+  const asLaidOut = { positions: {}, routes: layout.routes, clusters: layout.clusters, box: { x: 0, y: 0, w: layout.w, h: layout.h }, scheme: "none", palette: LIGHT, quiet: new Set() };
+  const given = Object.fromEntries(Object.entries(opts).filter(([, value]) => value));
+  const look = { ...asLaidOut, ...given };
+  const exporting = look.mode === "export";
+  const { box } = look;
+  const drawing = [
+    ...look.clusters.map((c) => drawCluster(c, exporting)),
+    ...drawEdges(view, look, exporting),
+    ...drawNodes(view, layout, look, exporting),
+  ].join("");
+  if (exporting) return standalone(view, look, drawing);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(box.x)} ${n(box.y)} ${n(box.w)} ${n(box.h)}">${drawing}</svg>`;
 }

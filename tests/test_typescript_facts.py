@@ -125,6 +125,116 @@ def test_a_wrapped_import_is_recorded_whole_not_by_its_first_line(facts):
     )
 
 
+@pytest.fixture
+def read(tmp_path):
+    """The facts of one file, `a.ts`, in a project with a `lib/` and some path aliases."""
+    (tmp_path / "node_modules").symlink_to(TS_SAMPLE / "node_modules")
+    paths = {
+        "lib": ["./lib/index.ts"],
+        "icons": ["./icons.gen"],
+        "@/*": ["./gone/*"],
+        "up/*": ["../*"],
+    }
+    options = {"baseUrl": ".", "ignoreDeprecations": "6.0", "paths": paths}
+    (tmp_path / "tsconfig.json").write_text(
+        json.dumps({"compilerOptions": options, "include": ["a.ts"]})
+    )
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "lib" / "index.ts").write_text("export const x = 1;\n")
+
+    def read(text):
+        (tmp_path / "a.ts").write_text(text)
+        return read_facts(tmp_path, tmp_path / "tsconfig.json")["files"][0]
+
+    return read
+
+
+def kinds(found):
+    return [
+        (i["specifier"], i["resolved"], i["type_only"], i["lazy"], i["dynamic"])
+        for i in found["imports"]
+    ]
+
+
+@requires_typescript
+def test_reads_import_equals_and_re_exports(read):
+    found = read(
+        'import a = require("./lib");\n'
+        'import type b = require("./lib");\n'
+        "import c = require(name);\n"
+        "import d = Some.Name;\n"
+        'export { x } from "./lib";\n'
+        'export type { y } from "./lib";\n'
+        'export * from "./lib";\n'
+        "const n = 1;\nexport { n };\n"
+    )
+
+    assert kinds(found) == [
+        ("./lib", "lib/index.ts", False, False, False),
+        ("./lib", "lib/index.ts", True, False, False),
+        (None, None, False, False, True),
+        ("./lib", "lib/index.ts", False, False, False),
+        ("./lib", "lib/index.ts", True, False, False),
+        ("./lib", "lib/index.ts", False, False, False),
+    ]
+
+
+@requires_typescript
+def test_calls_are_lazy_when_they_run_later(read):
+    found = read(
+        'require("./lib");\nimport("./lib");\nimport(`./lib`);\nrequire();\n'
+        'function f() { return require("./lib"); }\n'
+        "const g = () => { class C { m() { require(name); } } };\n"
+    )
+
+    assert kinds(found) == [
+        ("./lib", "lib/index.ts", False, False, False),
+        ("./lib", "lib/index.ts", False, True, False),
+        ("./lib", "lib/index.ts", False, True, False),
+        (None, None, False, False, True),
+        ("./lib", "lib/index.ts", False, True, False),
+        (None, None, False, True, True),
+    ]
+
+
+@requires_typescript
+@pytest.mark.parametrize(
+    ("text", "abstract"),
+    [
+        ("export interface A {}\n", True),
+        ("export type A = 1;\n", True),
+        ("type A = 1;\nexport type { A };\n", True),
+        ('export type { A } from "./lib";\n', True),
+        ("export interface A {}\nexport const b = 1;\n", False),
+        ("export interface A {}\nexport default 1;\n", False),
+        ("export interface A {}\nconst b = 1;\nexport { b };\n", False),
+        ('export interface A {}\nexport import b = require("./lib");\n', False),
+        ("namespace N { export const x = 1; }\nexport interface A {}\n", True),
+        ("function f() { abstract class A {} }\nexport const b = f;\n", True),
+        ("interface A {}\n", False),
+        ("", False),
+    ],
+)
+def test_what_a_file_exports_makes_it_abstract(read, text, abstract):
+    assert read(text)["abstract"] is abstract
+
+
+@requires_typescript
+def test_an_unresolved_import_is_an_alias_when_the_tsconfig_leads_it_into_the_repo(read):
+    names = ["lib", "icons", "@/b", "up/b", "@", "left-pad"]
+
+    found = read("".join(f'import "{name}";\n' for name in names))
+
+    assert [(i["specifier"], i["resolved"], i["alias"]) for i in found["imports"]] == [
+        ("lib", "lib/index.ts", False),
+        ("icons", None, True),
+        ("@/b", None, True),
+        ("up/b", None, False),
+        ("@", None, False),
+        ("left-pad", None, False),
+    ]
+
+
 @requires_typescript
 def test_a_pathological_statement_is_truncated(tmp_path):
     (tmp_path / "node_modules").symlink_to(TS_SAMPLE / "node_modules")

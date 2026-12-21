@@ -1,6 +1,6 @@
 // Wording the viewer's modules share, with no DOM: escaping, plurals and numbers,
-// short names inside the project, and the one-line forms of a cycle and of the
-// extraction warnings.
+// short names inside the project, the zones' names, and the one-line forms of a cycle
+// and of the extraction warnings.
 
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
@@ -54,6 +54,8 @@ export function warningSummary(warnings) {
     .map((kind) => plural(byKind[kind], WARNING_LABELS[kind] || kind.replace(/_/g, " ")))
     .join(" · ");
 }
+
+export const ZONE_NAMES = { main_sequence: "main sequence", pain: "zone of pain", useless: "zone of uselessness", isolated: "no dependencies", external: "third-party" };
 
 const GRAMMARS = { ts: "typescript", tsx: "typescript", mts: "typescript", cts: "typescript", js: "javascript", jsx: "javascript", mjs: "javascript", cjs: "javascript" };
 

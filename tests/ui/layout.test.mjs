@@ -502,3 +502,7 @@ test("no two counts of an opened view touch", async () => {
   const counts = edges.map((e) => [edgeKey(e.source, e.target), routes[edgeKey(e.source, e.target)].label, e.count]);
   counts.forEach(([key, at, n], i) => counts.slice(i + 1).forEach(([other, there, m]) => assert.ok(!meet(at, n, there, m), `the counts of ${key} and ${other} touch`)));
 });
+
+test("a view with no boxes is as big as Graphviz says, and 4 pt around it", () => {
+  assert.deepEqual(extent({ nodes: {}, w: 8, h: 9 }, {}, {}, []), { x: -4, y: -4, w: 16, h: 17 });
+});

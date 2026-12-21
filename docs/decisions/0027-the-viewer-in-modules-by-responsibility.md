@@ -6,7 +6,9 @@ The pizzeria this names became `examples/shop` (ADR 0030).
 
 ## Status
 
-Accepted. No requirement changes; the viewer behaves as before.
+Accepted. No requirement changes; the viewer behaves as before. Amended by ADR 0041: what
+the panel, the drawer, the bars and the hover cards say is made in modules of its own, and
+the page modules have tests.
 
 ## Context
 
