@@ -1,0 +1,7 @@
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "hosted/Dockerfile"
+watchPatterns = ["/src/**", "/hosted/**", "/pyproject.toml"]
+
+[deploy]
+healthcheckPath = "/-/health"

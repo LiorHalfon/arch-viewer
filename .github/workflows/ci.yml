@@ -73,6 +73,14 @@ jobs:
       - name: The service passes its own rules
         run: uv run archview check
 
+  # The hosted viewer's image, run the way Railway runs it: a root-owned volume, no network.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image and run it
+        run: bash hosted/scripts/check_image.sh
+
   # The one-step ways in, used as another repo would (ADR 0036). The plugin's hook is
   # covered by tests/test_one_step_setup.py.
   one-step:

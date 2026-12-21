@@ -45,3 +45,20 @@ uv run pytest --cov
 GitHub. It uses Playwright's own Chromium if it is installed, else the installed Chrome,
 else it skips. `HOSTED_REQUIRE_BROWSER=1` turns that skip into a failure; CI sets it.
 To install Chromium: `uv run playwright install chromium`.
+
+## The image
+
+`hosted/Dockerfile` builds the service. Build from the repo's top, since it installs
+archview from the folder above `hosted/`:
+
+```
+docker build -f hosted/Dockerfile .
+```
+
+`hosted/Dockerfile.dockerignore` keeps everything but the package's sources out of the
+build. The container starts as root only to give `/data` to the user `app`, then runs the
+service as `app`. `bash hosted/scripts/check_image.sh` builds the image and runs it with a
+root-owned volume and no network; CI runs it as the `image` job.
+
+On Railway, set the service's config path to `hosted/railway.toml` (Railway reads
+`railway.toml` from the repo's top by default), and mount the volume at `/data`.
