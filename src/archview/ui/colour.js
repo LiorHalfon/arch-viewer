@@ -82,9 +82,12 @@ export function classOf(view, scheme) {
   return new Map();
 }
 
+/** @typedef {Class & { count: number }} LegendRow  a class of the scheme, and how many boxes are in it */
+
 /**
  * @param {View} view
  * @param {string} scheme
+ * @returns {LegendRow[]}
  */
 export function legendRows(view, scheme) {
   /** @type {Map<string, number>} */

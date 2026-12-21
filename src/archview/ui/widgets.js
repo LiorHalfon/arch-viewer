@@ -2,6 +2,7 @@
 
 /** @import { View, ViewEdge, ViewNode } from "./types" */
 /** @import { Entry } from "./find.js" */
+/** @import { LegendRow } from "./colour.js" */
 
 /** @typedef {{ left: number, right: number, top: number }} Anchor  where a card goes beside, in page pixels */
 
@@ -297,7 +298,7 @@ export function renderMetricsPanel(body, view, threshold, { onHoverBox, onClickB
  * @param {View} view
  * @param {string} scheme
  * @param {{ picked?: string | null, onScheme?: (scheme: string) => void,
- *   onPick?: (row: ReturnType<typeof legendRows>[number]) => void, onExplain?: () => void }} [handlers]
+ *   onPick?: (row: LegendRow) => void, onExplain?: () => void }} [handlers]
  */
 export function renderLegend(el, view, scheme, { picked = null, onScheme, onPick, onExplain } = {}) {
   const lines = () => /** @type {HTMLDetailsElement | null} */ (el.querySelector("details.lines"));

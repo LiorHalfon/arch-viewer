@@ -38,6 +38,7 @@ import { esc, messageOf } from "./text.js";
 import { bindButtons, bindMenuClosing, bindMenus, legend, notes, rulesButton } from "./toolbar.js";
 import { poll, reanalyze, show } from "./view.js";
 
+/** @type {Record<string, () => void>} */
 const ACTIONS = {
   close: () => {
     if (!$("keys-help").hidden) return toggleHelp(false);
@@ -58,7 +59,8 @@ const ACTIONS = {
 // Where a key lands (keys.js): a text field keeps every key, a control keeps Space.
 const TEXT = "input:not([type=checkbox], [type=radio], [type=button]), textarea, select, [contenteditable]";
 const CONTROL = "button, summary, a[href], input, [tabindex]";
-const focusOf = (el) => (el.matches?.(TEXT) ? "text" : el.matches?.(CONTROL) ? "control" : "page");
+/** @param {Partial<Element> | null} el the key's target: an element, or the window or the document */
+const focusOf = (el) => (el?.matches?.(TEXT) ? "text" : el?.matches?.(CONTROL) ? "control" : "page");
 
 function bindKeys() {
   addEventListener("keydown", (e) => {
@@ -80,7 +82,8 @@ function bind() {
   bindStage();
   bindButtons({ onReanalyze: reanalyze });
   bindPanel();
-  bindMenus({ onFilter: () => show(state.root, state.package, { refit: true }) });
+  // Before the first view there is nothing to show again: it reads the filters as it loads.
+  bindMenus({ onFilter: () => { if (state.root) show(state.root, state.package, { refit: true }); } });
   bindBackground();
   bindMenuClosing();
   bindHash();

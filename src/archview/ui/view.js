@@ -17,6 +17,11 @@ import { esc, messageOf, plural } from "./text.js";
 import { legend, notes, rulesButton, stats } from "./toolbar.js";
 
 // The view of a place, or null with the reason on the stage.
+/**
+ * @param {string} root
+ * @param {string | null} pkg
+ * @returns {Promise<View | null>}
+ */
 async function viewOf(root, pkg) {
   try {
     return await loadView(root, pkg);
@@ -27,7 +32,11 @@ async function viewOf(root, pkg) {
 }
 
 // Makes a place the one on screen. A pinned focus belongs to the place it was pinned in.
-/** @param {View} view */
+/**
+ * @param {string} root
+ * @param {string | null} pkg
+ * @param {View} view
+ */
 function enter(root, pkg, view) {
   if (state.root !== root || state.package !== pkg) state.sticky = null;
   state.root = root;
@@ -40,14 +49,16 @@ function enter(root, pkg, view) {
 // snapshot's note stays too, so its links can show what it talks about, and so does
 // the plan, which a change to it shows again. Any other panel closes, unless
 // `keepPanel`. Gives what to open again once the view is drawn.
+/** @param {boolean} keepPanel */
 function keptOpen(keepPanel) {
-  const again = [state.metricsPanel && openMetricsPanel, state.planOpen && openPlan].filter(Boolean);
+  const again = [state.metricsPanel && openMetricsPanel, state.planOpen && openPlan].filter((open) => typeof open === "function");
   if (!keepPanel && !again.length && !state.aboutOpen) closePanel();
   return again;
 }
 
 // The zoom and position the place had, or fitted; then the focus that is still pinned,
 // and the box quick find picked.
+/** @param {{ zoom: number, at: { x: number, y: number } } | undefined} place */
 function settle(place) {
   setZoom(place ? place.zoom : fitZoom());
   frame(place ? place.at : homeAt());
@@ -58,6 +69,11 @@ function settle(place) {
   }
 }
 
+/**
+ * @param {string} root
+ * @param {string | null} [pkg]
+ * @param {{ keepPanel?: boolean, refit?: boolean }} [options]
+ */
 export async function show(root, pkg = state.package, { keepPanel = false, refit = false } = {}) {
   const key = placeKey(pkg, root);
   if (refit) state.places.delete(key);
@@ -83,6 +99,10 @@ export async function show(root, pkg = state.package, { keepPanel = false, refit
 
 // ---------- reanalysis (V9) ----------
 
+/**
+ * @param {ProjectSummary} summary
+ * @param {string} message
+ */
 async function refresh(summary, message) {
   state.project = summary;
   state.isWorkspace = !!summary.workspace;

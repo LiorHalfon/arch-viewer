@@ -41,6 +41,10 @@
     "src/archview/ui/stage.js",
     "src/archview/ui/diagram.js",
     "src/archview/ui/files.js",
-    "src/archview/ui/report.js"
+    "src/archview/ui/report.js",
+    "src/archview/ui/planpanel.js",
+    "src/archview/ui/toolbar.js",
+    "src/archview/ui/view.js",
+    "src/archview/ui/app.js"
   ]
 }
