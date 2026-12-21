@@ -1,6 +1,7 @@
 import asyncio
 import gzip
 import json
+import os
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -636,3 +637,20 @@ def test_no_redirect_takes_its_address_from_the_host_header(site: Site):
         assert "evil.example" not in response.headers.get("location", ""), address
         if "location" in response.headers:
             assert response.headers["location"].startswith("/"), address
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can write anywhere")
+def test_a_read_only_repo_folder_still_serves_the_viewer(site: Site, caplog):
+    site.save(UVICORN)
+    folder = site.store.path(saved_for(UVICORN)).parent
+    folder.chmod(0o555)
+    try:
+        for _ in range(2):
+            response = site.client.get("/encode/uvicorn")
+            assert response.status_code == 200
+            assert 'name="archview-hosted"' in response.text
+            assert response.headers["content-security-policy"] == POLICY
+    finally:
+        folder.chmod(0o755)
+    assert len(caplog.records) == 1  # logged once
+    assert "uvicorn" not in caplog.text.lower()

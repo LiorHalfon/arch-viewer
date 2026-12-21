@@ -1,6 +1,7 @@
 """Saved maps and counts on disk: `<owner>/<name>/repo.json` and one gzipped map per package."""
 
 import json
+import logging
 import os
 import shutil
 import tempfile
@@ -12,6 +13,8 @@ from pathlib import Path
 from typing import Any
 
 from archview_hosted.names import Ask, Repo
+
+log = logging.getLogger(__name__)
 
 FORMAT = 1
 _COUNTS = "counts.json"
@@ -44,6 +47,7 @@ class Store:
         self._limit = limit
         self._clock = clock
         self._lock = threading.RLock()
+        self._warned = False
 
     @property
     def limit(self) -> int:
@@ -83,11 +87,18 @@ class Store:
             return now
 
     def opened(self, repo: Repo) -> None:
-        with self._lock:
-            info = self._read(repo) or _fresh(repo)
-            info["opens"] += 1
-            info["last_opened"] = self._clock()
-            self._write_info(repo, info)
+        """Count a page open. A disk that will not write must not stop the page: the failure
+        is logged once, without the name."""
+        try:
+            with self._lock:
+                info = self._read(repo) or _fresh(repo)
+                info["opens"] += 1
+                info["last_opened"] = self._clock()
+                self._write_info(repo, info)
+        except OSError as error:
+            if not self._warned:
+                self._warned = True
+                log.warning("a page open could not be counted: %s", error.strerror or "disk error")
 
     def count(self, repo: Repo | None, outcome: str) -> None:
         """Count an outcome. With no repo, only the outcome is kept, never a name."""
@@ -267,6 +278,10 @@ def _saved(info: dict[str, Any], package: str | None) -> Saved | None:
 def _write(path: Path, data: bytes) -> None:
     """Write beside the final name, then move into place, so a reader never sees half."""
     handle, temp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-")
-    with os.fdopen(handle, "wb") as file:
-        file.write(data)
-    os.replace(temp, path)
+    try:
+        with os.fdopen(handle, "wb") as file:
+            file.write(data)
+        os.replace(temp, path)
+    except BaseException:
+        Path(temp).unlink(missing_ok=True)
+        raise

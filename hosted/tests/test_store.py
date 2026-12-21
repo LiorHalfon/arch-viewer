@@ -1,5 +1,6 @@
 import gzip
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -250,3 +251,59 @@ def test_a_repo_tried_but_never_opened_counts(store: Store):
     assert summary["opened"] == 2
     assert summary["reasons"] == {"too_large": 1}
     assert summary["with_map"] == 0
+
+
+def test_a_failed_write_leaves_no_temp_file(tmp_path: Path, store: Store, monkeypatch):
+    store.put(saved(), b"x", default=True)
+    before = names(tmp_path)
+
+    def broken(source: object, target: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr("archview_hosted.store.os.replace", broken)
+    with pytest.raises(OSError):
+        store.put(saved(boxes=9), b"yy", default=True)
+
+    assert names(tmp_path) == before
+    assert not [name for name in names(tmp_path) if ".tmp-" in name]
+
+
+def test_a_failed_write_of_the_bytes_leaves_no_temp_file(tmp_path: Path, monkeypatch):
+    from archview_hosted import store as store_module
+
+    class Full:
+        def __enter__(self) -> "Full":
+            return self
+
+        def __exit__(self, *error: object) -> None:
+            pass
+
+        def write(self, data: bytes) -> None:
+            raise OSError("disk full")
+
+    monkeypatch.setattr(store_module.os, "fdopen", lambda handle, mode: _close(handle) or Full())
+    with pytest.raises(OSError):
+        store_module._write(tmp_path / "x.json", b"data")
+
+    assert names(tmp_path) == []
+
+
+def _close(handle: int) -> None:
+    os.close(handle)
+
+
+def test_opened_survives_a_disk_that_will_not_write(store: Store, monkeypatch, caplog):
+    def broken(self: Store, repo: Repo, info: dict) -> None:
+        raise OSError("read-only file system")
+
+    monkeypatch.setattr(Store, "_write_info", broken)
+
+    store.opened(REPO)
+    store.opened(REPO)
+
+    assert len(caplog.records) == 1
+    assert "uvicorn" not in caplog.text.lower()
+
+
+def test_the_limit_is_what_the_store_was_given(tmp_path: Path):
+    assert Store(tmp_path, limit=7).limit == 7
