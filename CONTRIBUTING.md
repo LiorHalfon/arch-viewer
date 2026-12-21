@@ -11,14 +11,14 @@ expected and what you got. For a wrong dependency or a missing one, the output o
 
 ## Setting up
 
-You need [uv](https://docs.astral.sh/uv/), and Node 20+ for the viewer's tests and for
-TypeScript.
+You need [uv](https://docs.astral.sh/uv/), and Node for the viewer's tests and for
+TypeScript: 22.22+, 24.15+ or 26+.
 
 ```bash
 git clone https://github.com/LiorHalfon/arch-viewer && cd arch-viewer
 uv sync
 npm ci --prefix tests/fixtures/ts-sample   # once, for the TypeScript tests
-npm ci                                     # once, for ESLint
+npm ci                                     # once, for ESLint and the viewer's tests
 ```
 
 ## The checks a pull request has to pass
@@ -30,11 +30,22 @@ uv run ruff format --check && uv run ruff check   # formatting and lint
 npm run lint:js                                   # ESLint on the viewer's JavaScript, zero warnings
 uv run mypy                                       # types
 uv run pytest --cov                               # tests, coverage at least 95%
+uv run scripts/crap.py                            # after the tests: no function over 8 CRAP
 uv run archview check                             # archview's own architecture rules
 ```
 
-`node --test "tests/ui/*.test.mjs"` runs the viewer's JavaScript tests alone; pytest runs
-them too.
+CRAP is complexity and missing coverage in one number per function, in Python
+([ADR 0038](docs/decisions/0038-no-function-scores-over-8-crap.md)) and in JavaScript
+([ADR 0041](docs/decisions/0041-no-javascript-function-scores-over-8-crap.md)). When a
+function is over 8, the check says whether to split it or to test it.
+
+`node --test "tests/ui/**/*.test.mjs"` runs the viewer's JavaScript tests alone; pytest runs
+them too. The `viewer-*` ones open the real page in jsdom (`tests/ui/page.mjs`).
+
+## A change to the viewer
+
+A pull request that changes what the viewer shows has before and after screenshots in
+its description, not in git.
 
 ## How the code is organised
 

@@ -1,7 +1,10 @@
 """Qualified names in one package's rules: `core.ports` names a part of `core` (#17)."""
 
+from dataclasses import replace
+
 import pytest
 
+from archview.model.graph import Import, Node
 from archview.rules.check import check
 from archview.rules.config import Config, ConfigError, Forbidden
 from archview.rules.scopes import check_scope
@@ -148,8 +151,6 @@ def test_a_qualified_forbidden_source_fires_only_for_imports_from_that_subtree()
     ],
 )
 def test_a_qualified_name_that_places_nowhere_is_a_config_error(config, where, name):
-    from dataclasses import replace
-
     with pytest.raises(ConfigError) as error:
         check(model(PORTS, DESK), replace(config, path="archview.toml"))
 
@@ -219,3 +220,137 @@ def test_layers_take_qualified_names():
     assert kinds(report) == [("forbidden", ("core.desk", "plugin"), 1)]
     assert report.problems[0].rule == "archview.layers"
     assert not [m for m in notices(report) if "has no modules" in m]
+
+
+# ---------- both ends in one component (ADR 0037) ----------
+
+INSIDE = ("app.core.desk.cast", "app.core.ports.port")
+
+
+@pytest.mark.parametrize(
+    ("source", "target"),
+    [
+        ("core.desk", "core.ports"),
+        ("core.desk.cast", "core.desk"),
+        ("core.desk", "core"),
+        ("core", "core.ports"),
+        ("core", "core"),
+    ],
+)
+def test_a_forbidden_rule_inside_one_component_is_a_config_error(source, target):
+    """`check` drops an import inside a component, so the rule would never fire."""
+    config = Config(forbidden=(Forbidden(source, target),), path="archview.toml")
+
+    with pytest.raises(ConfigError) as error:
+        check(model(INSIDE, PORTS), config)
+
+    message = str(error.value)
+    assert message.startswith("archview.toml: [[archview.forbidden]] ")
+    assert f"from = {source!r}, to = {target!r}" in message
+    assert "both ends are in core" in message
+    assert "a rules file inside core" in message
+
+
+@pytest.mark.parametrize("key", ["layers", "independent"])
+def test_layers_and_independent_inside_one_component_are_a_config_error(key):
+    """The message names the list: there is no `from` or `to` in the file to look for."""
+    lists = {
+        "layers": {"layers": (("core.ports",), ("core.desk",))},
+        "independent": {"independent": (("core.ports", "core.desk"),)},
+    }
+
+    with pytest.raises(ConfigError) as error:
+        check(model(INSIDE), Config(**lists[key]))
+
+    message = str(error.value)
+    assert message.startswith(f"[archview.{key}] ")
+    assert "'core.desk'" in message and "'core.ports'" in message
+    assert "both ends are in core" in message
+
+
+def test_a_component_listed_twice_in_layers_is_no_rule_against_itself():
+    config = Config(layers=(("plugin",), ("core",), ("core",)))
+
+    assert check(model(PORTS), config).problems == ()
+
+
+def test_a_rule_from_an_unknown_name_to_itself_still_says_the_name_is_unknown():
+    """The typo is the thing to fix, and there is no component to put a rules file in."""
+    report = check(model(INSIDE), Config(forbidden=(Forbidden("ghost", "ghost"),)))
+
+    assert "[archview.forbidden] names 'ghost', which has no modules" in notices(report)
+
+
+def test_a_nested_rules_file_takes_the_rule_its_parent_refuses():
+    """What the message tells the reader to do has to work."""
+    config = Config(forbidden=(Forbidden("desk", "ports"),))
+
+    report = check_scope(model(INSIDE, PORTS), "app.core", config)
+
+    assert kinds(report) == [("forbidden", ("desk", "ports"), 1)]
+
+
+def test_a_nested_rules_file_refuses_a_rule_inside_one_of_its_own_children():
+    config = Config(forbidden=(Forbidden("core.desk", "core.ports"),), path="svc/archview.toml")
+    m = model(("app.svc.core.desk.cast", "app.svc.core.ports.port"))
+
+    with pytest.raises(ConfigError, match=r"^svc/archview\.toml: .*both ends are in core"):
+        check_scope(m, "app.svc", config)
+
+
+def test_the_wildcard_source_leaves_out_the_component_the_target_is_part_of():
+    """`*` is every other component: `core` may use its own parts."""
+    config = Config(forbidden=(Forbidden("*", "core.ports"),))
+
+    assert kinds(check(model(INSIDE, PORTS), config)) == [
+        ("forbidden", ("plugin", "core.ports"), 1)
+    ]
+
+
+def test_a_component_may_share_its_name_with_the_outside_package_it_wraps():
+    """`to` is the package there, so the rule can fire and is kept."""
+    m = model(("app.plugin.language", "app.openai.types"))
+    m = replace(
+        m,
+        nodes=(*m.nodes, Node("openai", None, "external")),
+        imports=(
+            *m.imports,
+            Import("app.openai.types", "openai", "app/openai/types.py", 1, "import openai"),
+        ),
+    )
+
+    report = check(m, Config(forbidden=(Forbidden("openai.types", "openai"),)))
+
+    assert kinds(report) == [("forbidden", ("openai.types", "openai"), 1)]
+
+
+def test_a_nested_file_knows_the_outside_packages_the_rest_of_the_project_imports():
+    """Here the wrapper keeps the ban: only code outside the scope imports the package."""
+    m = model(("app.svc.plugin.language", "app.svc.openai.types"), ("app.other.x", "app.svc.core"))
+    m = replace(
+        m,
+        nodes=(*m.nodes, Node("openai", None, "external")),
+        imports=(*m.imports, Import("app.other.x", "openai", "app/other/x.py", 2, "import openai")),
+    )
+
+    report = check_scope(m, "app.svc", Config(forbidden=(Forbidden("openai.types", "openai"),)))
+
+    assert report.problems == ()
+
+
+def test_a_component_granted_a_part_of_itself_is_a_config_error():
+    """It reads as a limit on what `core` may import in `core`, and limits nothing."""
+    config = Config(allowed={"core": ("core.ports",)}, path="archview.toml")
+
+    with pytest.raises(ConfigError) as error:
+        check(model(INSIDE), config)
+
+    message = str(error.value)
+    assert message.startswith("archview.toml: [archview.allowed.core] ")
+    assert "'core.ports'" in message
+    assert "a rules file inside core" in message
+
+
+def test_a_component_granted_itself_whole_still_passes():
+    """It limits nothing and does not look as if it did."""
+    assert check(model(INSIDE), Config(allowed={"core": ("core",)})).problems == ()

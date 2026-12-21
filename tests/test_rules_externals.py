@@ -5,9 +5,10 @@ from __future__ import annotations
 import pytest
 
 from archview.model.graph import Import, Model, Node
-from archview.rules.check import check, component_edges
+from archview.rules.check import check
 from archview.rules.components import ComponentMap
 from archview.rules.config import Config, ConfigError, Exemption, Forbidden
+from archview.rules.edges import component_edges
 from tests.builders import model_with_external
 
 
@@ -132,7 +133,7 @@ def test_an_externals_key_that_is_not_a_component_warns():
 
 def test_an_allowed_target_naming_an_outside_package_warns():
     """`[archview.allowed]` is only ever consulted for `edges.internal` pairs, where
-    both sides are components (`_rule_problems`); naming an outside package there is a
+    both sides are components (`rule_problems`); naming an outside package there is a
     rule that can never fire, and used to be silent because the `known` set the
     `allowed` loop checked against was widened (for `forbidden`/`*`) to include
     externals (a review fix)."""

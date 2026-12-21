@@ -9,8 +9,8 @@ cd ~/git/some-repo && archview .                 # opens the viewer (same as `ar
 
 archview is on PyPI as `arch-viewer` (ADR 0029); the command is `archview`, or
 `arch-viewer`, which is the same. To run it without installing, `uvx arch-viewer check`.
-To stay on one minor line, ask for it: `uv tool install 'arch-viewer~=0.9.0'` is the
-newest 0.9.x. To move to a newer release:
+To stay on one minor line, ask for it: `uv tool install 'arch-viewer~=0.10.0'` is the
+newest 0.10.x. To move to a newer release:
 
 ```bash
 uv tool upgrade arch-viewer
@@ -19,7 +19,7 @@ uvx arch-viewer@latest check
 
 The latest from main, before it is released, installs from GitHub:
 `uv tool install git+https://github.com/LiorHalfon/arch-viewer`. Each release also moves
-the git tags `latest` and `v0.9` (the newest 0.9.x), for `...arch-viewer@latest`.
+the git tags `latest` and `v0.10` (the newest 0.10.x), for `...arch-viewer@latest`.
 
 If you installed archview from GitHub before it was on PyPI, that tool is called
 `archview` and owns the `archview` command; remove it first with
@@ -356,13 +356,16 @@ package's model alone (ADR 0011). `[[archview.forbidden]]` can target one too, a
 rule is enforced whether or not `[archview.externals]` declares anything. `from`
 always names a component (or `"*"`); an outside name there is a `ConfigError`, since
 nothing archview can see imports *out of* a third-party package. Naming a stdlib
-module in `to` is a separate `ConfigError` at load time, since the extractor already
-drops stdlib imports from the graph and such a rule could never fire; that check is
+module in `to` is a separate `ConfigError`, since the extractor already drops stdlib
+imports from the graph and such a rule could never fire. A component of your own with a
+stdlib module's name is not refused: with `app/queue.py` in the project, `to = "queue"`
+means that component, and so does a part of it, `to = "queue.worker"`. The check is
 skipped for a repo that has declared `language = "typescript"` or a `tsconfig`, since
 npm has packages named `queue` or `string` that collide with Python stdlib module
-names. `archview init --externals` writes `[archview.externals]` from today's
-imports, the same freeze-then-delete starting point `init` already gives
-`[archview.allowed]`; a plain `archview init` leaves the table out.
+names. `[archview.externals]` names only packages outside the project, so there a stdlib
+name is refused even when a component has it too. `archview init --externals` writes
+`[archview.externals]` from today's imports, the same freeze-then-delete starting point
+`init` already gives `[archview.allowed]`; a plain `archview init` leaves the table out.
 
 `type_checking_imports` defaults to `"include"`: a type-only import (`if
 TYPE_CHECKING:` in Python, `import type` in TypeScript) is checked exactly like a
@@ -454,6 +457,13 @@ to   = "openai"
   In Python every dotted name in these places is read as qualified, since an outside
   name is always the top-level package. In TypeScript a dotted name is qualified only
   when it starts with a component, so an npm name like `chart.js` stays an outside name.
+- A rule checks the imports between components, so one with both ends in the same component
+  is a `ConfigError` too: `core.desk` to `core.ports` in `forbidden`, `layers` or
+  `independent`, or `core = ["core.ports"]` in `allowed`. Put it in a rules file inside
+  `core`, as `desk` to `ports` (*Rules inside a sub-package*, below). A `to` that is also a
+  package outside the project means that package, and is fine. See ADR 0037.
+- `from = "*"` is every other component. With `to = "core.desk"`, `core` may still use its
+  own `desk`.
 - The same names work in a nested rules file, relative to its own package, and in
   `layers` and `independent`.
 
@@ -648,7 +658,9 @@ package, a dot, and one of that package's components, the same names `public` us
 In TypeScript a component is a directory or a file below the package's source root,
 written with a dot after the package: `core.ports`, `core.index.ts`. A qualified name
 whose package or component does not exist, in `allowed` or in `forbidden`, stops the
-check with exit 2. A plain name in `forbidden` that is not a package gets an
+check with exit 2. So does a rule with both ends in one package (`core.ports` to
+`core.model`), which belongs in that package's own rules file (ADR 0037).
+A plain name in `forbidden` that is not a package gets an
 `unknown_component` notice, since the rules between packages only see imports between
 them.
 
@@ -766,8 +778,8 @@ How it works:
   gets an `unchecked_rules_file` notice instead of being ignored. So does a nested file
   in a workspace member that has no rules file of its own, because nothing checks inside
   that member. That notice is in the `between packages` section.
-- `serve` draws a scope's failing imports in red when you drill into it and lists its
-  problems in the check panel. `--watch` reloads when a nested file changes.
+- `serve` draws a scope's failing imports as dashed orange lines when you drill into it
+  and lists its problems in the check panel. `--watch` reloads when a nested file changes.
 
 Not covered: limiting, in the nested file, which modules in the rest of the project
 its components may import (the root file can, with qualified names), `archview metrics`
@@ -839,6 +851,14 @@ In the viewer:
   with the middle button. **?** lists every shortcut.
 - **The side panel** (source, details, rules, cycles) resizes from its left edge, and
   the browser keeps the width; double-click the edge for the default.
+- **Red lines** are the imports that go against the flow. When boxes import each other in
+  a circle, archview looks for an order that leaves few imports going up, and only those
+  are red, or dashed orange when they also break a rule. The boxes of a cycle have red
+  names.
+- **Hidden lines.** A view of more than 30 lines hides each one that a longer chain of
+  imports already makes. It always draws red lines, broken rules and what a plan changes.
+  Point at a box to see all of its lines. The header says how many are hidden: click that,
+  or View → Show every line, to draw them all.
 - **The cycle count** at the top (or a cycle in the list below the diagram) opens a
   panel that breaks each cycle into its loops, shortest first, with the imports along
   each one. Hover a loop to light it up on the diagram, click to keep it lit, or
@@ -847,7 +867,8 @@ In the viewer:
   blue and what imports it violet, and shows its numbers in a card.
 - **`/`** finds any package or module by name and opens the level that draws it.
 - **Export → SVG or PNG** saves the view as you see it: your layout and colours, in
-  light colours, with a legend.
+  light colours, with a legend. When lines are hidden, the picture says how many.
+  **Mermaid and DOT** always list every line.
 
 ## Planning with an agent
 
@@ -879,8 +900,9 @@ package. Then:
    code and the plan both lack is refused with the file and line (exit 2).
 3. `archview . --plan /tmp/plan-billing.toml` (or `archview serve --plan ...`) opens
    the viewer with the plan drawn: planned boxes purple with a dashed outline, planned
-   lines purple and dashed, a planned line that breaks a rule orange, removed lines
-   faded and struck through. Reanalyze, or `--watch`, reads the plan again.
+   lines purple and dashed, a planned line that breaks a rule orange, one that only closes
+   a loop red, removed lines faded and struck through. Reanalyze, or `--watch`, reads the
+   plan again.
 4. The agent waits for your OK. You can try changes in the **Plan** panel: add a box in
    the package on screen or a line between two boxes. Those live only in the page's
    link (copy it to send it back to the agent), never in the repo or the browser's

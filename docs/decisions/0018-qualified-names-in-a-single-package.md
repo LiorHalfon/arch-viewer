@@ -7,7 +7,8 @@ Date: 2026-10-10 (0.5.1)
 Accepted. Fixes GitHub issue #17. Builds on ADR 0013 (a workspace's qualified grant)
 and ADR 0016 (rules files inside sub-packages). Amended by ADR 0020 (0.6.0): workspace
 `forbidden` rules take qualified names too, closing GitHub issue #19. ADR 0021
-(0.6.0) answers the `externals` question below with a nested rules file instead.
+(0.6.0) answers the `externals` question below with a nested rules file instead. Amended by
+ADR 0037: a rule with both ends in one component is refused.
 
 ## Context
 

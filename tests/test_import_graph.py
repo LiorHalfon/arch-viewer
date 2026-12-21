@@ -92,11 +92,22 @@ def test_a_file_that_is_not_valid_python_is_left_out(tmp_path):
         (b'x = 1\r\n\r\ny = "\xe9"\r\n', 3, 'y = "\N{REPLACEMENT CHARACTER}"'),
         (b"\n# -*- coding: nonsense -*-\n", 2, "# -*- coding: nonsense -*-"),
         (b'# coding: ascii\nx = "\xc3\xa9"\n', 1, "# coding: ascii"),
+        (b"# coding: zlib\nx = 1\n", 1, "# coding: zlib"),
+        (b"\n# coding: undefined\n", 2, "# coding: undefined"),
+        (b'# coding: unicode_escape\nx = "\\ud800"\n', 1, "# coding: unicode_escape"),
     ],
-    ids=["comment", "string", "no such encoding", "wrong encoding"],
+    ids=[
+        "comment",
+        "string",
+        "no such encoding",
+        "wrong encoding",
+        "not a text encoding",
+        "an encoding that always fails",
+        "text that UTF-8 cannot hold",
+    ],
 )
 def test_a_file_nobody_can_decode_is_left_out(tmp_path, capfd, text, line, quoted):
-    """grimp panics on one, in Rust, which prints its own report straight to stderr."""
+    """grimp stops on one. Up to 3.17 its Rust also printed a report of its own to stderr."""
     bad = write(app(tmp_path), "app/old.py", text)
 
     assert unread(tmp_path) == (
@@ -235,7 +246,7 @@ def test_files_are_copied_where_links_are_not_allowed(tmp_path, monkeypatch):
     ["cp1252", "cp1255", "iso-8859-1", "iso_8859-1", "latin1", "latin-1", "Latin-1", "cp437"],
 )
 def test_a_file_in_another_encoding_is_read(tmp_path, capfd, name):
-    """grimp knows some of these names and panics on the others."""
+    """grimp knows some of these names and stops on the others."""
     source = f"# -*- coding: {name} -*-\n".encode() + b'x = "\xe9"\nfrom app import b\n'
     write(app(tmp_path), "app/old.py", source)
 
@@ -268,6 +279,23 @@ def test_a_coding_line_python_does_not_read_as_one_is_read_all_the_same(tmp_path
     assert graph.find_modules_directly_imported_by("app.old") == {"app.b"}
 
 
+# ---------- imports that lead nowhere ----------
+
+
+@pytest.mark.parametrize("dots", ["..", "...", "....", "....other"])
+def test_a_relative_import_that_climbs_out_of_the_package_costs_only_itself(tmp_path, capfd, dots):
+    """Python refuses one too. Up to 3.20 grimp drew an outside package with no name for
+    two dots, and panicked on more without naming the file."""
+    write(app(tmp_path), "app/a.py", f"from {dots} import x\nfrom app import b\n")
+
+    graph, left_out = import_graph({"app": tmp_path})
+
+    assert left_out == ()
+    assert graph.modules == {"app", "app.a", "app.b"}
+    assert graph.find_modules_directly_imported_by("app.a") == {"app.b"}
+    assert capfd.readouterr().err == ""
+
+
 # ---------- files that never matter, and everything else ----------
 
 
@@ -279,10 +307,19 @@ def test_files_grimp_never_reads_do_not_matter(tmp_path):
     assert modules(tmp_path, "app") == {"app", "app.a", "app.b"}
 
 
-def test_anything_else_grimp_stops_on_is_one_sentence(tmp_path):
-    """A relative import that climbs out of the package makes grimp's Rust panic, and a
-    panic is not even an `Exception`."""
-    write(app(tmp_path), "app/a.py", "from .... import x\n")
+class PanicException(BaseException):
+    """What a panic in grimp's Rust raises: not an `Exception`, and no module exports it."""
 
-    with pytest.raises(ExtractionError, match=r"^the imports of app could not be read: .+"):
-        import_graph({"app": tmp_path})
+
+@pytest.mark.parametrize("error", [PanicException("boom"), ValueError("boom")], ids=repr)
+def test_anything_else_grimp_stops_on_is_one_sentence(tmp_path, monkeypatch, error):
+    def stop(*args, **options):
+        raise error
+
+    monkeypatch.setattr("grimp.build_graph", stop)
+
+    with pytest.raises(ExtractionError) as stopped:
+        import_graph({"app": app(tmp_path)})
+
+    name = type(error).__name__
+    assert str(stopped.value) == f"the imports of app could not be read: {name}: boom"

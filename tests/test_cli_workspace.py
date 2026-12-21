@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import shutil
 from pathlib import Path
@@ -10,7 +11,7 @@ import pytest
 
 from archview.cli import main
 from archview.render.workspace import workspace_to_text
-from archview.rules.check import Report, WorkspaceReport
+from archview.rules.report import Report, WorkspaceReport
 from tests.test_golden import check as golden
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -57,6 +58,16 @@ def test_check_at_a_workspace_root_fails_on_a_cross_package_violation(tmp_path, 
 
     assert main(["check", str(root)]) == 1
     assert "plugin -> core" in capsys.readouterr().out
+
+
+def test_the_stop_hook_blocks_on_a_cross_package_violation(tmp_path, capsys, monkeypatch):
+    root = workspace_dir(tmp_path, allowed={"core": (), "plugin": ()})
+    monkeypatch.setattr("sys.stdin", io.StringIO("{}"))
+
+    code = main(["check", "--stop-hook", str(root)])
+
+    assert code == 2
+    assert "plugin -> core" in capsys.readouterr().err
 
 
 def test_the_json_envelope(tmp_path, capsys):
@@ -166,6 +177,23 @@ def test_graph_with_an_unknown_package_fails_clearly(capsys):
 def test_cycles_at_a_workspace_root_finds_none_in_the_fixture(capsys):
     assert main(["cycles", str(FIXTURE)]) == 0
     assert "no cycles under workspace" in capsys.readouterr().out
+
+
+def test_cycles_at_a_workspace_root_follows_a_line_to_a_published_component(tmp_path, capsys):
+    """plugin's import lands on `core.ports`, the component core publishes: the cycle is
+    still core and plugin, with both steps and their imports."""
+    root = workspace_dir(tmp_path, allowed={"core": ("plugin",), "plugin": ("core",)})
+    rules = root / "core" / "archview.toml"
+    roots = 'source_roots = ["src"]'
+    rules.write_text(rules.read_text().replace(roots, roots + '\npublic = ["ports"]'))
+    (root / "core" / "src" / "core" / "uses_plugin.py").write_text("from plugin import Adapter\n")
+
+    code, out = run(capsys, "cycles", str(root))
+
+    assert code == 0
+    assert "core -> plugin -> core" in out
+    assert "src/core/uses_plugin.py:1  from plugin import Adapter" in out
+    assert "src/plugin/adapter.py:8  from core.ports import Port" in out
 
 
 def test_cycles_with_a_package_drills_in(capsys):

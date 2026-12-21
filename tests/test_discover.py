@@ -114,3 +114,7 @@ def test_a_folder_no_import_can_name_is_not_a_package(tmp_path):
 
     assert top_package(tmp_path / "my-repo") is None
     assert top_package(tmp_path / "my-repo" / "app") == tmp_path / "my-repo" / "app"
+
+
+def test_a_folder_that_is_not_there_holds_no_packages(tmp_path):
+    assert find_packages(tmp_path / "gone") == {}

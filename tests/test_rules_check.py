@@ -5,9 +5,10 @@ from dataclasses import replace
 import pytest
 
 from archview.model.graph import Import, Model, Node
-from archview.rules.check import check, component_map
+from archview.rules.check import check
 from archview.rules.components import ComponentMap
 from archview.rules.config import ALL, Config, ConfigError, Exemption, Forbidden
+from archview.rules.edges import component_map
 from archview.rules.init import infer_rules, infer_scope_rules
 from tests.builders import model, model_with_external
 from tests.test_rules_scopes import M as SCOPED
@@ -142,6 +143,26 @@ def test_reports_a_cycle_between_components_and_names_the_thinnest_edge():
     [cycle] = report.problems
     assert (cycle.kind, cycle.components, cycle.count) == ("cycle", ("infra", "services"), 2)
     assert "infra -> services (1 import)" in cycle.hint
+
+
+def test_the_hint_names_the_thinnest_line_that_goes_up():
+    """b -> c is thinner, but cutting it leaves a -> b -> a."""
+    m = model(
+        *[(f"app.a.x{n}", "app.b.y") for n in range(3)],
+        *[(f"app.b.y{n}", "app.a.x") for n in range(4)],
+        ("app.b.z", "app.c.w"),
+        *[(f"app.c.w{n}", "app.a.x") for n in range(4)],
+    )
+    allowed = {"a": ("b",), "b": ("a", "c"), "c": ("a",)}
+
+    [cycle] = check(m, Config(allowed=allowed)).problems
+
+    assert cycle.hint == (
+        "to break the cycle, start with a -> b (3 imports) "
+        "- invert that dependency or move the code."
+    )
+    assert cycle.count == 4  # lines, as before
+    assert len(cycle.imports) == 12
 
 
 def test_cycles_are_reported_but_do_not_fail_when_switched_off():
@@ -379,3 +400,11 @@ def test_uses_the_pyproject_table_name_in_rules():
     report = check(m, Config(table="tool.archview", allowed={"a": (), "b": ()}))
 
     assert report.problems[0].rule == "tool.archview.allowed.a"
+
+
+def test_init_keeps_the_tsconfig_it_read_the_code_with():
+    web = model(("web/a.ts", "web/b.ts"), sep="/")
+
+    text = infer_rules(web, Config(tsconfig="tsconfig.app.json"))
+
+    assert 'tsconfig = "tsconfig.app.json"' in text

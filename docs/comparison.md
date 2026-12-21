@@ -3,8 +3,8 @@
 Checked on 19 December 2026 with archview 0.9.0, tach 0.35.3, import-linter 2.18, Ruff
 0.17.8 and Grimp 3.21. The first four ran on the same small Python package, which has an
 import in the wrong direction, a cycle, a third-party import and a package no rule
-mentions. One thing here is newer than archview 0.9.0 and not on PyPI yet: its rule for
-indirect imports.
+mentions. One thing here came after 0.9.0, in archview 0.10.0: its rule for indirect
+imports.
 
 The archview project wrote this page, so claims about the other tools link to their own
 docs. If one is wrong or out of date, please
@@ -34,7 +34,7 @@ too.
 | | archview | tach | import-linter | Ruff |
 |---|---|---|---|---|
 | Who may import what, and in which direction | Yes: [`allowed`](06-using-archview-in-a-repo.md#rules-reference) lists what each component may import | Yes: [`depends_on` and `cannot_depend_on`](https://docs.gauge.sh/usage/configuration/#modules) per module | Yes: [`forbidden`](https://import-linter.readthedocs.io/en/stable/contract_types/forbidden/) names both sides, [`protected`](https://import-linter.readthedocs.io/en/stable/contract_types/protected/) lists who may import a module | Partly: [`TID251`](https://docs.astral.sh/ruff/rules/banned-api/) names only the banned module. Scope it by folder with a [nested `ruff.toml`](https://docs.astral.sh/ruff/configuration/#config-file-discovery) or [`per-file-ignores`](https://docs.astral.sh/ruff/settings/#lint_per-file-ignores) |
-| Indirect imports (A imports B, B imports C) | Checked in a [`forbidden` rule with `indirect = true`](06-using-archview-in-a-repo.md#forbidding-indirect-imports-too), not in `layers` (newer than 0.9.0) | Not checked | Checked by default in [`forbidden`](https://import-linter.readthedocs.io/en/stable/contract_types/forbidden/), [`layers`](https://import-linter.readthedocs.io/en/stable/contract_types/layers/) and [`independence`](https://import-linter.readthedocs.io/en/stable/contract_types/independence/) | Not checked |
+| Indirect imports (A imports B, B imports C) | Checked in a [`forbidden` rule with `indirect = true`](06-using-archview-in-a-repo.md#forbidding-indirect-imports-too), not in `layers` (since 0.10.0) | Not checked | Checked by default in [`forbidden`](https://import-linter.readthedocs.io/en/stable/contract_types/forbidden/), [`layers`](https://import-linter.readthedocs.io/en/stable/contract_types/layers/) and [`independence`](https://import-linter.readthedocs.io/en/stable/contract_types/independence/) | Not checked |
 | Cycles | Fail by default, between components; `archview init` switches this off if there are cycles already | Fail with [`forbid_circular_dependencies`](https://docs.gauge.sh/usage/configuration/#tachtoml), off by default | Fail with an [`acyclic_siblings`](https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/) contract, which also checks inside each package | No rule ([open request](https://github.com/astral-sh/ruff/issues/2914)) |
 | A new package nobody declared | Fails, once the rules file has an `allowed` table | Passes by default; with [`root_module = "forbid"`](https://docs.gauge.sh/usage/configuration/#the-root-module), imports to and from it fail | Fails in a `layers` contract marked [`exhaustive`](https://import-linter.readthedocs.io/en/stable/contract_types/layers/#exhaustive-contracts); contracts that list modules by name skip it | Bans cover every file, new ones included |
 | Third-party packages | An allow list per component, or a ban | [`tach check-external`](https://docs.gauge.sh/usage/commands/#tach-check-external) checks that each one is declared in `pyproject.toml` or `requirements.txt`; module rules do not cover them | `forbidden` and `protected` can name them | `TID251` bans a package, or one function or class in it |
@@ -45,7 +45,7 @@ too.
 | Output for agents and CI | Text or JSON | Text or JSON | Text; [no JSON option](https://import-linter.readthedocs.io/en/stable/get_started/run/) | [JSON, SARIF, GitHub, GitLab, JUnit and others](https://docs.astral.sh/ruff/settings/#output-format) |
 | Viewer | Local web page: packages, modules and their source, with cycles and broken rules marked | [`tach show`](https://docs.gauge.sh/usage/commands/#tach-show) writes a DOT or Mermaid file locally; `--web` draws the graph [remotely](https://github.com/tach-org/tach#extras) | [Local web page](https://import-linter.readthedocs.io/en/stable/ui/): packages and modules, with the imports to cut to remove cycles; it does not show contracts | None |
 | Licence | MIT | [MIT](https://github.com/tach-org/tach/blob/main/LICENSE) | [BSD 2-Clause](https://github.com/import-linter/import-linter/blob/main/LICENSE) | [MIT](https://github.com/astral-sh/ruff/blob/main/LICENSE) |
-| Releases | [0.9.0](https://pypi.org/project/arch-viewer/) on 19 December 2026; on PyPI since December 2026 | [0.35.3](https://pypi.org/project/tach/) on 6 October 2026; on PyPI since 2024 | [2.18](https://pypi.org/project/import-linter/) on 17 December 2026; on PyPI since 2019 | [0.17.8](https://pypi.org/project/ruff/) on 17 December 2026; on PyPI since 2022 |
+| Releases | [0.10.0](https://pypi.org/project/arch-viewer/) on 21 December 2026; on PyPI since December 2026 | [0.35.3](https://pypi.org/project/tach/) on 6 October 2026; on PyPI since 2024 | [2.18](https://pypi.org/project/import-linter/) on 17 December 2026; on PyPI since 2019 | [0.17.8](https://pypi.org/project/ruff/) on 17 December 2026; on PyPI since 2022 |
 
 All four exit with a non-zero code when a rule breaks, so any of them can fail a CI job.
 

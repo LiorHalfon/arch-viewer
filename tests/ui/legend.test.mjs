@@ -82,3 +82,18 @@ test("the line about a broken rule is left out when there are no rules", () => {
   assert.ok(!legendHtml(sampleView(), "role", { rules: false }).includes("breaks a rule"));
   assert.ok(legendHtml(sampleView(), "role", {}).includes("breaks a rule"));
 });
+
+test("the legend names the lines that go up, and no longer calls every cycle line red", () => {
+  const html = legendHtml(sampleView(), "role", {});
+  assert.match(html, /<span class="ln ln-against"><\/span>goes up, against the flow/);
+  assert.ok(!html.includes("ln-cycle") && !html.includes(">in a cycle<"));
+});
+
+test("the Plan block promises purple only for a planned line that does not go up", () => {
+  const view = sampleView();
+  view.edges[1].planned = true;
+  view.edges[1].in_cycle = true;
+  assert.ok(legendHtml(view, "role", {}).includes("import will be added"));
+  view.edges[1].against = true;
+  assert.ok(!legendHtml(view, "role", {}).includes("import will be added"));
+});

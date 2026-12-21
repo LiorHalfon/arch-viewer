@@ -1,78 +1,85 @@
 // The bars around the diagram: the header's stats and Rules button, the View menu's
 // filters and colour scheme, the Export menu, the legend, and the notes under the
-// diagram (a pinned focus and the cycles at this level).
+// diagram (a pinned focus, the cycles at this level, and at a phone's width the count of
+// hidden lines). What they say is made in html-builders/bars.js.
 
 import { api, viewQuery } from "./api.js";
 import { classOf } from "./colour.js";
-import { clearFocus, drawingBox, pin, positions, redraw, resetLayout } from "./diagram.js";
+import { focusOf, tangleLines } from "./cycles.js";
+import { clearFocus, drawingBox, hiddenLines, pin, positions, redraw, resetLayout } from "./diagram.js";
 import { drawSvg } from "./draw.js";
+import { notesHtml, rulesLabel, statsHtml } from "./html-builders/bars.js";
 import { clusterFrames } from "./layout.js";
+import { stripText, switchText, switchTitle } from "./lines.js";
 import { enableFold, NARROW } from "./narrow.js";
 import { applyOptions, saveOptions } from "./options.js";
 import { openWarnings } from "./panel.js";
 import { openAbout, openCycles, openMetricsPanel, openMetricsTable, openRules } from "./report.js";
 import { $, insideAPackage, sep, short, state, toast } from "./state.js";
-import { cycleText, esc, plural, warningSummary } from "./text.js";
+import { cycleText } from "./text.js";
 import { renderLegend } from "./widgets.js";
 
 // ---------- the header ----------
 
 export function stats(view) {
-  const parts = [plural(view.nodes.length, "box", "boxes"), plural(view.edges.length, "dependency", "dependencies")];
-  parts.push(view.cycles.length ? `<button class="link bad" id="show-cycles" title="List the cycles at this level">${plural(view.cycles.length, "cycle")}</button>` : "no cycles");
-  const violations = view.edges.filter((e) => e.violation).length;
-  if (violations) parts.push(`<span class="bad">${plural(violations, "rule break")}</span>`);
-  const warnings = state.project.warnings;
-  if (warnings.length) {
-    const scoped = insideAPackage();
-    const title = "Imports the analysis could not resolve or follow" + (scoped ? " - workspace-wide, not just this package" : "");
-    parts.push(`<button class="link" id="show-warnings" title="${esc(title)}">⚠ ${scoped ? "workspace: " : ""}${warningSummary(warnings)}</button>`);
-  }
-  $("stats").innerHTML = parts.join(" · ");
+  $("stats").innerHTML = statsHtml(view, state.project.warnings, insideAPackage(), state.options.everyLine);
   const button = $("show-warnings");
   if (button) button.onclick = openWarnings;
   const cycles = $("show-cycles");
   if (cycles) cycles.onclick = () => openCycles();
+  const every = $("show-lines");
+  if (every) every.onclick = switchLines;
+  $("opt-lines-row").hidden = !switchText(view, state.options.everyLine);
 }
+
+// The header's button, the strip's button and the View menu's checkbox are one option. The
+// boxes and the drawing's size never depend on it, so the map stays where it is. The words
+// change in place, so the button that was pressed keeps the keyboard's focus.
+function showEveryLine(every) {
+  setOption("everyLine", every);
+  redraw();
+  const button = $("show-lines"), words = $("strip-lines");
+  button.textContent = switchText(state.view, every);
+  button.title = switchTitle(every);
+  if (!words) return;
+  const strip = stripText(state.view, every);
+  words.textContent = strip.words;
+  $("strip-switch").textContent = strip.button;
+}
+
+const switchLines = () => showEveryLine(!state.options.everyLine);
 
 export function rulesButton() {
   const button = $("rules");
-  const p = state.project;
-  const scoped = insideAPackage();
-  const prefix = scoped ? "Workspace rules" : "Rules";
-  button.hidden = !p.rules;
-  button.classList.toggle("bad", p.failing > 0 || !!p.rules_error);
-  // On a phone's width the count alone says it, so the crumbs keep their room (V22).
-  button.innerHTML = p.rules_error ? `${prefix} ⚠` : p.failing ? `<span class="wide-only">${prefix}: </span>${p.failing} failing` : `${prefix} ✓`;
-  const base = p.rules_error || `archview check against ${p.rules}`;
-  button.title = scoped ? `${base} - counts every package in the workspace, not just this one` : base;
+  const { html, title, bad } = rulesLabel(state.project, insideAPackage());
+  button.hidden = !state.project.rules;
+  button.classList.toggle("bad", bad);
+  button.innerHTML = html;
+  button.title = title;
 }
 
 // ---------- the notes under the diagram ----------
 
 export function notes() {
   const view = state.view;
+  if (!view) return;
   const el = $("notes");
-  const sections = [];
-  if (state.sticky) {
-    sections.push(`<section class="focus-bar">Focus: <strong>${esc(state.sticky.label)}</strong> <button id="clear-focus">Clear</button></section>`);
-  }
-  if (view.cycles.length) {
-    sections.push(`<section><h2>Cycles at this level</h2><ul>${view.cycles
-      .map((c, i) => `<li data-cycle="${i}" title="Highlight">${esc(cycleText(c, short))}</li>`).join("")}</ul></section>`);
-  }
-  el.hidden = sections.length === 0;
-  el.innerHTML = sections.join("");
+  const strip = matchMedia(NARROW).matches && stripText(view, state.options.everyLine);
+  el.innerHTML = notesHtml(state.sticky, view, short, strip);
+  el.hidden = !el.innerHTML;
   el.querySelectorAll("li[data-cycle]").forEach((li) => {
     const n = Number(li.dataset.cycle);
     const cycle = view.cycles[n];
     li.onclick = () => {
       openCycles(n);
-      pin(new Set(cycle), cycleText(cycle, short), false);
+      const { ids, edges } = focusOf(cycle, tangleLines(cycle, view.edges, view.nodes).map((l) => l.drawn));
+      pin(ids, cycleText(cycle, short), true, null, null, edges);
     };
   });
   const clear = $("clear-focus");
   if (clear) clear.onclick = clearFocus;
+  const every = $("strip-switch");
+  if (every) every.onclick = switchLines;
 }
 
 // ---------- colour and legend ----------
@@ -117,13 +124,14 @@ function download(name, blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// The view as drawn: moved boxes, routes and colour scheme, in light colours, with a
-// legend for the scheme.
+// The view as drawn: moved boxes, routes, hidden lines and colour scheme, in light
+// colours, with a legend for the scheme.
 function exportSvg() {
   const at = positions();
   const clusters = clusterFrames(state.layout, at);
   return drawSvg(state.view, state.layout, {
     positions: at, routes: state.routes, clusters, box: drawingBox(at, clusters), weighted: true, scheme: state.options.colour, mode: "export",
+    quiet: hiddenLines(),
   });
 }
 
@@ -161,15 +169,24 @@ async function exportView(format) {
 
 // ---------- wiring ----------
 
-// The ⋯ menu that folds the toolbar on a phone's width, and the buttons beside it.
-// `onReanalyze` reads the project again.
+// The ⋯ menu that folds the toolbar on a phone's width, the strip that says there what the
+// header's numbers no longer do, and the buttons. `onReanalyze` reads the project again.
 export function bindButtons({ onReanalyze }) {
-  enableFold($("fold"), $("more"), matchMedia(NARROW));
+  const narrow = matchMedia(NARROW);
+  enableFold($("fold"), $("more"), narrow);
+  narrow.addEventListener("change", notes);
   $("reset-layout").onclick = resetLayout;
   $("reanalyze").onclick = onReanalyze;
   $("about").onclick = openAbout;
   $("rules").onclick = openRules;
   $("metrics-table").onclick = openMetricsTable;
+}
+
+function setOption(key, value) {
+  state.options[key] = value;
+  delete state.held[key];
+  saveOptions();
+  applyOptions();
 }
 
 // The Export menu, and the View menu's options. `onFilter` shows the view again,
@@ -178,15 +195,13 @@ export function bindMenus({ onFilter }) {
   document.querySelectorAll("[data-export]").forEach((b) => { b.onclick = () => exportView(b.dataset.export); });
   const option = (id, key, refilter) => {
     $(id).onchange = () => {
-      state.options[key] = $(id).checked;
-      delete state.held[key];
-      saveOptions();
-      applyOptions();
+      setOption(key, $(id).checked);
       if (refilter) onFilter();
     };
   };
   option("opt-tests", "tests", true);
   option("opt-externals", "externals", true);
+  $("opt-lines").onchange = () => showEveryLine($("opt-lines").checked);
   document.querySelectorAll('input[name="colour"]').forEach((r) => { r.onchange = () => setScheme(r.value); });
   option("opt-legend", "legend", false);
 }

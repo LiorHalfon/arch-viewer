@@ -18,6 +18,7 @@ import networkx as nx
 from archview.model.chains import chains, import_key
 from archview.model.cycles import digraph, find_cycles
 from archview.model.graph import Import, Model
+from archview.model.index import index_of
 from archview.model.names import truncate, within
 from archview.model.view import ViewEdge, build_view
 
@@ -122,8 +123,7 @@ def dependencies(model: Model, name: str, externals: bool = False) -> tuple[Depe
     found = _neighbours(model, name, outgoing=True)
     if externals:
         return found
-    external = {n.id for n in model.nodes if n.kind == "external"}
-    return tuple(d for d in found if d.name not in external)
+    return tuple(d for d in found if d.name not in index_of(model).external)
 
 
 def dependents(model: Model, name: str) -> tuple[Dependency, ...]:
@@ -133,15 +133,17 @@ def dependents(model: Model, name: str) -> tuple[Dependency, ...]:
 
 def _neighbours(model: Model, name: str, outgoing: bool) -> tuple[Dependency, ...]:
     sep = model.separator
-    externals = {n.id for n in model.nodes if n.kind == "external"}
+    externals = index_of(model).external
     depth = name.count(sep) + 1
+
+    def shortened(other: str) -> str:
+        return other if {name, other} & externals else truncate(other, depth, sep)
+
     grouped: dict[str, list[Import]] = defaultdict(list)
     for imp in model.imports:
         here, there = (imp.importer, imp.imported) if outgoing else (imp.imported, imp.importer)
-        if not within(here, name, sep) or within(there, name, sep):
-            continue
-        short = there if name in externals or there in externals else truncate(there, depth, sep)
-        grouped[short].append(imp)
+        if within(here, name, sep) and not within(there, name, sep):
+            grouped[shortened(there)].append(imp)
     return tuple(
         Dependency(other, tuple(sorted(imports, key=import_key)))
         for other, imports in sorted(grouped.items())
@@ -183,23 +185,21 @@ def _step(source: str, target: str, edges: Edges) -> Step:
     return Step(source, target, tuple(sorted(edges[(source, target)], key=import_key)))
 
 
+def _way_round(members: tuple[str, ...], among: Iterable[tuple[str, str]]) -> tuple[str, ...]:
+    """The shortest way from the first member back to itself, along the edges `among` them.
+    There is one from each of its successors: the members of a cycle all reach each other."""
+    graph = digraph(members, among)
+    start = members[0]
+    back = (nx.shortest_path(graph, nxt, start) for nxt in sorted(graph.successors(start)))
+    return (start, *min(back, key=len))
+
+
 def _cycle(level: str, members: tuple[str, ...], edges: Edges, rules: str | None) -> Cycle:
     inside = set(members)
-    graph = digraph(members, (pair for pair in edges if set(pair) <= inside))
-    start = members[0]
-    back: list[str] | None = None
-    for nxt in sorted(graph.successors(start)):
-        try:
-            candidate = nx.shortest_path(graph, nxt, start)
-        except nx.NetworkXNoPath:
-            continue
-        if back is None or len(candidate) < len(back):
-            back = candidate
-    path = (start, *(back or ()))
-    steps = tuple(_step(s, t, edges) for s, t in pairwise(path))
+    among = [pair for pair in sorted(edges) if inside.issuperset(pair)]
+    path = _way_round(members, among)
+    taken = list(pairwise(path))
+    steps = tuple(_step(s, t, edges) for s, t in taken)
     missed = tuple(m for m in members if m not in path)
-    taken = set(pairwise(path))
-    others = tuple(
-        _step(s, t, edges) for s, t in sorted(edges) if {s, t} <= inside and (s, t) not in taken
-    )
+    others = tuple(_step(s, t, edges) for s, t in among if (s, t) not in taken)
     return Cycle(level, members, path, steps, missed, others, rules)

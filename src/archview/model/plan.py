@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from archview.model.graph import Import, Kind, Model, Node
+from archview.model.index import index_of
 from archview.model.names import ancestors, parent, stripped_source_root, within
 from archview.model.view import View, ViewEdge
 
@@ -120,16 +121,7 @@ def plan_from_data(data: Any, shown: str, lines: dict[str, list[int]] | None = N
     for key in data:
         if key not in KINDS:
             raise PlanError(f"plan {shown}: unknown table [[{key}]]{_suggest(key, KINDS)}")
-    items: dict[str, list[tuple[dict[str, str], int]]] = {}
-    for kind in KINDS:
-        entries = data.get(kind, [])
-        if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
-            raise PlanError(f"plan {shown}: {kind} must be a list of [[{kind}]] tables")
-        found = (lines or {}).get(kind, [])
-        numbers = found if len(found) == len(entries) else [0] * len(entries)
-        items[kind] = [
-            (_entry(kind, e, _where(shown, n)), n) for e, n in zip(entries, numbers, strict=True)
-        ]
+    items = {kind: _entries(kind, data.get(kind, []), shown, lines) for kind in KINDS}
     return Plan(
         components=tuple(
             PlannedComponent(e["id"], e.get("note", ""), shown, n) for e, n in items["component"]
@@ -138,6 +130,17 @@ def plan_from_data(data: Any, shown: str, lines: dict[str, list[int]] | None = N
         removes=tuple(_planned_import(e, shown, n) for e, n in items["remove"]),
         source=shown,
     )
+
+
+def _entries(
+    kind: str, entries: Any, shown: str, lines: dict[str, list[int]] | None
+) -> list[tuple[dict[str, str], int]]:
+    """The `[[kind]]` tables, each with the line it is on, or 0 when that is not known."""
+    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+        raise PlanError(f"plan {shown}: {kind} must be a list of [[{kind}]] tables")
+    found = (lines or {}).get(kind, [])
+    numbers = found if len(found) == len(entries) else [0] * len(entries)
+    return [(_entry(kind, e, _where(shown, n)), n) for e, n in zip(entries, numbers, strict=True)]
 
 
 def _planned_import(entry: dict[str, str], shown: str, line: int) -> PlannedImport:
@@ -156,10 +159,16 @@ def _entry(kind: str, entry: dict[str, Any], where: str) -> dict[str, str]:
     for key in REQUIRED[kind]:
         if key not in entry:
             raise PlanError(f"plan {where}: [[{kind}]] needs {key!r}")
-    for key, value in entry.items():
-        if not isinstance(value, str) or (key != "note" and not value.strip()):
-            raise PlanError(f"plan {where}: [[{kind}]] {key} must be a non-empty string")
-    return {key: value if key == "note" else value.strip() for key, value in entry.items()}
+    return {key: _text(value, kind, key, where) for key, value in entry.items()}
+
+
+def _text(value: Any, kind: str, key: str, where: str) -> str:
+    """The value of `key`: a note as it is, anything else a name, so not blank."""
+    if key == "note" and isinstance(value, str):
+        return value
+    if not isinstance(value, str) or not value.strip():
+        raise PlanError(f"plan {where}: [[{kind}]] {key} must be a non-empty string")
+    return value.strip()
 
 
 def _suggest(word: str, choices: Iterable[str]) -> str:
@@ -208,87 +217,104 @@ def _key(imp: Import) -> tuple[str, str, int, str]:
 def apply_plan(model: Model, plan: Plan) -> Applied:
     """`model` with `plan` applied, after checking that every name in the plan is one
     the code or the plan has."""
-    sep = model.separator
-    code = {n.id: n for n in model.nodes}
+    code = index_of(model).nodes
     planned = _planned_components(model, plan, code)
-    known = set(code) | set(planned)
     seen: set[tuple[str, str]] = set()
-    new_imports: list[Import] = []
-    for item in plan.imports:
-        _check_import(model, item, code, planned, seen)
-        if not any(_covers(item, i, sep) for i in model.imports):
-            new_imports.append(_as_import(item))
-    removed: list[Import] = []
-    for item in plan.removes:
-        _check_remove(model, item, code, known, seen)
-        removed += [i for i in model.imports if _covers(item, i, sep)]
-    gone = set(removed)
-    nodes = (*model.nodes, *(planned[k] for k in sorted(planned) if k not in code))
+    new_imports = _new_imports(model, plan, planned, seen)
+    gone = _removed(model, plan, planned, seen)
+    added = sorted(planned.keys() - code.keys())
+    nodes = (*model.nodes, *(planned[k] for k in added))
     imports = (*(i for i in model.imports if i not in gone), *new_imports)
     return Applied(
         plan=plan,
         model=replace(model, nodes=nodes, imports=imports),
-        added=frozenset(k for k in planned if k not in code),
-        new_imports=tuple(new_imports),
+        added=frozenset(added),
+        new_imports=new_imports,
         removed=tuple(sorted(gone, key=lambda i: (i.importer, i.imported, i.file, i.line))),
         notes={c.id: c.note for c in plan.components if c.note},
         planned_keys=frozenset(_key(i) for i in new_imports),
     )
 
 
+def _new_imports(
+    model: Model, plan: Plan, planned: dict[str, Node], seen: set[tuple[str, str]]
+) -> tuple[Import, ...]:
+    """The planned imports the code does not have yet, each one checked."""
+    new = []
+    for item in plan.imports:
+        _check_import(model, item, planned, seen)
+        if not _covered(item, model):
+            new.append(_as_import(item))
+    return tuple(new)
+
+
+def _removed(
+    model: Model, plan: Plan, planned: dict[str, Node], seen: set[tuple[str, str]]
+) -> set[Import]:
+    """The code's imports the plan takes out, each `[[remove]]` checked."""
+    gone: set[Import] = set()
+    for item in plan.removes:
+        _check_remove(model, item, planned, seen)
+        gone.update(_covered(item, model))
+    return gone
+
+
 def _planned_components(model: Model, plan: Plan, code: dict[str, Node]) -> dict[str, Node]:
     """The planned components as nodes; one with a planned component below it is a
     package, any other a module."""
-    sep = model.separator
-    ids = [c.id for c in plan.components]
-    parents = {parent(i, sep) for i in ids}
+    ids = {c.id for c in plan.components}
+    parents = {parent(i, model.separator) for i in ids}
     nodes: dict[str, Node] = {}
     for c in plan.components:
-        where = _where(c.file, c.line)
         if c.id in nodes:
-            raise PlanError(f"plan {where}: component {c.id} is listed twice")
-        if c.id == model.project or not within(c.id, model.project, sep):
-            raise PlanError(
-                f"plan {where}: component {c.id} is not below {model.project}; "
-                f"give its full id, such as {model.project}{sep}{c.id}"
-            )
-        up = parent(c.id, sep)
-        assert up is not None  # below the project
-        if up not in code and up not in ids:
-            raise PlanError(
-                f"plan {where}: component {c.id} goes in {up}, which is neither in the "
-                "code nor a component in the plan; plan it too"
-            )
-        if up in code and code[up].kind != "package":
-            raise PlanError(f"plan {where}: component {c.id} goes in {up}, which is a module")
+            raise PlanError(f"plan {_where(c.file, c.line)}: component {c.id} is listed twice")
+        up = _place(model, c, code, ids)
         kind: Kind = "package" if c.id in parents else "module"
         nodes[c.id] = code.get(c.id) or Node(c.id, up, kind, _future_file(model, c.id, kind))
     return nodes
+
+
+def _place(model: Model, c: PlannedComponent, code: dict[str, Node], planned: set[str]) -> str:
+    """The package a planned component goes in: one the code has, or the plan does."""
+    where = _where(c.file, c.line)
+    if c.id == model.project or not within(c.id, model.project, model.separator):
+        raise PlanError(
+            f"plan {where}: component {c.id} is not below {model.project}; "
+            f"give its full id, such as {model.project}{model.separator}{c.id}"
+        )
+    up = parent(c.id, model.separator)
+    assert up is not None  # below the project
+    if up not in code and up not in planned:
+        raise PlanError(
+            f"plan {where}: component {c.id} goes in {up}, which is neither in the "
+            "code nor a component in the plan; plan it too"
+        )
+    if up in code and code[up].kind != "package":
+        raise PlanError(f"plan {where}: component {c.id} goes in {up}, which is a module")
+    return up
 
 
 def _future_file(model: Model, node_id: str, kind: Kind) -> str | None:
     """The file a planned component will have, next to the code it goes in, so the
     rules count it as a component as they will once it is built. None when the code
     gives no place to put it."""
-    sep = model.separator
-    by_id = {n.id: n for n in model.nodes}
+    if model.language == "typescript":
+        return None if kind == "package" else _future_typescript_file(model, node_id)
+    code = index_of(model).nodes
     # the closest package the code has: the project at least, since the plan's checks
     # put every component below it
-    base = next(a for a in reversed(ancestors(node_id, sep)) if a in by_id)
-    rest = node_id[len(base) + 1 :].split(sep)
-    if model.language == "typescript":
-        if kind == "package":
-            return None
-        root = stripped_source_root(model)
-        if root is None:
-            return None
-        below = node_id[len(model.project) + 1 :]
-        return posixpath.join(root, below) if root else below
-    folder = _python_folder(model, by_id[base])
+    base = next(a for a in reversed(ancestors(node_id, model.separator)) if a in code)
+    folder = _python_folder(model, code[base])
     if folder is None:
         return None
-    path = posixpath.join(folder, *rest)
+    path = posixpath.join(folder, *node_id[len(base) + 1 :].split(model.separator))
     return posixpath.join(path, "__init__.py") if kind == "package" else path + ".py"
+
+
+def _future_typescript_file(model: Model, node_id: str) -> str | None:
+    root = stripped_source_root(model)
+    below = node_id[len(model.project) + 1 :]
+    return None if root is None else posixpath.join(root, below)
 
 
 def _python_folder(model: Model, package: Node) -> str | None:
@@ -309,15 +335,14 @@ def _name_error(where: str, kind: str, end: str, name: str, model: Model) -> Pla
 def _check_import(
     model: Model,
     item: PlannedImport,
-    code: dict[str, Node],
     planned: dict[str, Node],
     seen: set[tuple[str, str]],
 ) -> None:
     where = _where(item.file, item.line)
-    inside = {k for k, n in code.items() if n.kind != "external"} | set(planned)
-    if item.source not in inside:
+    known = index_of(model).nodes.keys() | planned.keys()
+    if item.source not in known or item.source in index_of(model).external:
         raise _name_error(where, "import", "from", item.source, model)
-    if item.target not in code and item.target not in planned:
+    if item.target not in known:
         raise _name_error(where, "import", "to", item.target, model)
     if item.source == item.target:
         raise PlanError(f"plan {where}: {item.source} cannot import itself")
@@ -329,14 +354,13 @@ def _check_import(
 def _check_remove(
     model: Model,
     item: PlannedImport,
-    code: dict[str, Node],
-    known: set[str],
+    planned: dict[str, Node],
     seen: set[tuple[str, str]],
 ) -> None:
     where = _where(item.file, item.line)
     for end, name in (("from", item.source), ("to", item.target)):
-        if name not in code:
-            if name in known:
+        if name not in index_of(model).nodes:
+            if name in planned:
                 raise PlanError(f"plan {where}: [[remove]] {end} = {name!r} is only in the plan")
             raise _name_error(where, "remove", end, name, model)
     if (item.source, item.target) in seen:
@@ -345,15 +369,22 @@ def _check_remove(
             "or removed twice"
         )
     seen.add((item.source, item.target))
-    if not any(_covers(item, i, model.separator) for i in model.imports):
+    if not _covered(item, model):
         raise PlanError(
             f"plan {where}: the code has no import from {item.source} to {item.target} to "
             "remove; if it is gone already, delete this [[remove]]"
         )
 
 
-def _covers(item: PlannedImport, imp: Import, sep: str) -> bool:
-    return within(imp.importer, item.source, sep) and within(imp.imported, item.target, sep)
+def _covered(item: PlannedImport, model: Model) -> list[Import]:
+    """The code's imports from `item.source` to `item.target`, or from and to what is
+    below them."""
+    sep = model.separator
+    return [
+        i
+        for i in model.imports
+        if within(i.importer, item.source, sep) and within(i.imported, item.target, sep)
+    ]
 
 
 def _as_import(item: PlannedImport) -> Import:

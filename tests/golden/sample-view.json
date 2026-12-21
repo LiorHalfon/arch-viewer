@@ -22,7 +22,7 @@
       "name": "domain",
       "kind": "package",
       "module_count": 3,
-      "layer": 2,
+      "layer": 3,
       "in_cycle": false,
       "fan_in": 3,
       "fan_out": 0,
@@ -38,7 +38,7 @@
       "name": "infra",
       "kind": "package",
       "module_count": 3,
-      "layer": 1,
+      "layer": 2,
       "in_cycle": true,
       "fan_in": 2,
       "fan_out": 2,
@@ -72,6 +72,8 @@
       "target": "sample.domain",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": false,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -92,6 +94,8 @@
       "target": "sample.infra",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": false,
       "abstract": false,
       "type_checking": true,
       "imports": [
@@ -112,6 +116,8 @@
       "target": "sample.services",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": true,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -132,6 +138,8 @@
       "target": "sample.domain",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": true,
       "abstract": true,
       "type_checking": false,
       "imports": [
@@ -152,6 +160,8 @@
       "target": "sample.services",
       "count": 1,
       "in_cycle": true,
+      "against": true,
+      "main": false,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -172,6 +182,8 @@
       "target": "sample.domain",
       "count": 1,
       "in_cycle": false,
+      "against": false,
+      "main": false,
       "abstract": false,
       "type_checking": false,
       "imports": [
@@ -192,6 +204,8 @@
       "target": "sample.infra",
       "count": 1,
       "in_cycle": true,
+      "against": false,
+      "main": true,
       "abstract": false,
       "type_checking": false,
       "imports": [

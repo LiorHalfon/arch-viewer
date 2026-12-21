@@ -13,7 +13,7 @@ from archview.cli import _with_default_command, build_parser, main
 from archview.model.plan import PlanError, apply_plan, load_plan, parse_plan, plan_from_data
 from archview.project import open_project
 from archview.server.app import create_app
-from archview.server.state import NotFound, ViewerState
+from archview.server.state import LINK_PLANS, NotFound, ViewerState
 from tests.builders import model
 from tests.typescript_support import TS_SAMPLE, requires_typescript
 
@@ -326,13 +326,59 @@ def test_the_view_marks_what_the_plan_adds_and_removes(shop_copy, monkeypatch):
     assert edges["receipt", "cart"]["removing"] and not edges["receipt", "cart"]["violation"]
     assert "planned" not in edges["payment", "tax"] and "removing" not in edges["payment", "tax"]
     assert 'class="module zone-pain planned"' in view["dot"]
-    assert 'constraint=false class="removing"' in view["dot"]
+    assert "removing" not in view["dot"] and "violation" not in view["dot"]
+    export = state.export(CHECKOUT, "dot", False, False)
+    assert 'class="module zone-pain planned"' in export
+    assert 'constraint=false class="removing"' in export
+    assert 'class="violation planned"' in export
+
+
+@pytest.fixture
+def two_packages(tmp_path):
+    """`app`, whose package `a` imports its package `b`."""
+    files = {"a/__init__.py": "", "b/__init__.py": "", "b/y.py": "", "__init__.py": ""}
+    for name, text in {**files, "a/x.py": "from app.b import y\n"}.items():
+        path = tmp_path / "app" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    return tmp_path
+
+
+@pytest.mark.parametrize("hide_tests", [False, True])
+@pytest.mark.parametrize("from_link", [False, True])
+def test_a_planned_import_that_closes_a_loop_is_the_line_against(
+    two_packages, from_link, hide_tests
+):
+    # Without the plan's word for it the two lines tie, and `a -> b` is the one to go up.
+    (two_packages / "app" / "a" / "test_x.py").write_text("from app.a import x\n")
+    path = plan_file(two_packages, '[[import]]\nfrom = "app.b.y"\nto = "app.a.x"\n')
+    link = json.dumps({"import": [{"from": "app.b.y", "to": "app.a.x"}]})
+    state = ViewerState(two_packages, plan_path=None if from_link else path)
+
+    view = state.view(hide_tests=hide_tests, plan=link if from_link else None)
+
+    assert [(e["source"], e["against"], e["main"]) for e in view["edges"]] == [
+        ("app.a", False, True),
+        ("app.b", True, False),
+    ]
+    assert {n["id"]: n["layer"] for n in view["nodes"]} == {"app.a": 0, "app.b": 1}
+
+
+def test_a_line_the_plan_removes_is_no_part_of_the_order(two_packages):
+    plan = json.dumps({"remove": [{"from": "app.a", "to": "app.b"}]})
+
+    [edge] = ViewerState(two_packages).view(plan=plan)["edges"]
+
+    assert edge["removing"] is True
+    assert (edge["in_cycle"], edge["against"], edge["main"]) == (False, False, False)
 
 
 def test_a_view_without_a_plan_is_as_it_always_was(shop_copy):
     view = ViewerState(shop_copy).view(root=CHECKOUT)
     text = json.dumps(view)
     assert '"planned"' not in text and '"removing"' not in text and "planned" not in view["dot"]
+    export = ViewerState(shop_copy).export(CHECKOUT, "dot", False, False)
+    assert "planned" not in export and "removing" not in export
 
 
 def test_the_tree_and_the_source_know_a_planned_module(shop_copy):
@@ -394,3 +440,83 @@ def test_a_planned_typescript_folder_has_no_file_of_its_own():
 def test_a_plan_is_a_table_of_tables():
     with pytest.raises(PlanError, match="expected tables, got list"):
         plan_from_data([], "from the link")
+
+
+LOOP_PLAN = '[[import]]\nfrom = "{}"\nto = "{}"\n'
+
+
+def test_a_plan_that_closes_a_loop_is_named_by_the_hint(tmp_path, capsys):
+    files = {
+        "archview.toml": (
+            '[archview]\npackage = "app"\n\n[archview.allowed]\na = ["b"]\nb = ["a"]\n'
+        ),
+        "app/__init__.py": "",
+        "app/a.py": "from app import b\n",
+        "app/b.py": "",
+    }
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    plan = plan_file(tmp_path, LOOP_PLAN.format("app.b", "app.a"))
+
+    code, out, _ = run(capsys, "check", str(tmp_path), "--plan", str(plan))
+
+    assert code == 1
+    assert "start with b -> a (1 import)" in out
+
+
+def test_a_plan_that_closes_a_loop_inside_a_nested_rules_file_is_named_too(tmp_path, capsys):
+    files = {
+        "archview.toml": '[archview]\npackage = "app"\n\n[archview.allowed]\nx = []\n',
+        "app/__init__.py": "",
+        "app/x/__init__.py": "",
+        "app/x/archview.toml": '[archview.allowed]\na = ["b"]\nb = ["a"]\n',
+        "app/x/a.py": "from app.x import b\n",
+        "app/x/b.py": "",
+    }
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    plan = plan_file(tmp_path, LOOP_PLAN.format("app.x.b", "app.x.a"))
+
+    code, out, _ = run(capsys, "check", str(tmp_path), "--plan", str(plan))
+
+    assert code == 1
+    assert "start with b -> a (1 import)" in out
+
+
+def test_the_last_plans_asked_for_through_the_link_stay_analysed(shop_copy):
+    state = ViewerState(shop_copy)
+    links = [
+        json.dumps({"component": [{"id": f"{CHECKOUT}.new{n}"}]}) for n in range(LINK_PLANS + 1)
+    ]
+    for link in links[:-1]:
+        state.check(plan=link)
+
+    state.check(plan=links[0])  # asked for again, so the second is now the oldest
+    state.check(plan=links[-1])
+
+    assert list(state._link_plans) == [*links[2:-1], links[0], links[-1]]
+
+
+def test_a_plan_in_the_link_needs_one_package():
+    with pytest.raises(PlanError, match="works on one package, not a workspace"):
+        ViewerState(WORKSPACE).view(plan="{}")
+
+
+def test_watch_notices_the_plan_changing(shop_copy, tmp_path):
+    plan = plan_file(tmp_path, f'[[component]]\nid = "{CHECKOUT}.loyalty"\n')
+    state = ViewerState(shop_copy, plan_path=plan)
+    before = state._signature()
+
+    os.utime(plan, (1, 1))
+
+    assert state._signature() != before
+
+
+def test_check_says_when_the_code_has_everything_in_the_plan(capsys, tmp_path):
+    plan = plan_file(tmp_path, f'[[component]]\nid = "{CHECKOUT}.cart"\n')
+
+    _, out, _ = run(capsys, "check", str(SHOP), "--plan", str(plan))
+
+    assert f"plan {plan}: all built" in out

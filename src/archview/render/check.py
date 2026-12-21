@@ -7,7 +7,7 @@ from typing import Any
 
 from archview.model.cycles import describe_cycle
 from archview.model.graph import Import
-from archview.rules.check import Problem, Report
+from archview.rules.report import Problem, Report
 
 EXAMPLES = 5
 RED, YELLOW, DIM, RESET = "\033[31m", "\033[33m", "\033[2m", "\033[0m"
@@ -100,11 +100,14 @@ def _problem_lines(problem: Problem, report: Report, paint) -> list[str]:
     if problem.baselined:
         lines.append(f"  (new imports only; {problem.baselined} more are in the baseline)")
     lines += _chain_lines(problem, paint) if problem.chains else _import_lines(problem, paint)
-    if problem.reason:
-        first, *rest = problem.reason.split("\n")
-        lines += [f"  why: {first}", *(f"       {line}" for line in rest)]
-    lines.append(f"  hint: {problem.hint}")
-    return lines
+    return [*lines, *_why_lines(problem.reason), f"  hint: {problem.hint}"]
+
+
+def _why_lines(reason: str | None) -> list[str]:
+    if not reason:
+        return []
+    first, *rest = reason.split("\n")
+    return [f"  why: {first}", *(f"       {line}" for line in rest)]
 
 
 def _import_lines(problem: Problem, paint) -> list[str]:
@@ -185,8 +188,8 @@ def _total(report: Report, paint) -> str:
     components = _plural(len(report.components), "component")
     if report.scopes:
         components += f" and {_plural(len(report.scopes), 'nested scope')}"
-    known = sum(1 for p in report.problems if p.baselined)
-    known += sum(1 for _, scope in report.scopes for p in scope.problems if p.baselined)
+    reports = (report, *(scope for _, scope in report.scopes))
+    known = sum(bool(p.baselined) for r in reports for p in r.problems)
     if known:
         components += f", {known} known in the baseline"
     if report.failing:

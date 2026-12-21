@@ -25,6 +25,14 @@ test("saved boxes that are gone are ignored", () => {
   assert.deepEqual([...moved], [["a", { x: 1, y: 2 }]]);
 });
 
+test("boxes saved for the old layout are not read, and are left where they are", () => {
+  const old = JSON.stringify({ v: { a: [1, 2] } });
+  const storage = memory({ "archview.layout.v1": old });
+  assert.equal(loadMoved(storage, "v", new Set(["a"])).size, 0);
+  saveMoved(storage, "v", new Map([["a", { x: 7, y: 8 }]]));
+  assert.deepEqual(storage.data, { "archview.layout.v1": old, "archview.layout.v2": JSON.stringify({ v: { a: [7, 8] } }) });
+});
+
 test("storage that throws or holds junk loads nothing", () => {
   const throwing = { getItem: () => { throw new Error("blocked"); } };
   assert.equal(loadMoved(throwing, "v", new Set(["a"])).size, 0);
@@ -108,4 +116,14 @@ test("with Space held a press on a box leaves it where it is, for the stage to p
   svg.fire("pointerdown", pointer(0));
   svg.fire("pointermove", pointer(20));
   assert.equal(moves, 1, "without Space the box drags");
+});
+
+test("a pointer that is gone before it can be captured still drags", () => {
+  const svg = fakeSvg();
+  let moves = 0;
+  enableDrag(svg, { toSvgPoint: (e) => ({ x: e.clientX, y: e.clientY }), onMove: () => { moves += 1; }, onDrop: () => {} });
+  const gone = { ...box, setPointerCapture: () => { throw new Error("no such pointer"); } };
+  svg.fire("pointerdown", { ...pointer(0), target: { closest: () => gone } });
+  svg.fire("pointermove", pointer(20));
+  assert.equal(moves, 1);
 });

@@ -3,7 +3,9 @@
 // the repo it analyses.
 
 export const DRAG_THRESHOLD = 4;
-export const STORE_KEY = "archview.layout.v1";
+// v2: positions saved before the boxes were placed by the main lines would land in the
+// wrong places, so they are not read.
+export const STORE_KEY = "archview.layout.v2";
 
 // Past 4 px it is a drag; anything less is a click and keeps its meaning.
 export const isDrag = (start, now) => Math.hypot(now.x - start.x, now.y - start.y) > DRAG_THRESHOLD;
@@ -56,6 +58,16 @@ export function swallowClick(...targets) {
   }
 }
 
+// Keeps a drag's moves coming to `element` when the pointer leaves it. When the pointer is
+// already gone it still gets the moves over itself.
+export function capturePointer(element, pointerId) {
+  try {
+    element.setPointerCapture(pointerId);
+  } catch {
+    // no such pointer any more
+  }
+}
+
 // Pointer handling on the boxes. `onMove` and `onDrop` get the pointer's offset since
 // it went down, in SVG units. The click that follows a drag is swallowed, so dropping
 // a package does not open it. While `panning()` says so (Space is held), a press on a
@@ -97,11 +109,7 @@ export function enableDrag(svg, { toSvgPoint, onMove, onDrop, onCancel = () => {
       if (!isDrag(drag.start, { x: e.clientX, y: e.clientY })) return;
       drag.moving = true;
       svg.classList.add("dragging");
-      try {
-        drag.g.setPointerCapture(e.pointerId);
-      } catch {
-        // the pointer is already gone; the svg still gets its moves
-      }
+      capturePointer(drag.g, e.pointerId);
     }
     onMove(drag.id, offset(e));
   });

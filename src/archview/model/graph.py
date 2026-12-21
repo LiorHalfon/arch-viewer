@@ -6,10 +6,13 @@ the same shapes (requirement A13).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Literal
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any, Literal
 
 Kind = Literal["package", "module", "external"]
+# What a line in a view or a rule connects: the importing name, then the imported one.
+Pair = tuple[str, str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +80,16 @@ class Model:
     language: str = "python"
     warnings: tuple[ExtractionWarning, ...] = ()
     separator: str = "."
+    _derived: dict[Callable[[Model], Any], Any] = field(
+        default_factory=dict, init=False, repr=False, compare=False
+    )
+
+    def derived[T](self, build: Callable[[Model], T]) -> T:
+        """`build(self)`, worked out once and kept. A model never changes, so neither does
+        what follows from it; a model made from this one with `replace` starts with nothing."""
+        if build not in self._derived:
+            self._derived[build] = build(self)
+        return self._derived[build]
 
     @property
     def unread(self) -> tuple[ExtractionWarning, ...]:

@@ -44,6 +44,11 @@ def is_qualified(name: str, known: Collection[str] = ()) -> bool:
     return SEP in name and name not in known
 
 
+def whole(name: str, known: Collection[str] = ()) -> str:
+    """The component or package that `name` is, or is a part of."""
+    return owner(name) if is_qualified(name, known) else name
+
+
 def narrowing(grants: Grants, target: str, known: Collection[str] = ()) -> tuple[str, ...]:
     """The parts of `target` that `grants` names; empty when they name no part of it."""
     if grants is None or grants == ALL:
@@ -61,9 +66,7 @@ def widened(
 ) -> dict[str, tuple[str, ...] | str]:
     """`allowed` as a check of whole components or packages sees it: each part as its owner."""
     return {
-        source: targets
-        if targets == ALL
-        else tuple(sorted({owner(t) if is_qualified(t, known) else t for t in targets}))
+        source: targets if targets == ALL else tuple(sorted({whole(t, known) for t in targets}))
         for source, targets in allowed.items()
     }
 
@@ -93,6 +96,10 @@ class Names:
         if not is_qualified(name, self.known):
             return False
         return self.sep == SEP or owner(name) in self.components
+
+    def whole(self, name: str) -> str:
+        """The component that `name` is, or is a part of."""
+        return owner(name) if self.qualified(name) else name
 
     def reached(self, module: str, component: str) -> str:
         """The part of `component` an import of `module` lands in, as a report names it."""

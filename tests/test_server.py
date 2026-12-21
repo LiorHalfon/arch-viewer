@@ -1,11 +1,15 @@
 """The viewer's HTTP API (V1-V6, V9, V13)."""
 
+import os
+import re
 import shutil
+import time
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+from archview.server import state as viewer
 from archview.server.app import create_app
 from archview.server.state import NotFound, ViewerState, source_files
 from tests.typescript_support import TS_SAMPLE, requires_typescript
@@ -229,7 +233,7 @@ def test_marks_edges_and_imports_that_break_the_rules(repo, capsys):
 
     broken = [(e["source"], e["target"]) for e in view["edges"] if e["violation"]]
     assert broken == [("sample.api", "sample.services")]
-    assert 'class="violation"' in view["dot"]
+    assert 'class="violation"' in client.get("/api/export", params={"format": "dot"}).text
     assert (summary["rules"], summary["failing"]) == ("archview.toml", 1)
 
 
@@ -270,6 +274,38 @@ def test_exports_the_view_as_mermaid_or_dot(client):
     assert client.get("/api/export", params={"format": "png"}).status_code == 404
 
 
+def test_the_page_lays_out_the_main_lines_and_the_dot_export_has_every_line(repo, capsys):
+    rules_with_one_violation(repo)
+    client = client_for(repo)
+
+    view = client.get("/api/view").json()
+    export = client.get("/api/export", params={"format": "dot"}).text
+
+    line = re.compile(r'^  "([^"]+)" -> "([^"]+)"', re.MULTILINE)
+    every = [(e["source"], e["target"]) for e in view["edges"]]
+    assert line.findall(view["dot"]) == [
+        (e["source"], e["target"]) for e in view["edges"] if e["main"]
+    ]
+    assert line.findall(export) == every and len(every) > len(line.findall(view["dot"]))
+    assert 'label="1"' in export and 'class="violation"' in export
+    assert 'label="1"' not in view["dot"] and "violation" not in view["dot"]
+
+
+def test_the_dot_export_is_written_once_and_only_when_asked_for(repo, monkeypatch):
+    written = []
+    to_dot = viewer.to_dot
+    monkeypatch.setattr(viewer, "to_dot", lambda *a, **k: written.append(a) or to_dot(*a, **k))
+    state = ViewerState(repo)
+
+    state.view()
+    state.export(None, "mermaid", False, False)
+    assert written == []
+
+    first = state.export(None, "dot", False, False)
+    assert state.export(None, "dot", False, False) == first
+    assert len(written) == 1
+
+
 def test_views_can_show_externals_and_hide_tests(repo):
     (repo / "sample" / "tests").mkdir()
     (repo / "sample" / "tests" / "__init__.py").write_text("")
@@ -290,8 +326,6 @@ def test_does_not_serve_files_outside_the_ui_folder(client):
 
 
 def test_watch_reanalyzes_when_a_file_changes(repo):
-    import time
-
     state = ViewerState(repo)
     state.watch(interval=0.05)
     first = state.generation
@@ -455,7 +489,8 @@ def test_the_top_view_marks_a_cross_package_violation(workspace_repo):
 
     broken = [(e["source"], e["target"]) for e in view["edges"] if e["violation"]]
     assert ("plugin", "core") in broken
-    assert 'class="violation"' in view["dot"]
+    assert 'class="violation"' in client.get("/api/export", params={"format": "dot"}).text
+    assert "violation" not in view["dot"] and 'label="1"' not in view["dot"]
 
 
 def test_a_workspace_members_violating_outside_package_shows_without_externals(workspace_repo):
@@ -704,3 +739,54 @@ def test_a_line_shows_a_chain_at_runtime_before_a_shorter_type_only_one(chained_
     [edge] = [e for e in view["edges"] if (e["source"], e["target"]) == ("app.api", "app.web")]
     assert edge["rules"][0]["chain"][0] == "app.api.routes"
     assert len(edge["rules"][0]["chain"]) == 4
+
+
+# ---------- a workspace's own rules ----------
+
+
+def workspace_rules(repo, text: str) -> None:
+    (repo / "archview.toml").write_text(
+        f'[archview.workspace]\npackages = ["core", "plugin"]\n{text}\n'
+    )
+
+
+def test_a_workspace_with_broken_rules_is_drawn_and_says_what_is_wrong(workspace_repo):
+    workspace_rules(workspace_repo, '[archview.workspace.allowed]\nplugin = ["core.nope"]')
+    client = client_for(workspace_repo)
+
+    assert "core.nope" in client.get("/api/project").json()["rules_error"]
+    assert [n["id"] for n in client.get("/api/view").json()["nodes"]] == ["core", "plugin"]
+    refused = client.get("/api/check")
+    assert refused.status_code == 404 and "core.nope" in refused.json()["detail"]
+
+
+def test_the_workspace_top_level_has_no_file_tree():
+    refused = client_for(WORKSPACE).get("/api/tree")
+
+    assert refused.status_code == 404 and "pick a package" in refused.json()["detail"]
+
+
+@pytest.mark.parametrize("changed", ["archview.toml", "known.json"])
+def test_watch_notices_a_workspaces_rules_and_baseline_changing(workspace_repo, changed):
+    (workspace_repo / "known.json").write_text('{"archview_baseline": 1, "entries": []}')
+    workspace_rules(workspace_repo, 'baseline = "known.json"')
+    state = ViewerState(workspace_repo)
+    before = state._signature()
+
+    os.utime(workspace_repo / changed, (1, 1))
+
+    assert state._signature() != before
+
+
+def test_watch_keeps_the_last_good_analysis_when_the_code_stops_opening(repo):
+    state = ViewerState(repo)
+    state.watch(interval=0.01)
+
+    (repo / "archview.toml").write_text("[archview\n")
+    (repo / "sample" / "api" / "views.py").write_text("")
+    deadline = time.monotonic() + 5
+    while state.error is None and time.monotonic() < deadline:
+        time.sleep(0.01)
+
+    assert state.error is not None and state.error.startswith("reanalysis failed: ")
+    assert state.view()["root"] == "sample"

@@ -17,20 +17,30 @@ archview/
     errors.py        # ExtractionError: one sentence about code that cannot be read
   model/
     graph.py         # language-agnostic: a tree of nodes plus the imports between them
+    index.py         # where things are in a model, built once, so a view reads only its own package
     view.py          # aggregation for one root: boxes, counted edges, layers, cycles
     cycles.py        # SCCs, cycle listing
-    layers.py        # topological layering of the condensation DAG (stable, name-sorted)
+    flow.py          # the main direction: which lines go up inside a tangle, which are main lines (ADR 0040)
+    layers.py        # the row of each box: its depth along the lines that point down
     metrics.py       # Ca, Ce, I, A, D, zones (dependency-checker formulas)
     chains.py        # the shortest chains of imports from one place to another (ADR 0035)
     plan.py          # a plan (ADR 0025): read, validate, apply to the model as code plus plan
     filter.py, names.py, patterns.py, query.py, serialize.py
   rules/
-    config.py        # archview.toml / [tool.archview] loading + validation with helpful errors
+    config.py        # the rules as plain data: what a rules file can say
+    rules_file.py    # find, read and validate archview.toml / [tool.archview], with helpful errors
     components.py    # which component a module belongs to
-    check.py         # actual edges vs rules -> problems (component, count, imports, hint)
+    edges.py         # the imports grouped by component, less the exceptions
+    check.py         # one project or nested scope against its rules -> a report
+    refused.py       # rules that could never fire
+    problems.py      # grouped imports vs rules -> problems; also between a workspace's packages
+    indirect.py      # rules with `indirect = true`, along chains of imports (ADR 0035)
+    notices.py       # what was not checked or does nothing (ADR 0014)
+    report.py        # what a check found, as plain data for render/ and the overlay
     scopes.py        # nested rules files inside sub-packages (ADR 0016)
     init.py          # infer starter rules from the current graph
-    baseline.py, overlay.py, qualified.py
+    baseline.py, overlay.py, qualified.py, why.py
+    archview.toml    # what these modules may import from each other (ADR 0039)
   render/            # text, JSON, DOT and Mermaid output for the CLI and the server
   project.py         # open a repo: its rules, its package, the filtered model
   workspace.py       # several packages checked and drawn as one architecture (ADR 0012)
@@ -41,7 +51,8 @@ archview/
     view.js, toolbar.js, files.js, report.js, panel.js, diagram.js, stage.js,
     navigation.js, options.js, api.js, state.js     # the page, one responsibility each
     planpanel.js     # the Plan panel; its plan lives in the URL hash (plan.js)
-    draw.js, layout.js, colour.js, zoom.js, focus.js, keys.js, text.js, ...  # no DOM, Node tests
+    html-builders/   # what those say, as HTML made without the page: box.js, rules.js, source.js, ... (ADR 0041)
+    draw.js, paint.js, layout.js, lines.js, colour.js, zoom.js, focus.js, keys.js, text.js, ...  # no DOM either
 ```
 
 Rules of the house: `extract` is the only language-aware package; `model` and `rules` know nothing about Python or TypeScript; `cli`/`server`/`ui` are presentation. The repo commits its own `archview.toml` and `archview check` runs in its CI — the tool must pass its own checker (requirement N8).
@@ -74,7 +85,7 @@ Sketch (final schema to be written as a JSON Schema file in the repo):
 }
 ```
 
-Everything else — views per root, aggregated edges with counts, cycles, layers, metrics, violations — is derived from this and can be cached alongside it. `archview graph --root X --json` returns the derived view for one root.
+Everything else — views per root, aggregated edges with counts, cycles, layers, metrics, violations — is derived from this and can be cached alongside it. `archview graph --root X --json` returns the derived view for one root. In it, each line says whether it goes `against` the flow of its tangle and whether it is a `main` line (ADR 0040).
 
 ### Rules file: `archview.toml` (DC-style, agent-friendly)
 
@@ -128,11 +139,11 @@ CYCLE services -> infra -> services (2 edges)
 JSON: the same as a list of objects (`kind`, `rule`, `from`, `to`, `count`, `examples[]`, `hint`), stable ordering. No colours, no banners in JSON mode.
 
 ### Viewer: Graphviz-WASM first, ELK + React Flow if needed
-The first viewer: `archview serve` starts a local FastAPI server (as import-linter does, with uvicorn) that serves `/api/view?root=` (derived view JSON incl. a ready-made DOT string) and `/api/source?module=`. The static page renders DOT with `@viz-js/viz` (vendored, MIT), wires click handlers on node ids (drill-down = fetch new view), keeps a breadcrumb stack with scroll positions, shows the cycles list under the diagram, and opens source in a side panel (`<pre>` + highlight.js is enough; CodeMirror 6 later). Layering: emit `{rank=same; ...}` per layer and `newrank=true`, colour cyclic edges red, package nodes as UML component shapes (Graphviz `shape=component`).
+The first viewer: `archview serve` starts a local FastAPI server (as import-linter does, with uvicorn) that serves `/api/view?root=` (derived view JSON incl. the layout as a DOT string) and `/api/source?module=`. The static page renders DOT with `@viz-js/viz` (vendored, MIT), wires click handlers on node ids (drill-down = fetch new view), keeps a breadcrumb stack with scroll positions, shows the cycles list under the diagram, and opens source in a side panel (`<pre>` + highlight.js is enough; CodeMirror 6 later). Layering: emit `{rank=same; ...}` per layer and `newrank=true`, colour red only the edges that go up inside a tangle (ADR 0040), package nodes as UML component shapes (Graphviz `shape=component`).
 
 Upgrade path (V2 interactions: focus, collapse in place, hover popups, metrics badges): React + `@xyflow/react` with elkjs layered layout (`hierarchyHandling=INCLUDE_CHILDREN`, `partitioning` per layer, orthogonal edges) — same `/api` JSON, so the server does not change. Alternative to evaluate in one afternoon: LikeC4's Builder API + `<ReactLikeC4 />` for a ready-made drill-down viewer.
 
-The viewer took a smaller step instead (ADR 0017). Graphviz still lays out every view, and the UI draws its own SVG from Graphviz's JSON output. That gave colour schemes, line weights, a hover card and dragging (re-routed by `neato` with the boxes pinned) with no build step and no new dependency. Collapse in place can be built on the same drawing with Graphviz clusters.
+The viewer took a smaller step instead (ADR 0017). Graphviz still lays out every view, and the UI draws its own SVG from Graphviz's JSON output. That gave colour schemes, line weights, a hover card and dragging (re-routed by `neato` with the boxes pinned) with no build step and no new dependency. Collapse in place can be built on the same drawing with Graphviz clusters. Since ADR 0040 the main lines alone place the boxes, `neato` then routes every line around them, and a view of more than 30 lines hides the ones a longer chain already makes.
 
 ### Agent integration
 `archview why A B` (direct imports, else the shortest chain, computed on the model rather than with grimp's `find_shortest_chains` so exclusions apply; ADR 0009), `archview deps M` / `archview rdeps M` (upstream/downstream), `archview cycles`, `archview check --format json`. A pre-commit hook, a GitHub Action and a Claude Code plugin whose Stop hook runs `archview check --stop-hook` (ADR 0036). A paragraph for the target repo's `CLAUDE.md`: "Before handing off, run `archview check`; if it fails, restore the dependency direction (invert / interface / split) — never edit `archview.toml` to make it pass without asking." Optional, not scheduled: a small MCP server (`archview mcp`) exposing `get_view`, `check`, `why`, `deps`, built only when an ADR 0005 trigger fires.

@@ -13,9 +13,11 @@ a declared dependency structure.
 - `extract/` reads the imports: grimp plus an `ast` pass for Python, the TypeScript
   compiler API for TypeScript (ADR 0010). A path inside a package opens that package, and
   a file that cannot be read is left out and named (0034).
-- `model/` builds views, cycles, layers, metrics and the agent queries (ADRs 0003, 0008,
-  0009), and applies a plan of components and imports not built yet (ADR 0025).
-- `rules/` is the checker (ADR 0006), with layers, zones and a baseline. Rules can name a
+- `model/` builds views, cycles, layers along a tangle's main direction (ADR 0040), metrics
+  and the agent queries (ADRs 0008, 0009), and applies a plan of components and imports not
+  built yet (ADR 0025).
+- `rules/` is the checker (ADR 0006), with layers, zones and a baseline. Its own
+  `archview.toml` says what each module is for and may import (0039). Rules can name a
   package outside the project (0011) and reach test code, exceptions can cover type-only
   imports (0015), rules files can sit inside sub-packages (0016, 0021), and a rule can
   name part of a component (0018, 0020) or follow indirect imports (0035). `check` says
@@ -24,8 +26,9 @@ a declared dependency structure.
 - `workspace.py` checks and draws several packages as one architecture, each with its
   public surface (ADRs 0012, 0013).
 - `server/` and `ui/` are the viewer. The UI draws its own SVG from Graphviz's layout,
-  with colour schemes, dragging and quick find (ADRs 0007, 0017); `ui/app.js` wires one
-  module per part of the page (ADR 0027). `server/snapshot.py`
+  with colour schemes, dragging and quick find (ADRs 0007, 0017), and hides the implied
+  lines of a big view (0040); `ui/app.js` wires one module per part of the page (ADR 0027),
+  and the modules in `ui/html-builders/` make what they say (0041). `server/snapshot.py`
   bakes it into the static site of the public demo (ADR 0022).
 - `render/` writes DOT, Mermaid and the check report.
 - `cli.py` has `graph`, `check`, `init`, `metrics`, `serve`, `why`, `deps`, `rdeps` and
@@ -67,6 +70,8 @@ Read in this order:
 - Python 3.12+, `uv` for envs/locking, `pytest`, `ruff` (format + lint), type hints in modern style (`str | None`).
 - The viewer's JavaScript: plain ES modules, ESLint's recommended rules with no `eslint-disable` comments (ADR 0028).
 - Layout: `src/archview/{extract,model,rules,render,server,ui,cli.py}`; `tests/` with fixture projects under `tests/fixtures/` and golden JSON outputs.
+- No function over 8 CRAP, in Python or JavaScript, and no exception without a reason
+  (ADRs 0038, 0041). The viewer's page modules are tested on the real page, in jsdom.
 - Small functions, tests first for the core, deterministic output (sort by name wherever there is a tie).
 - The repo commits its own `archview.toml`; `archview check` must pass on this code base (CI).
 - Keep this file short; put details in `docs/`.
@@ -76,6 +81,7 @@ Read in this order:
 - Work in vertical slices (extract → model → CLI → UI), one feature at a time. Dogfood on `examples/shop` and on any real repo you have.
 - Never edit a rules file to make `archview check` pass; fix the code or ask.
 - Update `docs/02-requirements.md` when a requirement changes; record decisions in `docs/decisions/` (ADR style, one file each). Specs and plans are working notes in `docs/superpowers/`, which git ignores.
+- A pull request that changes what the viewer shows has before and after screenshots in its description, not in git.
 - The README's video is made in code in `video/` (ADR 0024). When a change alters what it shows (the shop's views, how the viewer draws them, the check's output), run `npm run assets` in `video/` and commit `src/generated/archview.ts`; CI fails until you do. The same command captures the real viewer for the video's longest scene, so a change to the viewer's page can move what its mouse points at: look at the stills. The README's GIF is on the `media` branch, so `main`'s history does not grow with it. When the change is visible in the video and is on `main`, run `npm run render`, look at `video/out/demo.gif`, then `npm run publish-gif`; the README shows it within minutes. Never replace or delete `docs/images/demo.gif`: the README pages already on PyPI link to it.
 
 ## Useful commands
@@ -101,8 +107,10 @@ uv run archview check --package core               # at a workspace root: check 
 uv run archview graph --package core               # ditto for the view; drop --package for the whole workspace
 npm ci --prefix tests/fixtures/ts-sample           # once, for the TypeScript tests
 uv run pytest && uv run ruff check
-node --test "tests/ui/*.test.mjs"                 # the viewer's JS modules alone (pytest runs them too)
-npm ci && npm run lint:js                          # ESLint on the viewer's JS, zero warnings (ADR 0028)
+uv run pytest --cov && uv run scripts/crap.py     # CRAP per function, at most 8
+npm ci                                             # once, for the two below
+node --test "tests/ui/**/*.test.mjs"              # the viewer's JS tests alone (pytest runs them too)
+npm run lint:js                                    # ESLint on the viewer's JS, zero warnings (ADR 0028)
 UPDATE_GOLDEN=1 uv run pytest                      # accept new golden files, then read the diff
 (cd video && npm run render)                       # render the video and the README's GIF into video/out/
 (cd video && npm run publish-gif -- --dry-run)     # show what publishing that GIF would push; drop --dry-run to publish

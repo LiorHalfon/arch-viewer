@@ -19,7 +19,8 @@ from archview.extract.discover import find_named, find_packages, has_init, top_p
 from archview.extract.errors import ExtractionError
 from archview.extract.python import build_model
 from archview.model.filter import scoped_model, without_files
-from archview.model.graph import Model
+from archview.model.graph import Import, Model
+from archview.model.index import index_of
 from archview.model.names import stripped_source_root, within
 from archview.model.query import Cycle, all_cycles, cycles_among
 from archview.rules.baseline import (
@@ -29,18 +30,13 @@ from archview.rules.baseline import (
     baseline_of,
     load_baseline,
 )
-from archview.rules.check import (
-    Notice,
-    Report,
-    check,
-    component_edges,
-    component_map,
-    present_components,
-)
-from archview.rules.config import (
+from archview.rules.check import check
+from archview.rules.config import Config, ConfigError
+from archview.rules.edges import component_edges, component_map, present_components
+from archview.rules.report import Notice, Report
+from archview.rules.rules_file import (
     RULES_FILE,
-    Config,
-    ConfigError,
+    config_at,
     find_config,
     load_config,
     load_nested_config,
@@ -65,6 +61,7 @@ class Project:
     config_path: Path | None
     model: Model
     opened: str | None = None  # the package inside `package` that the path is (ADR 0034)
+    planned: frozenset[Import] = frozenset()  # the imports in `model` that a plan added
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,19 +98,30 @@ def locate(
     here = Path(path).expanduser().resolve()
     if not here.is_dir():
         raise ProjectError(f"{here} is not a directory")
-    as_given = Location(here, package, language)
     own = find_config(here)
     if config is None:
-        rules = config_path or own
-        config = load_config(rules) if rules else Config()
+        config = config_at(config_path or own)
     top = top_package(here)
-    if top is None or _language(here, config, language, tsconfig) == "typescript":
-        return as_given
-    if (package or config.package) not in (None, top.name) or (own and here == top):
-        return as_given  # its rules, or --package, name a package it holds
+    if (
+        top is None
+        or _language(here, config, language, tsconfig) == "typescript"
+        or _holds_the_project(here, top, package or config.package, own)
+    ):
+        return Location(here, package, language)
+    return _inside(top, here)
+
+
+def _inside(top: Path, here: Path) -> Location:
+    """The project that holds the package `top`, opened at `here` in it."""
     root = top.parent
     repo = root.parent if root.name == "src" else root
     return Location(repo, top.name, "python", ".".join(here.relative_to(root).parts))
+
+
+def _holds_the_project(here: Path, top: Path, asked: str | None, rules: Path | None) -> bool:
+    """Whether the folder `here`, in the package `top`, is a repo all the same: its own
+    `rules`, or --package, name a package it holds."""
+    return asked not in (None, top.name) or (rules is not None and here == top)
 
 
 def open_project(
@@ -132,12 +140,22 @@ def open_project(
     if at.folder and path and path == neighbours_rules(at):
         path = None
     if config is None:
-        config = load_config(path) if path else Config()
+        config = config_at(path)
     tsconfig = tsconfig or config.tsconfig
     if _language(at.repo, config, at.language, tsconfig) == "typescript":
-        model = _typescript_model(at.repo, config, at.package or config.package, tsconfig)
-        kept = without_files(model, config.exclude)
-        return Project(at.repo, model.project, at.repo, config, path, kept)
+        return _open_typescript(at, config, path, tsconfig)
+    return _open_python(at, config, path)
+
+
+def _open_typescript(
+    at: Location, config: Config, path: Path | None, tsconfig: str | None
+) -> Project:
+    model = _typescript_model(at.repo, config, at.package or config.package, tsconfig)
+    kept = without_files(model, config.exclude)
+    return Project(at.repo, model.project, at.repo, config, path, kept)
+
+
+def _open_python(at: Location, config: Config, path: Path | None) -> Project:
     name, packages = _python_packages(at, config)
     extra = (
         tuple(sorted((n, root) for n, root in packages.items() if n != name))
@@ -149,7 +167,7 @@ def open_project(
     except ExtractionError as error:
         raise ProjectError(str(error)) from None
     model = without_files(model, config.exclude)
-    inside = at.folder != name and any(node.id == at.folder for node in model.nodes)
+    inside = at.folder != name and at.folder in index_of(model).nodes
     opened = at.folder if inside else None
     return Project(at.repo, name, packages[name], config, path, model, opened)
 
@@ -220,9 +238,13 @@ def _not_searched_for(repo: Path, asked: str | None, found: dict[str, Path]) -> 
         return {}
     if asked and (root := find_named(repo, asked)):
         return {asked: root}
-    if asked in (None, repo.name) and has_init(repo) and "." not in repo.name:
+    if asked in (None, repo.name) and _is_a_package(repo):
         return {repo.name: repo.parent}
     return {}
+
+
+def _is_a_package(folder: Path) -> bool:
+    return has_init(folder) and "." not in folder.name  # no import can name one with a dot
 
 
 def _choose(packages: dict[str, Path], repo: Path, asked: str | None) -> str:
@@ -337,7 +359,7 @@ def project_report(project: Project, in_workspace: bool = False) -> Report:
     """`archview check` for this project and each nested scope, each with its own
     baseline applied when there is one."""
     scopes, notices = nested_scopes(project)
-    report = check(project.model, project.config, in_workspace)
+    report = check(project.model, project.config, in_workspace, planned=project.planned)
     warnings = (*report.warnings, *_empty_source_root_warnings(project), *notices)
     report = replace(report, warnings=warnings)
     report = _baselined(report, baseline_path(project), project.config.baseline)
@@ -383,7 +405,9 @@ def fresh_baselines(project: Project) -> list[tuple[Path, Baseline]]:
 
 
 def _scope_report(project: Project, scope: Scope, in_workspace: bool) -> Report:
-    report = check_scope(project.model, scope.id, scope.config, in_workspace)
+    report = check_scope(
+        project.model, scope.id, scope.config, in_workspace, planned=project.planned
+    )
     path = scope_baseline_path(scope)
     return _baselined(report, path, scope.config.baseline, shown_path(project, path))
 

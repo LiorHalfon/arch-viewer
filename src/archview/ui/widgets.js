@@ -3,67 +3,14 @@
 import { chartSvg } from "./chart.js";
 import { legendRows } from "./colour.js";
 import { rank } from "./find.js";
-import { chainText } from "./text.js";
-
-export const ZONE_NAMES = { main_sequence: "main sequence", pain: "zone of pain", useless: "zone of uselessness", isolated: "no dependencies", external: "third-party" };
-
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
-const sum = (edges) => edges.reduce((total, e) => total + e.count, 0);
+import { cardHtml, lineCardHtml } from "./html-builders/card.js";
+import { esc, plural } from "./text.js";
 
 // ---------- hover card ----------
 
 let card = null;
 
-function importsRow(label, cls, edges) {
-  return `<div class="row"><span class="${cls}">${label}</span><span>${plural(edges.length, "box", "boxes")} · ${plural(sum(edges), "import")}</span></div>`;
-}
-
-function bar(label, value) {
-  const shown = value === null || value === undefined ? "–" : Number(value).toFixed(2);
-  const width = Math.round(Math.max(0, Math.min(1, value || 0)) * 100);
-  return `<span class="k">${label}</span><span class="bar"><i style="width:${width}%"></i></span><span>${shown}</span>`;
-}
-
-function cardHtml(node, view, drag) {
-  const outs = view.edges.filter((e) => e.source === node.id);
-  const ins = view.edges.filter((e) => e.target === node.id);
-  const rows = importsRow("imports", "out", outs) + importsRow("imported by", "in", ins);
-  if (node.kind === "external") {
-    return `<div class="t">${esc(node.name)}</div><div class="k">third-party package</div>${rows}<div class="tip">click for details</div>`;
-  }
-  const kind = node.kind === "package" ? `package, ${plural(node.module_count, "module")}` : "module";
-  const abstract = node.abstract ? ' <span class="k abs">abstract</span>' : "";
-  const hint = [node.has_children ? "click to open" : "click for source", drag && "drag to move", "shift-click for details"].filter(Boolean).join(" · ");
-  return `<div class="t">${esc(node.name)}${abstract}</div>
-    <div class="k">${kind} · layer ${node.layer}</div>
-    ${rows}
-    <div class="bars">${bar("instability", node.instability)}${bar("abstractness", node.abstractness)}${bar("distance", node.distance)}</div>
-    <div><span class="zone zone-${esc(node.zone)}">${esc(ZONE_NAMES[node.zone] || node.zone)}</span></div>
-    <div class="tip">${hint}</div>`;
-}
-
-// A line's card: the two boxes, its imports and what is wrong with it, then each rule
-// it breaks with why that matters, when the rules file says (ADR 0031), and the chain
-// of a rule it breaks through other code (ADR 0035). A line the plan removes will no
-// longer break anything.
-export function lineCardHtml(edge, nameOf = (id) => id) {
-  const flags = edge.removing ? ["will be removed"] : [
-    edge.planned && "planned, will be added",
-    edge.violation && "breaks a rule",
-    edge.in_cycle && "in a cycle",
-    edge.abstract && "to an abstraction",
-    edge.type_checking && "for type checking only",
-  ].filter(Boolean);
-  const rules = edge.removing ? [] : edge.rules || [];
-  const broken = rules.map((r) => `<div class="rule">[${esc(r.rule)}]</div>${r.chain ? `<div class="chain">${esc(chainText(r, nameOf))}</div>` : ""}${r.reason ? `<div class="why">${esc(r.reason)}</div>` : ""}`).join("");
-  return `<div class="t">${esc(nameOf(edge.source))} → ${esc(nameOf(edge.target))}</div>
-    <div class="k">${[plural(edge.count, "import"), ...flags].join(" · ")}</div>
-    ${broken}
-    <div class="tip">click for the imports</div>`;
-}
-
-// Beside the box: on its right, or on its left when the card would leave the host.
+// Beside the box, on the side with room for it (cardLeft).
 export function showCard(host, node, view, anchor, { drag = false } = {}) {
   place(host, cardHtml(node, view, drag), anchor);
 }
@@ -85,12 +32,19 @@ function place(host, html, anchor) {
   card.hidden = false;
   const box = host.getBoundingClientRect();
   const { offsetWidth: w, offsetHeight: h } = card;
-  let left = anchor.right - box.left + 10;
-  if (left + w > box.width - 8) left = anchor.left - box.left - w - 10;
-  left = Math.max(8, Math.min(left, box.width - w - 8));
   const top = Math.max(8, Math.min(anchor.top - box.top, box.height - h - 8));
-  card.style.left = `${left}px`;
+  card.style.left = `${cardLeft(anchor, box, w)}px`;
   card.style.top = `${top}px`;
+}
+
+// A card w wide goes on the anchor's right, or on its left when only the left has room.
+// With room on neither side it takes the side that is less short, so a narrow map pushes
+// it over the box by as little as it can. Returns its left edge in the host's pixels.
+export function cardLeft(anchor, host, w) {
+  const right = anchor.right - host.left + 10, left = anchor.left - host.left - w - 10;
+  const shortRight = right + w - (host.width - 8), shortLeft = 8 - left;
+  const x = shortRight <= 0 || shortRight <= shortLeft ? right : left;
+  return Math.max(8, Math.min(x, host.width - w - 8));
 }
 
 export function hideCard() {
@@ -107,7 +61,7 @@ const lines = (rules) => `<details class="lines"><summary>Lines</summary>
   <div><span class="ln ln-thick"></span>thicker: more imports</div>
   <div><span class="ln ln-abs"></span>to an abstraction</div>
   <div><span class="ln ln-typing"></span>type checking only</div>
-  <div><span class="ln ln-cycle"></span>in a cycle</div>
+  <div><span class="ln ln-against"></span>goes up, against the flow</div>
   ${rules ? '<div><span class="ln ln-violation"></span>breaks a rule</div>' : ""}
 </details>`;
 
@@ -142,7 +96,7 @@ export function legendHtml(view, scheme, { picked = null, explain = false, rules
 function planKeys(view) {
   const box = view.nodes.some((n) => n.planned);
   const planned = view.edges.filter((e) => e.planned || e.imports.some((i) => i.planned));
-  const purple = planned.some((e) => !e.violation && !e.in_cycle);
+  const purple = planned.some((e) => !e.violation && !e.against);
   const broken = planned.some((e) => e.violation);
   const removed = view.edges.some((e) => e.removing || e.imports.some((i) => i.removing));
   if (!box && !planned.length && !removed) return "";

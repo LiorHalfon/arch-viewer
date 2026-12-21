@@ -168,3 +168,56 @@ def test_stop_hook_does_not_block_when_the_check_cannot_run(monkeypatch, capsys,
 
     assert code == 0
     assert "archview:" in err and "not blocking" in err
+
+
+@pytest.mark.parametrize("text", ["not json", '["a", "list"]'])
+def test_stop_hook_still_checks_when_its_input_tells_it_nothing(
+    monkeypatch, capsys, failing_rules, text
+):
+    monkeypatch.setattr("sys.stdin", io.StringIO(text))
+
+    code, _, _ = run(capsys, "check", "--stop-hook", REPO, "--config", failing_rules)
+
+    assert code == 2
+
+
+def test_stop_hook_run_by_hand_does_not_wait_for_input(monkeypatch, capsys, failing_rules):
+    class Terminal(io.StringIO):
+        def isatty(self) -> bool:
+            return True
+
+        def read(self, size: int | None = -1) -> str:
+            raise AssertionError("it read the terminal")
+
+    monkeypatch.setattr("sys.stdin", Terminal())
+
+    code, _, _ = run(capsys, "check", "--stop-hook", REPO, "--config", failing_rules)
+
+    assert code == 2
+
+
+# ---------- a repo with several packages ----------
+
+
+@pytest.fixture
+def two_packages(tmp_path):
+    for package, imported in (("one", "b"), ("two", "c")):
+        (tmp_path / package).mkdir()
+        (tmp_path / package / "__init__.py").write_text("")
+        (tmp_path / package / "a.py").write_text(f"from {package} import {imported}\n")
+        (tmp_path / package / f"{imported}.py").write_text("")
+    return str(tmp_path)
+
+
+def test_the_name_asked_about_picks_one_of_several_packages(capsys, two_packages):
+    code, out, _ = run(capsys, "deps", "two.a", two_packages)
+
+    assert code == 0
+    assert "two.c" in out
+
+
+def test_a_name_in_none_of_several_packages_asks_for_one(capsys, two_packages):
+    code, _, err = run(capsys, "deps", "three.a", two_packages)
+
+    assert code == 2
+    assert "pick one with --package" in err

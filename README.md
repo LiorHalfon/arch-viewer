@@ -128,7 +128,7 @@ shop.orders.checkout (shop/orders/checkout/archview.toml)  2 problems
     shop/orders/checkout/shipping.py:3   from shop.orders.checkout import discounts  [shop.orders.checkout.discounts]
     why: discounts changes when promotions and coupons change.
          shipping changes when delivery prices or carriers change.
-    hint: break the cycle where it is thinnest: discounts -> shipping (1 import) - invert that dependency or move the code.
+    hint: to break the cycle, start with discounts -> shipping (1 import) - invert that dependency or move the code.
 2 problems in 7 components and 1 nested scope. exit 1
 ```
 
@@ -147,8 +147,12 @@ paragraph and the full rules reference are in
   the import count on each line.
 - Click a package to go inside it, click a module to read its source, and use the
   breadcrumb to go back up.
-- Cycles in red, with a panel that breaks each one into its loops. A package with a
-  cycle somewhere inside it gets a red name, so you can follow it down.
+- Cycles in their main direction: the boxes take an order that leaves few imports going up,
+  and only those are red. A panel breaks each cycle into its loops. A package with a cycle
+  somewhere inside it gets a red name, so you can follow it down.
+- On a map of more than 30 lines, the ones a longer chain already makes are hidden. The
+  header says how many, and a click there draws them. Point at a box to see all of its
+  lines.
 - Broken rules as dashed lines. Click one to see the imports behind it.
 - Boxes coloured by role, instability or zone ([what those mean](docs/metrics.md)).
   Drag boxes around, find any module with `/`, export SVG, PNG, Mermaid or DOT.
@@ -199,8 +203,9 @@ an MCP server.
 
 Tried it on your code? Tell me what it got right and wrong in an
 [issue](https://github.com/LiorHalfon/arch-viewer/issues/new/choose): a bug, a missing
-language, a view that did not make sense. [CONTRIBUTING.md](CONTRIBUTING.md) has the
-setup and the checks a pull request has to pass.
+language, a view that did not make sense. Questions, and maps of your own code, go in
+[Discussions](https://github.com/LiorHalfon/arch-viewer/discussions).
+[CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the checks a pull request has to pass.
 
 ## Docs
 

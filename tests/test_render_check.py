@@ -5,8 +5,9 @@ from __future__ import annotations
 from dataclasses import replace
 
 from archview.model.graph import Import
+from archview.model.metrics import metrics
 from archview.render.check import report_to_dict, report_to_text
-from archview.rules.check import Problem, Report
+from archview.rules.report import Problem, Report, and_join
 
 
 def _problem(kind: str, components: tuple[str, ...]) -> Problem:
@@ -92,3 +93,16 @@ def test_a_problem_with_direct_imports_has_no_chains_key():
     report = Report("proj", ("a", "b"), (_problem("forbidden", ("a", "b")),), ())
 
     assert "chains" not in report_to_dict(report)["problems"][0]
+
+
+def test_a_zone_problem_names_the_zone():
+    measured = metrics(ca=5, ce=0, abstract=0, modules=1)
+    report = Report("proj", ("a",), (_problem("zone", ("a",)),), (), {"a": measured})
+
+    assert "ZONE a is in the zone of pain" in report_to_text(report)
+
+
+def test_names_are_listed_the_way_a_sentence_lists_them():
+    assert and_join(["a"]) == "a"
+    assert and_join(["a", "b"]) == "a and b"
+    assert and_join(["a", "b", "c"]) == "a, b, and c"

@@ -35,6 +35,8 @@ jobs:
         run: uv run pytest --cov
         env:
           ARCHVIEW_REQUIRE_TS: "1"
+      - name: No function is complex and untested (CRAP at most 8)
+        run: uv run scripts/crap.py
       - name: The tool passes its own rules
         run: uv run archview check
 

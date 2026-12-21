@@ -3,7 +3,7 @@
 # package and the command stay archview; arch-viewer is a second name for the command,
 # so `uvx arch-viewer` works.
 name = "arch-viewer"
-version = "0.9.0"
+version = "0.10.0"
 description = "Architecture viewer and dependency-rules checker for Python and TypeScript code bases"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -30,7 +30,7 @@ classifiers = [
 ]
 dependencies = [
     "fastapi>=0.141.1",
-    "grimp>=3.16",
+    "grimp>=3.21",
     "networkx>=3.4",
     "uvicorn>=0.53.0",
 ]
@@ -55,6 +55,7 @@ dev = [
     "mypy>=2.4",
     "pytest-cov>=6",
     "pyyaml>=6",
+    "radon>=6.0.1",
 ]
 
 [build-system]
@@ -106,3 +107,8 @@ branch = true
 fail_under = 95
 show_missing = true
 skip_covered = true
+
+# scripts/crap.py: complexity² × (1 − coverage)³ + complexity, per function (ADRs 0038 and 0041).
+[tool.crap]
+max = 8
+javascript = ["src/archview"]  # third-party files are left out by eslint.config.js

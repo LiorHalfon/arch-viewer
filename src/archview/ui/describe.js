@@ -4,10 +4,9 @@
 // the full id follows, so the sentence is both readable and exact. What a plan adds
 // says "planned: ... will be added"; what it takes out, "... will be removed".
 
-import { chainText } from "./text.js";
+import { chainText, plural } from "./text.js";
 
 const ZONES = { pain: "in the zone of pain", useless: "in the zone of uselessness" };
-const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
 function what(node) {
   if (node.kind === "external") return `third-party package ${node.id}`;
@@ -15,7 +14,8 @@ function what(node) {
   return `${node.kind} ${node.id}${size}`;
 }
 
-// Counted from the lines in this view, so the sentence matches what is drawn.
+// Counted from every line of this view, the hidden ones too (lines.js), so the sentence
+// can name more lines than the map draws.
 function links(node, edges) {
   const out = edges.filter((e) => e.source === node.id);
   const into = edges.filter((e) => e.target === node.id);
@@ -29,21 +29,24 @@ function links(node, edges) {
   return node.kind === "external" ? to : `${from}; ${to}`;
 }
 
-// "shipping (module shop.orders.checkout.shipping): imports 2 components here; 2
-//  components here import it. In a cycle at this level. In the zone of pain."
-//
-// "planned: loyalty (module shop.orders.checkout.loyalty) will be added: imports
-//  1 component here; 1 component here imports it. Note: points earned on the paid order."
-export function describeNode(node, edges = []) {
-  const notes = [
+function remarks(node) {
+  return [
     node.abstract && "Abstract.",
     node.in_cycle && "In a cycle at this level.",
     node.tangled && "Has a cycle inside.",
     ZONES[node.zone] && `${ZONES[node.zone][0].toUpperCase()}${ZONES[node.zone].slice(1)}.`,
     node.planned && node.note && `Note: ${node.note.replace(/\.$/, "")}.`,
   ].filter(Boolean);
+}
+
+// "shipping (module shop.orders.checkout.shipping): imports 2 components here; 2
+//  components here import it. In a cycle at this level. In the zone of pain."
+//
+// "planned: loyalty (module shop.orders.checkout.loyalty) will be added: imports
+//  1 component here; 1 component here imports it. Note: points earned on the paid order."
+export function describeNode(node, edges = []) {
   const head = node.planned ? `planned: ${node.name} (${what(node)}) will be added` : `${node.name} (${what(node)})`;
-  return [`${head}: ${links(node, edges)}.`, ...notes].join(" ");
+  return [`${head}: ${links(node, edges)}.`, ...remarks(node)].join(" ");
 }
 
 // Why the rules a line breaks matter, when the rules file says (ADR 0031): " Why: …".
@@ -56,19 +59,25 @@ function why(edge) {
 // Where a line leads when a rule is broken through other code (ADR 0035).
 const leads = (edge, nameOf) => (edge.rules || []).filter((r) => r.chain).map((r) => `. ${chainText(r, nameOf)}`).join("");
 
+// What is wrong with a line, then what kind of import it is. One the plan removes is gone,
+// and nothing is wrong with it any more.
+export function edgeFlags(edge) {
+  if (edge.removing) return [];
+  return [
+    edge.violation && "breaks a rule",
+    edge.in_cycle && (edge.against ? "in a cycle, against the flow" : "in a cycle"),
+    edge.abstract && "to an abstraction",
+    edge.type_checking && "for type checking only",
+  ].filter(Boolean);
+}
+
 // "discounts imports shipping: 1 import, in a cycle
 //  (shop.orders.checkout.discounts → shop.orders.checkout.shipping)"
 // "receipt imports cart: 1 import, breaks a rule (… → …). Why: <the rule's reason>"
 // "receipt imports cart: 1 import (… → …) will be removed"
 export function describeEdge(edge, nameOf = (id) => id) {
-  const flags = edge.removing ? [] : [
-    edge.violation && "breaks a rule",
-    edge.in_cycle && "in a cycle",
-    edge.abstract && "to an abstraction",
-    edge.type_checking && "for type checking only",
-  ].filter(Boolean);
   const head = `${nameOf(edge.source)} imports ${nameOf(edge.target)}: ${plural(edge.count, "import")}`;
-  const sentence = `${[head, ...flags].join(", ")} (${edge.source} → ${edge.target})`;
+  const sentence = `${[head, ...edgeFlags(edge)].join(", ")} (${edge.source} → ${edge.target})`;
   if (edge.planned) return `planned: ${sentence} will be added${leads(edge, nameOf)}${why(edge)}`;
   return edge.removing ? `${sentence} will be removed` : `${sentence}${leads(edge, nameOf)}${why(edge)}`;
 }
@@ -79,5 +88,5 @@ export const planMark = (item) => (item.planned ? "add" : item.removing ? "remov
 
 // The same facts as attributes, for a script or an agent that reads the markup.
 export function edgeStatus(edge) {
-  return ["violation", "in_cycle", "abstract", "type_checking"].filter((k) => edge[k]).map((k) => k.replace("_", "-")).join(" ");
+  return ["violation", "against", "in_cycle", "abstract", "type_checking"].filter((k) => edge[k]).map((k) => k.replace("_", "-")).join(" ");
 }

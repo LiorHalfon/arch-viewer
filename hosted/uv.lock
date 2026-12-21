@@ -39,7 +39,7 @@ wheels = [
 
 [[package]]
 name = "arch-viewer"
-version = "0.9.0"
+version = "0.10.0"
 source = { editable = "../" }
 dependencies = [
     { name = "fastapi" },
@@ -51,7 +51,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.141.1" },
-    { name = "grimp", specifier = ">=3.16" },
+    { name = "grimp", specifier = ">=3.21" },
     { name = "networkx", specifier = ">=3.4" },
     { name = "uvicorn", specifier = ">=0.53.0" },
 ]
@@ -64,6 +64,7 @@ dev = [
     { name = "pytest", specifier = ">=8.3" },
     { name = "pytest-cov", specifier = ">=6" },
     { name = "pyyaml", specifier = ">=6" },
+    { name = "radon", specifier = ">=6.0.1" },
     { name = "ruff", specifier = ">=0.14" },
 ]
 

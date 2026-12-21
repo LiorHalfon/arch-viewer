@@ -37,3 +37,4 @@ video/node_modules/
 # The demo site (uv run scripts/build_pages.py _site); GitHub Actions publishes it
 _site/
 .coverage
+.coverage-js/

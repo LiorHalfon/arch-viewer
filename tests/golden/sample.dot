@@ -3,7 +3,8 @@ digraph "sample" {
   node [shape=box style="rounded,filled" fontname="Helvetica" fillcolor="#e2ecf7" color="#7890a0"];
   edge [color="#556677" fontname="Helvetica" fontsize=9];
   { rank=same; "sample.api" }
-  { rank=same; "sample.infra" "sample.services" }
+  { rank=same; "sample.services" }
+  { rank=same; "sample.infra" }
   { rank=same; "sample.domain" }
   "sample.api" [label="api\n(2 modules)" shape=component style="filled" class="package"];
   "sample.domain" [label="domain\n(3 modules)" shape=component style="filled" class="package zone-pain"];
@@ -13,7 +14,7 @@ digraph "sample" {
   "sample.api" -> "sample.infra" [label="1" style="dotted" class="typing"];
   "sample.api" -> "sample.services" [label="1"];
   "sample.infra" -> "sample.domain" [label="1" arrowhead=onormal class="abstract"];
-  "sample.infra" -> "sample.services" [label="1" color="red" penwidth=2 class="cycle"];
+  "sample.infra" -> "sample.services" [label="1" color="red" penwidth=2 constraint=false class="cycle against"];
   "sample.services" -> "sample.domain" [label="1"];
-  "sample.services" -> "sample.infra" [label="1" color="red" penwidth=2 class="cycle"];
+  "sample.services" -> "sample.infra" [label="1" class="cycle"];
 }

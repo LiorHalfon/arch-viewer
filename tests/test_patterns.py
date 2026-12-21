@@ -17,6 +17,8 @@ from archview.model.patterns import matches_name, matches_path
         ("**.legacy", "app.billing.legacy.export", True),
         ("app.**.models", "app.models", True),
         ("app.**.models", "app.a.b.models", True),
+        ("app.v?", "app.v1", True),
+        ("app.v?", "app.v12", False),
     ],
 )
 def test_matches_dotted_names_and_their_subtrees(pattern, name, expected):

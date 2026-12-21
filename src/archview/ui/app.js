@@ -16,8 +16,9 @@
 //   api.js         requests, the snapshot, the caches
 //   state.js       the shared state
 //
-// The rest (draw.js, layout.js, colour.js, zoom.js, focus.js, keys.js, text.js, ...)
-// do not touch the page and have Node tests under tests/ui/.
+// What the panel, the drawer, the bars and the hover cards say is made in html-builders/.
+// Its modules and the rest (draw.js, paint.js, layout.js, colour.js, zoom.js, focus.js,
+// keys.js, text.js, ...) do not touch the page.
 
 import { api, loadSnapshot } from "./api.js";
 import { bindBackground, clearFocus, onDiagram, redraw } from "./diagram.js";
@@ -86,6 +87,17 @@ function bind() {
   bindPlan();
 }
 
+// A saved map (ADR 0022) cannot read the source again or take a plan. Its note opens
+// unless the snapshot says not to, before the first view, so that view is fitted beside it.
+function savedMap(narrow) {
+  const { about, about_open: open } = state.snapshot;
+  $("reanalyze").hidden = true;
+  $("plan-menu").hidden = true;
+  $("about").hidden = !about;
+  $("about").classList.add("hint");
+  if (about && open !== false && !narrow) openAbout();
+}
+
 async function start() {
   loadOptions();
   // On a phone's width the diagram comes first: no drawer, no legend, no note (V22).
@@ -108,15 +120,8 @@ async function start() {
   }
   state.isWorkspace = !!state.project.workspace;
   rulesButton();
-  if (state.snapshot) {
-    $("reanalyze").hidden = true;
-    $("plan-menu").hidden = true;
-    $("about").hidden = !state.snapshot.about;
-    $("about").classList.add("hint");
-  }
   if (state.project.watching) poll();
-  // The note opens before the first view, so that view is fitted beside it.
-  if (state.snapshot?.about && state.snapshot.about_open !== false && !narrow) openAbout();
+  if (state.snapshot) savedMap(narrow);
   const place = here();
   state.linkPlan = place.plan;
   show(place.root, place.package);

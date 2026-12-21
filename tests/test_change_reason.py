@@ -14,14 +14,10 @@ import pytest
 from archview.model.graph import Import, Model, Node
 from archview.render.check import report_to_dict, report_to_text
 from archview.rules.baseline import apply_baseline, baseline_of
-from archview.rules.check import Notice, check
-from archview.rules.config import (
-    Config,
-    ConfigError,
-    Forbidden,
-    parse_config,
-    parse_nested_config,
-)
+from archview.rules.check import check
+from archview.rules.config import Config, ConfigError, Forbidden
+from archview.rules.report import Notice
+from archview.rules.rules_file import parse_config, parse_nested_config
 from archview.rules.why import reason_of
 from archview.workspace import check_workspace, open_workspace
 from tests.builders import model, model_with_external

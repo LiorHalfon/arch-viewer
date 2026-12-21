@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+import socket
 from pathlib import Path
 
 import pytest
 
 from archview.cli import main
 from archview.project import ProjectError, open_project
+from archview.server.state import ViewerState
 
 RULES = '[archview]\npackage = "{}"\n[archview.allowed]\n'
 
@@ -168,6 +170,27 @@ def test_the_viewer_opens_at_the_folder(flat, capsys, monkeypatch):
     assert "all of shop is read and the viewer opens at shop.orders" in err
 
 
+def test_a_path_that_is_no_folder_is_named(flat, capsys):
+    code, _, err = run(capsys, "graph", flat / "shop" / "app.py")
+
+    assert code == 2
+    assert "app.py is not a directory" in err
+
+
+def test_the_viewer_watches_when_asked_and_moves_off_a_port_in_use(flat, capsys, monkeypatch):
+    served = {}
+    monkeypatch.setattr("uvicorn.run", lambda app, **options: served.update(options))
+    monkeypatch.setattr(ViewerState, "watch", lambda state: served.update(watching=True))
+
+    with socket.socket() as taken:
+        taken.bind(("127.0.0.1", 0))
+        port = taken.getsockname()[1]
+        run(capsys, "serve", flat, "--watch", "--port", str(port), "--no-open")
+
+    assert served["watching"] is True
+    assert served["port"] not in (0, port)
+
+
 # ---------- rules ----------
 
 
@@ -309,15 +332,19 @@ def test_a_folder_with_nothing_to_read_says_what_was_looked_for(tmp_path):
 
 
 @pytest.mark.parametrize("command", ["graph", "cycles", "serve", "metrics"])
-def test_code_that_stops_the_analysis_is_one_sentence_and_exit_2(flat, capsys, command):
-    """A relative import that climbs out of the package: no file is named, so none can be
-    left out."""
-    (flat / "shop" / "app.py").write_text("from .... import x\n")
+def test_code_that_stops_the_analysis_is_one_sentence_and_exit_2(
+    flat, capsys, monkeypatch, command
+):
+    def stop(*args, **options):
+        raise ValueError("boom")
+
+    monkeypatch.setattr("grimp.build_graph", stop)
+    monkeypatch.setattr("uvicorn.run", lambda *args, **options: None)
 
     code, out, err = run(capsys, command, flat, *(["--no-open"] if command == "serve" else []))
 
     assert (code, out) == (2, "")
-    assert err.startswith("archview: the imports of shop could not be read: ")
+    assert err == "archview: the imports of shop could not be read: ValueError: boom\n"
 
 
 def test_a_package_of_one_file_says_there_is_nothing_to_draw(tmp_path, capsys):

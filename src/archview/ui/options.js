@@ -1,6 +1,7 @@
 // The viewer's options, remembered per browser in localStorage under
-// `archview.options`: the two filters, the colour scheme, the legend, the file drawer
-// and the side panel's width. The viewer writes nothing into the repo it analyses.
+// `archview.options`: the two filters, whether every line is drawn, the colour scheme,
+// the legend, the file drawer and the side panel's width. The viewer writes nothing into
+// the repo it analyses.
 
 import { LIGHT, schemeFromOptions } from "./colour.js";
 import { panelWidth } from "./resize.js";
@@ -27,6 +28,7 @@ export function saveOptions() {
 export function applyOptions() {
   $("opt-tests").checked = state.options.tests;
   $("opt-externals").checked = state.options.externals;
+  $("opt-lines").checked = state.options.everyLine;
   document.querySelectorAll('input[name="colour"]').forEach((r) => { r.checked = r.value === state.options.colour; });
   $("opt-legend").checked = state.options.legend;
   $("legend").hidden = !state.options.legend;
