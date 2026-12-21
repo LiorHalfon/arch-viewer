@@ -57,6 +57,7 @@ class Site:
             blocked=blocked,
             own_host=OWN,
             visitor_header=header,  # type: ignore[arg-type]
+            clock=options.pop("clock", time.time),  # type: ignore[arg-type, call-overload]
         )
         self.client = TestClient(self.app)
 
@@ -425,9 +426,9 @@ def test_the_visitor_header_missing_falls_back_to_the_connection(tmp_path: Path)
     assert second.json()["state"] == "none"
 
 
-def test_check_is_honoured_only_when_a_map_is_saved(tmp_path: Path):
-    site = Site(tmp_path, per_hour=1)
-    site.save(Repo("o", "b"))
+def test_check_is_honoured_only_when_a_map_is_saved_and_an_hour_old(tmp_path: Path):
+    site = Site(tmp_path, per_hour=1, clock=lambda: 10_000.0)
+    site.save(Repo("o", "b"))  # checked at 0.0: older than an hour
     site.client.post("/-/maps/o/a")
 
     checked = site.client.post("/-/maps/o/b", params={"check": "1"})
@@ -437,6 +438,38 @@ def test_check_is_honoured_only_when_a_map_is_saved(tmp_path: Path):
     assert forged.json()["state"] == "none"
     wait_until(lambda: "b" in site.drawer.calls)
     assert "c" not in site.drawer.calls
+
+
+def test_a_fresh_map_is_answered_ready_and_starts_no_job(tmp_path: Path):
+    site = Site(tmp_path, clock=lambda: 3_000.0)
+    saved = site.save(Repo("o", "b"))
+
+    answer = site.client.post("/-/maps/o/b", params={"check": "1"})
+
+    assert answer.json() == {"state": "ready", "address": "/o/b", "commit": saved.commit}
+    time.sleep(0.05)
+    assert site.drawer.calls == []
+
+
+def test_an_hour_old_check_does_not_spend_the_visitors_count(tmp_path: Path):
+    site = Site(tmp_path, per_hour=1, clock=lambda: 10_000.0)
+    site.save(Repo("o", "b"))
+
+    site.client.post("/-/maps/o/b", params={"check": "1"})
+    wait_until(lambda: "b" in site.drawer.calls)
+    other = site.client.post("/-/maps/o/z")
+
+    assert other.json()["state"] != "none"
+
+
+def test_no_map_makes_a_check_an_ordinary_limited_ask(tmp_path: Path):
+    site = Site(tmp_path, per_hour=1, clock=lambda: 10_000.0)
+
+    first = site.client.post("/-/maps/o/a", params={"check": "1"})
+    second = site.client.post("/-/maps/o/b", params={"check": "1"})
+
+    assert first.json()["state"] != "none"
+    assert second.json()["state"] == "none"
 
 
 def test_the_policy_and_headers_are_on_every_response(site: Site):
@@ -556,3 +589,50 @@ def test_a_rebake_at_the_same_commit_gets_the_new_body(site: Site):
     assert response.status_code == 200
     assert response.json() == {"x": 2}
     assert response.headers["etag"] == f'"{COMMIT}-5"'
+
+
+def test_a_cross_site_post_starts_no_job(site: Site):
+    for headers in (
+        {"Sec-Fetch-Site": "cross-site"},
+        {"Origin": "https://evil.example"},
+        {"Origin": "null"},
+        {"Origin": "https://maps.example.evil.example"},
+    ):
+        response = site.client.post("/-/maps/o/a", headers=headers)
+        assert response.status_code == 403, headers
+    time.sleep(0.05)
+    assert site.drawer.calls == []
+
+
+def test_a_post_from_our_own_page_is_allowed(site: Site):
+    headers = {"Sec-Fetch-Site": "same-origin", "Origin": "https://maps.example"}
+
+    response = site.client.post("/-/maps/o/a", headers=headers)
+
+    assert response.status_code == 200
+    wait_until(lambda: site.drawer.calls == ["a"])
+
+
+def test_a_post_with_neither_header_is_allowed(site: Site):
+    assert site.client.post("/-/maps/o/a").status_code == 200
+
+
+def test_a_slash_after_the_owner_answers_like_the_owner_without_a_redirect(site: Site):
+    response = site.client.get(
+        "/encode/", headers={"Host": "evil.example"}, follow_redirects=False
+    )
+
+    assert response.status_code == 200
+    assert 'value="encode/"' in response.text
+    assert "location" not in response.headers
+
+
+def test_no_redirect_takes_its_address_from_the_host_header(site: Site):
+    site.save(UVICORN)
+    for address in ("/encode/uvicorn/", "/encode/uvicorn/x/", "/-/health/", "/nope/"):
+        response = site.client.get(
+            address, headers={"Host": "evil.example"}, follow_redirects=False
+        )
+        assert "evil.example" not in response.headers.get("location", ""), address
+        if "location" in response.headers:
+            assert response.headers["location"].startswith("/"), address

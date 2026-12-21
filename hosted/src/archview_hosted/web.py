@@ -1,8 +1,9 @@
 """The addresses: pages, the small API behind the waiting page, and the saved map files."""
 
+import time
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from fastapi import FastAPI, Query, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
@@ -28,6 +29,7 @@ _HEADERS = {
 }
 _REVALIDATED = ("/-/ui/", "/-/site/")
 _SITE = Path(__file__).parent / "site"
+_HOUR = 3600.0
 
 
 class _Missing(Exception):
@@ -46,10 +48,11 @@ def create_app(
     blocked: frozenset[str],
     own_host: str,
     visitor_header: str | None,
+    clock: Callable[[], float] = time.time,
 ) -> FastAPI:
     """Nothing here logs or stores a name that has no saved map: it may be a private repo."""
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-    web = _Web(store, jobs, pages, blocked, own_host, visitor_header)
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
+    web = _Web(store, jobs, pages, blocked, own_host, visitor_header, clock)
     app.middleware("http")(_with_headers)
     app.add_exception_handler(_Missing, web.missing)  # type: ignore[arg-type]
     _routes(app, web)
@@ -76,6 +79,7 @@ def _routes(app: FastAPI, web: "_Web") -> None:
     app.get("/-/map/{owner}/{name}")(web.map_file)
     app.get("/")(web.home)
     app.get("/{owner}")(web.owner)
+    app.get("/{owner}/")(web.owner)  # no redirect: a redirect would be built from the Host header
     app.get("/{owner}/{name}")(web.repo)
     app.get("/{owner}/{name}/{rest:path}")(web.tail)
 
@@ -89,6 +93,7 @@ class _Web:
         blocked: frozenset[str],
         own_host: str,
         visitor_header: str | None,
+        clock: Callable[[], float],
     ):
         self._store = store
         self._jobs = jobs
@@ -96,6 +101,7 @@ class _Web:
         self._blocked = blocked
         self._own_host = own_host
         self._visitor_header = visitor_header
+        self._clock = clock
 
     def missing(self, request: Request, error: _Missing) -> Response:
         return HTMLResponse(self._pages.home(message=error.message), status_code=404)
@@ -145,12 +151,19 @@ class _Web:
         package: str | None = Query(None),
         check: str | None = Query(None),
     ) -> Response:
+        if _foreign(request, self._own_host):
+            return PlainTextResponse("cross-site", status_code=403)
         ask = _ask(owner, name, package)
         if ask.repo.key in self._blocked:
             return self._none(ask.repo, NoMap("blocked"))
-        # A check skips the hourly limit, so only a repo already mapped may ask for one.
-        checking = check == "1" and self._store.find(ask) is not None
-        return self._json(ask, self._jobs.ask(ask, self._visitor(request), checking))
+        return self._json(ask, self._start(ask, self._visitor(request), check == "1"))
+
+    def _start(self, ask: Ask, visitor: str, check: bool) -> Status:
+        """A check skips the visitor's limit, but only for a map that is saved and an hour old."""
+        saved = self._store.find(ask) if check else None
+        if saved is not None and self._clock() - saved.checked <= _HOUR:
+            return Status("ready", saved=saved)
+        return self._jobs.ask(ask, visitor, saved is not None)
 
     def status(self, owner: str, name: str, package: str | None = Query(None)) -> Response:
         ask = _ask(owner, name, package)
@@ -206,6 +219,21 @@ class _Web:
         if self._visitor_header and request.headers.get(self._visitor_header):
             return request.headers[self._visitor_header]
         return request.client.host if request.client else ""
+
+
+def _foreign(request: Request, own_host: str) -> bool:
+    """A browser says when a page of another site sent the request; curl says nothing."""
+    if request.headers.get("sec-fetch-site") == "cross-site":
+        return True
+    origin = request.headers.get("origin")
+    return origin is not None and _hostname(origin) != own_host.lower()
+
+
+def _hostname(address: str) -> str | None:
+    try:
+        return urlsplit(address).hostname
+    except ValueError:
+        return None
 
 
 def _ask(owner: str, name: str, package: str | None) -> Ask:
