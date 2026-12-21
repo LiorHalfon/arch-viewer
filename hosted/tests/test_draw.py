@@ -1,10 +1,12 @@
 import gzip
+import html
 import io
 import json
 import logging
 import tarfile
 import tempfile
 from collections.abc import Iterator
+from urllib.parse import unquote
 
 import httpx2
 import pytest
@@ -14,6 +16,7 @@ from archview_hosted.draw import Drawer
 from archview_hosted.github import GitHub
 from archview_hosted.names import Ask, Repo
 from archview_hosted.outcomes import NoMap
+from archview_hosted.pages import Pages
 from archview_hosted.store import Store
 
 REPO = Repo("o", "r")
@@ -226,11 +229,35 @@ def test_another_exception_is_counted_failed_and_raised(site, store, monkeypatch
 
     monkeypatch.setattr(draw_module, "bake", boom)
     calls = spy(store, monkeypatch)
-    with pytest.raises(RuntimeError):
+    with pytest.raises(NoMap) as raised:
         run(make(site, store))
+    assert raised.value.case == "failed"
+    assert isinstance(raised.value.__cause__, RuntimeError)
     assert calls == [(REPO, "failed")]
     assert store.find(Ask(REPO, None)) is None
     assert not list(scratch.iterdir())
+
+
+def test_a_failed_bake_carries_the_commit_into_the_report_link(site, store, monkeypatch):
+    def boom(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(draw_module, "bake", boom)
+    with pytest.raises(NoMap) as raised:
+        run(make(site, store))
+    assert raised.value.commit == SHA
+    page = Pages("https://maps.example", ()).no_map(REPO, raised.value)
+    assert unquote(html.unescape(page)).count(SHA) == 1
+
+
+def test_a_no_map_from_the_bake_without_a_commit_gets_the_repos(site, store, monkeypatch):
+    def refuse(*args, **kwargs):
+        raise NoMap("failed")
+
+    monkeypatch.setattr(draw_module, "bake", refuse)
+    with pytest.raises(NoMap) as raised:
+        run(make(site, store))
+    assert raised.value.commit == SHA
 
 
 @pytest.mark.parametrize("asked", [Repo("O", "R"), Repo("o", "r")])

@@ -52,10 +52,12 @@ class Drawer:
             saved = self._saved(ask, facts, say)
         except NoMap as no_map:
             self._lost(facts.repo, no_map.case)
+            no_map.commit = no_map.commit or facts.commit  # for the report link
             raise
-        except Exception:
+        except Exception as error:
             self._lost(facts.repo, "failed")
-            raise
+            log.exception("a job failed")  # the NoMap that replaces it carries no trace
+            raise NoMap("failed", commit=facts.commit) from error
         self._store.count(facts.repo, "map")
         return saved
 
