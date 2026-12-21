@@ -68,7 +68,8 @@ test("a card keeps inside the diagram: on the box's left when there is no room o
   };
   assert.deepEqual(show(150, 250, 150), ["160px", "100px"]);
   assert.deepEqual(show(550, 650, 600), ["240px", "272px"]);
-  assert.deepEqual(show(100, 690, 20), ["8px", "8px"]);
+  // No room on either side: the side less short, the right (208 px against 218), kept inside.
+  assert.deepEqual(show(100, 690, 20), ["392px", "8px"]);
   delete host.getBoundingClientRect;
 });
 
