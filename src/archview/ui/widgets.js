@@ -63,7 +63,7 @@ export function lineCardHtml(edge, nameOf = (id) => id) {
     <div class="tip">click for the imports</div>`;
 }
 
-// Beside the box: on its right, or on its left when the card would leave the host.
+// Beside the box, on the side with room for it (cardLeft).
 export function showCard(host, node, view, anchor, { drag = false } = {}) {
   place(host, cardHtml(node, view, drag), anchor);
 }
@@ -85,12 +85,19 @@ function place(host, html, anchor) {
   card.hidden = false;
   const box = host.getBoundingClientRect();
   const { offsetWidth: w, offsetHeight: h } = card;
-  let left = anchor.right - box.left + 10;
-  if (left + w > box.width - 8) left = anchor.left - box.left - w - 10;
-  left = Math.max(8, Math.min(left, box.width - w - 8));
   const top = Math.max(8, Math.min(anchor.top - box.top, box.height - h - 8));
-  card.style.left = `${left}px`;
+  card.style.left = `${cardLeft(anchor, box, w)}px`;
   card.style.top = `${top}px`;
+}
+
+// A card w wide goes on the anchor's right, or on its left when only the left has room.
+// With room on neither side it takes the side that is less short, so a narrow map pushes
+// it over the box by as little as it can. Returns its left edge in the host's pixels.
+export function cardLeft(anchor, host, w) {
+  const right = anchor.right - host.left + 10, left = anchor.left - host.left - w - 10;
+  const shortRight = right + w - (host.width - 8), shortLeft = 8 - left;
+  const x = shortRight <= 0 || shortRight <= shortLeft ? right : left;
+  return Math.max(8, Math.min(x, host.width - w - 8));
 }
 
 export function hideCard() {
