@@ -20,6 +20,7 @@ FROM python:3.13-slim
 RUN useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin app
 COPY --from=build /opt/venv /opt/venv
 COPY hosted/entrypoint.sh /usr/local/bin/entrypoint.sh
+# Saved maps stop at HOSTED_MAPS_GB (4 by default): the volume also holds counts and temp files.
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     HOSTED_HOST=0.0.0.0 \

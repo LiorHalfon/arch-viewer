@@ -161,7 +161,7 @@ Call graphs and class diagrams (pyan3/pyreverse territory), runtime tracing, git
 | Area | Built | Not yet |
 |---|---|---|
 | Analysis | A1–A16. A3 externals are opt-in boxes. A9 "abstract" is defined in ADR 0008 | — |
-| Viewer | V1–V9, V11–V13, V15–V25. V10: hide tests, show externals, focus neighbours, what reaches / is reached. A workspace root's top level is the packages, drilling into each (ADR 0012). The UI draws its own SVG from Graphviz's layout (ADR 0017) | V10 collapse/expand in place (now possible on ADR 0017's drawing); V14 auto-collapse of very large views |
+| Viewer | V1–V9, V11–V13, V15–V24. V10: hide tests, show externals, focus neighbours, what reaches / is reached. A workspace root's top level is the packages, drilling into each (ADR 0012). The UI draws its own SVG from Graphviz's layout (ADR 0017) | V10 collapse/expand in place (now possible on ADR 0017's drawing); V14 auto-collapse of very large views; V25 the hosted viewer is built in `hosted/` but not deployed yet |
 | Checker | C1–C4, C6–C23. C5 text + JSON | C5 GitHub Actions annotations |
 | Agents | G1 `graph`, `why`, `deps`, `rdeps`, `cycles`; G3 (docs/06, `check --stop-hook`); G4; G5 | G2 is optional (ADR 0005); transitive `deps`/`rdeps` |
 

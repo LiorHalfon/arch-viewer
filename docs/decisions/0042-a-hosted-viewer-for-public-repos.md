@@ -24,11 +24,11 @@ N3 said "no hosted viewer". The tool stays local. The service is a separate prog
 
 - **File text stays on GitHub.** When a visitor opens a file, their browser loads it from `raw.githubusercontent.com` at the saved commit. The service stores module names, import lines and the graph. Storing less keeps the maps small (networkx is 0.23 MB, against 1.51 MB with the text), keeps other people's code off our disk, and leaves a takedown simple. If GitHub no longer has the file, the panel says so and the map still works.
 
-- **The analysis runs in its own short-lived process.** It starts with an empty environment, so it cannot see the GitHub token. It runs in its own temporary folder, with 60 seconds and 1 GB, and is killed beyond that. A repo that is slow or huge costs one process and not the service.
+- **The analysis runs in its own short-lived process.** It starts with an empty environment, so it is handed no GitHub token. It runs as the same user as the server, so it could still read the server's `/proc/<pid>/environ`; no repo code runs in it, because the reader only parses. It runs in its own temporary folder, with 60 seconds and 1 GB, and is killed beyond that. A repo that is slow or huge costs one process and not the service.
 
-- **Limits.** Archive 150 MB. 10,000 `.py` files, 100 MB in total, 2 MB each. Saved map 10 MB compressed, and 5 GB of saved maps, oldest-opened first. 2 jobs at once, 20 waiting. 10 new maps an hour per visitor, counted in memory by address and never stored. A repo over a limit gets a plain sentence that names the limit.
+- **Limits.** Archive 150 MB. 10,000 `.py` files, 100 MB in total, 2 MB each. Saved map 10 MB compressed, and 4 GB of saved maps (`HOSTED_MAPS_GB`; Railway's Hobby volume holds 5 GB, and the counts and temporary files come on top), oldest-opened first. 2 jobs at once, 20 waiting. 10 new maps an hour per visitor, counted in memory by address and never stored. A repo over a limit gets a plain sentence that names the limit.
 
-- **Host: Railway.** One Docker image, built from the top of the repo (`hosted/Dockerfile`), one service, one disk, a hard spending limit. No database and no queue: the jobs are processes in the container. The address is a setting, `HOSTED_ADDRESS`.
+- **Host: Railway.** One Docker image, built from the top of the repo (`hosted/Dockerfile`), one service, one disk, a hard spending limit. No database and no queue: the jobs are threads in the one process, and only the bake runs in a process of its own. The address is a setting, `HOSTED_ADDRESS`.
 
 - **Privacy.** No cookies, accounts or third-party analytics. Per repo it stores the number of opens, the last open and the last outcome. A repo's owner can ask for it to be hidden: the names on `blocked.txt` show a "not shown" page. A repo that turns private or is deleted loses its maps at the next check.
 

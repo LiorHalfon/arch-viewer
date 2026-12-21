@@ -29,6 +29,7 @@ All come from the environment.
 | `PORT` | `8000` | The port to listen on. |
 | `HOSTED_HOST` | `127.0.0.1` | The address to listen on. The Docker image sets `0.0.0.0`. |
 | `HOSTED_VISITOR_HEADER` | none | A header that holds the visitor's address, when a proxy sits in front. |
+| `HOSTED_MAPS_GB` | `4` | The most saved maps (`.json.gz`) to keep, in GB. Oldest-opened go first. Leave room on the disk for the counts and temporary files. |
 
 The service contacts `api.github.com` and `codeload.github.com` only. Those addresses are
 not settings.
@@ -61,4 +62,11 @@ service as `app`. `bash hosted/scripts/check_image.sh` builds the image and runs
 root-owned volume and no network; CI runs it as the `image` job.
 
 On Railway, set the service's config path to `hosted/railway.toml` (Railway reads
-`railway.toml` from the repo's top by default), and mount the volume at `/data`.
+`railway.toml` from the repo's top by default), and mount the volume at `/data`. Set these
+variables:
+
+- `HOSTED_ADDRESS`: the public address. It goes into every saved map's About badge.
+- `HOSTED_VISITOR_HEADER=X-Real-IP`: without it every visitor looks like one visitor.
+- `GITHUB_TOKEN`: a token that can read public data only.
+- `HOSTED_DATA=/data`.
+- `HOSTED_MAPS_GB`: the default of `4` suits Railway's Hobby volume, which is capped at 5 GB.

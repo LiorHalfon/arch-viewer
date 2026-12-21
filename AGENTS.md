@@ -83,6 +83,7 @@ Read in this order:
 
 - Work in vertical slices (extract → model → CLI → UI), one feature at a time. Dogfood on `examples/shop` and on any real repo you have.
 - Never edit a rules file to make `archview check` pass; fix the code or ask.
+- A viewer change that needs a new field in the hosted viewer's saved answers must raise `FORMAT` in `hosted/src/archview_hosted/store.py`, or saved maps break.
 - Update `docs/02-requirements.md` when a requirement changes; record decisions in `docs/decisions/` (ADR style, one file each). Specs and plans are working notes in `docs/superpowers/`, which git ignores.
 - A pull request that changes what the viewer shows has before and after screenshots in its description, not in git.
 - The README's video is made in code in `video/` (ADR 0024). When a change alters what it shows (the shop's views, how the viewer draws them, the check's output), run `npm run assets` in `video/` and commit `src/generated/archview.ts`; CI fails until you do. The same command captures the real viewer for the video's longest scene, so a change to the viewer's page can move what its mouse points at: look at the stills. The README's GIF is on the `media` branch, so `main`'s history does not grow with it. When the change is visible in the video and is on `main`, run `npm run render`, look at `video/out/demo.gif`, then `npm run publish-gif`; the README shows it within minutes. Never replace or delete `docs/images/demo.gif`: the README pages already on PyPI link to it.
@@ -123,7 +124,8 @@ uv run scripts/build_pages.py _site                # the public demo as a static
 ```
 
 Releasing: bump `version` in `pyproject.toml`, run `uv lock` in `hosted/` (its `uv.lock`
-records arch-viewer's version, and the hosted CI job's `uv sync --locked` fails without it),
+records arch-viewer's version and dependencies, and the hosted CI job's `uv sync --locked`
+fails without it; run it after any change to the root's dependencies too, not only a bump),
 commit both, wait for CI, then
 `git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z`. The Release workflow checks that
 the tag matches the version, reruns CI, builds, creates the GitHub release, publishes the
