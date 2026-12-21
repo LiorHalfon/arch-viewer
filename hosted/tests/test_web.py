@@ -242,7 +242,7 @@ def test_the_saved_map_is_served_gzipped_with_its_commit(site: Site):
     assert response.headers["content-type"] == "application/json"
     assert response.headers["content-encoding"] == "gzip"
     assert response.headers["cache-control"] == "no-cache"
-    assert response.headers["etag"] == f'"{COMMIT}"'
+    assert response.headers["etag"] == f'"{COMMIT}-0"'
     assert site.store.path(saved).exists()
 
 
@@ -278,10 +278,10 @@ def test_the_saved_map_is_the_stored_bytes(site: Site):
 def test_a_matching_etag_is_304(site: Site):
     site.save(UVICORN)
 
-    response = site.client.get("/-/map/encode/uvicorn", headers={"If-None-Match": f'"{COMMIT}"'})
+    response = site.client.get("/-/map/encode/uvicorn", headers={"If-None-Match": f'"{COMMIT}-0"'})
 
     assert response.status_code == 304
-    assert response.headers["etag"] == f'"{COMMIT}"'
+    assert response.headers["etag"] == f'"{COMMIT}-0"'
 
 
 def test_a_different_etag_gets_the_file(site: Site):
@@ -482,18 +482,18 @@ def test_static_files(site: Site):
     assert site.client.get("/-/site/site.css").status_code == 200
 
 
-@pytest.mark.parametrize("path", ["/-/ui/../app.py", "/-/ui/%2e%2e/app.py", "/-/site/../web.py"])
-def test_traversal_out_of_the_static_folders_is_404(site: Site, path: str):
-    assert site.client.get(path).status_code == 404
+ROOT = Path(__file__).resolve().parents[2] / "src" / "archview"
+SITE = Path(__file__).resolve().parents[1] / "src" / "archview_hosted" / "site"
 
 
-def test_traversal_in_the_raw_path_is_404(site: Site):
+def call(site: Site, path: str) -> tuple[int, dict[bytes, bytes]]:
+    """GET a path as the server would pass it on, with no client to tidy the dots."""
     sent: list[dict[str, object]] = []
     scope = {
         "type": "http",
         "method": "GET",
-        "path": "/-/ui/../app.py",
-        "raw_path": b"/-/ui/../app.py",
+        "path": path,
+        "raw_path": path.encode(),
         "query_string": b"",
         "headers": [],
         "server": ("t", 80),
@@ -509,5 +509,50 @@ def test_traversal_in_the_raw_path_is_404(site: Site):
         sent.append(message)
 
     asyncio.run(site.app(scope, receive, send))  # type: ignore[arg-type]
+    return int(sent[0]["status"]), dict(sent[0]["headers"])  # type: ignore[call-overload,arg-type]
 
-    assert sent[0]["status"] == 404
+
+@pytest.mark.parametrize(
+    ("path", "target"),
+    [
+        ("/-/ui/../cli.py", ROOT / "cli.py"),
+        ("/-/ui/../server/app.py", ROOT / "server" / "app.py"),
+        ("/-/site/../web.py", SITE.parent / "web.py"),
+    ],
+)
+def test_traversal_in_the_raw_path_is_404(site: Site, path: str, target: Path):
+    assert target.is_file()  # the guard is what answers 404, not a missing file
+
+    assert call(site, path)[0] == 404
+
+
+def test_encoded_traversal_is_404(site: Site):
+    assert (ROOT / "cli.py").is_file()
+    assert site.client.get("/-/ui/%2e%2e/cli.py").status_code == 404
+    assert site.client.get("/-/ui/..%2fcli.py").status_code == 404
+    assert call(site, "/-/ui/%2e%2e/cli.py")[0] == 404
+
+
+@pytest.mark.parametrize("path", ["/-/ui/app.js", "/-/site/site.css", "/-/ui/nope.js"])
+def test_static_files_are_revalidated(site: Site, path: str):
+    first = site.client.get(path)
+
+    assert first.headers["cache-control"] == "no-cache"
+    etag = first.headers.get("etag")
+    if etag:
+        again = site.client.get(path, headers={"If-None-Match": etag})
+        assert again.status_code == 304
+        assert again.headers["cache-control"] == "no-cache"
+
+
+def test_a_rebake_at_the_same_commit_gets_the_new_body(site: Site):
+    site.save(UVICORN)
+    old = site.client.get("/-/map/encode/uvicorn").headers["etag"]
+    rebaked = Saved(UVICORN, "pkg", COMMIT, "2", 1, 5.0, 5.0, 3, 2, ("pkg",))
+    site.store.put(rebaked, gzip.compress(json.dumps({"x": 2}).encode()), True)
+
+    response = site.client.get("/-/map/encode/uvicorn", headers={"If-None-Match": old})
+
+    assert response.status_code == 200
+    assert response.json() == {"x": 2}
+    assert response.headers["etag"] == f'"{COMMIT}-5"'

@@ -26,6 +26,7 @@ _HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
+_REVALIDATED = ("/-/ui/", "/-/site/")
 _SITE = Path(__file__).parent / "site"
 
 
@@ -60,6 +61,8 @@ async def _with_headers(
 ) -> Response:
     response = await call_next(request)
     response.headers.update(_HEADERS)
+    if request.url.path.startswith(_REVALIDATED):
+        response.headers["Cache-Control"] = "no-cache"  # a redeploy must not mix old and new files
     return response
 
 
@@ -170,8 +173,10 @@ class _Web:
         return self._file(request, saved)
 
     def _file(self, request: Request, saved: Saved) -> Response:
-        headers = {"ETag": f'"{saved.commit}"', "Cache-Control": "no-cache"}
-        if _matches(request.headers.get("if-none-match"), saved.commit):
+        # The time is in the tag: a rebake at the same commit, in a new format, must not get a 304.
+        tag = f'"{saved.commit}-{int(saved.made)}"'
+        headers = {"ETag": tag, "Cache-Control": "no-cache"}
+        if _matches(request.headers.get("if-none-match"), tag):
             return Response(status_code=304, headers=headers)
         try:
             data = self._store.path(saved).read_bytes()
@@ -216,6 +221,6 @@ def _address(repo: Repo, package: str | None) -> str:
     return f"/{repo}" + (f"?package={quote(package)}" if package is not None else "")
 
 
-def _matches(header: str | None, commit: str) -> bool:
+def _matches(header: str | None, tag: str) -> bool:
     tags = [tag.strip().removeprefix("W/") for tag in (header or "").split(",")]
-    return f'"{commit}"' in tags
+    return tag in tags
