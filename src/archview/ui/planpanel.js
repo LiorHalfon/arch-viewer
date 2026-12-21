@@ -12,7 +12,7 @@ import { openPanel } from "./panel.js";
 import { childId, planSize, withComponent, withImport, without } from "./plan.js";
 import { openRules } from "./report.js";
 import { $, $$, projectSummary, sep, short, state, toast } from "./state.js";
-import { esc, plural } from "./text.js";
+import { esc, messageOf, plural } from "./text.js";
 
 // The header button shows while a plan is on (from --plan or the link), counting what
 // the link's plan holds; View → Plan… opens the panel at any time. A static snapshot
@@ -74,7 +74,7 @@ async function apply(candidate) {
     try {
       await api(`/api/view?${viewQueryFor(state.root, state.package, state.options, plan)}`);
     } catch (error) {
-      return error.message;
+      return messageOf(error);
     }
   }
   state.linkPlan = plan;

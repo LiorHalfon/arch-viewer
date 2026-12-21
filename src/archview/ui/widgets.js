@@ -1,6 +1,9 @@
 // The viewer's DOM widgets that sit on top of the diagram.
 
 /** @import { View, ViewEdge, ViewNode } from "./types" */
+/** @import { Entry } from "./find.js" */
+
+/** @typedef {{ left: number, right: number, top: number }} Anchor  where a card goes beside, in page pixels */
 
 import { chartSvg } from "./chart.js";
 import { legendRows } from "./colour.js";
@@ -10,23 +13,37 @@ import { esc, plural } from "./text.js";
 
 // ---------- hover card ----------
 
+/** @type {HTMLDivElement | null} */
 let card = null;
 
 // Beside the box, on the side with room for it (cardLeft).
 /**
  * @param {ViewNode} node
  * @param {View} view
+ * @param {HTMLElement} host
+ * @param {Anchor} anchor
+ * @param {{ drag?: boolean }} [options]
  */
 export function showCard(host, node, view, anchor, { drag = false } = {}) {
   place(host, cardHtml(node, view, drag), anchor);
 }
 
 // Beside the pointer, where it came onto the line.
-/** @param {ViewEdge} edge */
+/**
+ * @param {HTMLElement} host
+ * @param {ViewEdge} edge
+ * @param {(id: string) => string} nameOf
+ * @param {{ x: number, y: number }} at
+ */
 export function showLineCard(host, edge, nameOf, at) {
   place(host, lineCardHtml(edge, nameOf), { left: at.x - 12, right: at.x + 4, top: at.y + 8 });
 }
 
+/**
+ * @param {HTMLElement} host
+ * @param {string} html
+ * @param {Anchor} anchor
+ */
 function place(host, html, anchor) {
   if (!card || card.parentElement !== host) {
     card?.remove();
@@ -47,6 +64,11 @@ function place(host, html, anchor) {
 // A card w wide goes on the anchor's right, or on its left when only the left has room.
 // With room on neither side it takes the side that is less short, so a narrow map pushes
 // it over the box by as little as it can. Returns its left edge in the host's pixels.
+/**
+ * @param {Anchor} anchor
+ * @param {{ left: number, width: number }} host
+ * @param {number} w
+ */
 export function cardLeft(anchor, host, w) {
   const right = anchor.right - host.left + 10, left = anchor.left - host.left - w - 10;
   const shortRight = right + w - (host.width - 8), shortLeft = 8 - left;
@@ -60,7 +82,9 @@ export function hideCard() {
 
 // ---------- legend ----------
 
+/** @type {Record<string, string>} */
 const SCHEME_LABELS = { role: "Role", instability: "Instability", zone: "Zone", none: "None" };
+/** @type {Record<string, string>} */
 const EXPLAIN = { instability: "What is instability?", zone: "What are the zones?" };
 
 const LINES = `<details class="lines"><summary>Lines</summary>
@@ -79,7 +103,11 @@ const PLAIN_BOXES = `<div class="keys">
   <div><span class="sw sw-ext"></span>third-party</div>
 </div>`;
 
-/** @param {View} view */
+/**
+ * @param {View} view
+ * @param {string} scheme
+ * @param {string | null} picked
+ */
 function classRows(view, scheme, picked) {
   const rows = legendRows(view, scheme).map((r) => `<button type="button" class="item${r.count ? "" : " zero"}" data-key="${esc(r.key)}" aria-pressed="${r.key === picked}">`
     + `<span class="sw" style="background:var(${r.token})"></span>`
@@ -92,7 +120,11 @@ function classRows(view, scheme, picked) {
   return `<div class="items">${rows}</div>${extra ? `<div class="keys">${extra}</div>` : ""}<div class="hint">Click a row to pick out that group.</div>`;
 }
 
-/** @param {View} view */
+/**
+ * @param {View} view
+ * @param {string} scheme
+ * @param {{ picked?: string | null, explain?: boolean }} [options]
+ */
 export function legendHtml(view, scheme, { picked = null, explain = false } = {}) {
   const buttons = Object.entries(SCHEME_LABELS)
     .map(([key, label]) => `<button type="button" data-scheme="${key}" aria-pressed="${key === scheme}">${label}</button>`).join("");
@@ -121,6 +153,10 @@ function planKeys(view) {
 
 // ---------- quick find ----------
 
+/**
+ * @param {string} name
+ * @param {string} query
+ */
 function marked(name, query) {
   const i = name.toLowerCase().indexOf(query.trim().toLowerCase());
   if (!query.trim() || i < 0) return esc(name);
@@ -130,6 +166,10 @@ function marked(name, query) {
 
 // A search box floating over the diagram: type, move with the arrow keys, Enter or
 // click to pick, Esc to close. `load` gives the entries (find.js) the first time.
+/**
+ * @param {HTMLElement} host
+ * @param {{ load: () => Promise<Entry[]>, onPick: (entry: Entry) => void }} handlers
+ */
 export function createFinder(host, { load, onPick }) {
   const box = document.createElement("div");
   box.className = "finder";
@@ -137,9 +177,13 @@ export function createFinder(host, { load, onPick }) {
   box.hidden = true;
   box.innerHTML = `<div class="in"><span aria-hidden="true">⌕</span><input type="text" autocomplete="off" spellcheck="false" aria-label="Find a package or module" placeholder="Find a package or module"><kbd>esc</kbd></div><ul role="listbox" aria-label="Matches"></ul>`;
   host.append(box);
-  const input = box.querySelector("input");
-  const list = box.querySelector("ul");
-  let entries = [], results = [], selected = 0, failed = false;
+  const input = /** @type {HTMLInputElement} */ (box.querySelector("input"));
+  const list = /** @type {HTMLUListElement} */ (box.querySelector("ul"));
+  /** @type {Entry[]} */
+  let entries = [];
+  /** @type {Entry[]} */
+  let results = [];
+  let selected = 0, failed = false;
 
   const render = () => {
     if (failed) { list.innerHTML = '<li class="empty">Could not read the package tree.</li>'; return; }
@@ -152,10 +196,12 @@ export function createFinder(host, { load, onPick }) {
   };
   const search = () => { results = rank(entries, input.value); selected = Math.min(selected, Math.max(0, results.length - 1)); render(); };
   const close = () => { box.hidden = true; };
+  /** @param {number} i */
   const pick = (i) => { const entry = results[i]; if (!entry) return; close(); onPick(entry); };
 
   input.oninput = () => { selected = 0; search(); };
   input.onkeydown = (e) => {
+    /** @type {Record<string, () => void>} */
     const keys = {
       ArrowDown: () => { selected = Math.min(results.length - 1, selected + 1); render(); },
       ArrowUp: () => { selected = Math.max(0, selected - 1); render(); },
@@ -193,8 +239,12 @@ export function createFinder(host, { load, onPick }) {
 
 // ---------- metrics panel ----------
 
-/** @param {View} view */
+/**
+ * @param {View} view
+ * @param {number} threshold
+ */
 export function metricsText(view, threshold) {
+  /** @param {string} zone */
   const count = (zone) => view.nodes.filter((n) => n.zone === zone).length;
   return `<p>Each dot is a box in this view: ${plural(count("pain"), "box", "boxes")} in the zone of pain, ${count("useless")} in the zone of uselessness, ${count("main_sequence")} near the main sequence. These are Robert C. Martin's package metrics; <code>archview metrics</code> prints the same numbers.</p>
     <section><h3>Instability, I (across)</h3>
@@ -210,28 +260,34 @@ export function metricsText(view, threshold) {
     <p class="more">The longer version, with examples, is <code>docs/metrics.md</code> in the archview repository. Wikipedia's <a href="https://en.wikipedia.org/wiki/Software_package_metrics" target="_blank" rel="noopener noreferrer">Software package metrics</a> page summarises Martin's definitions, which count classes where archview counts modules.</p>`;
 }
 
-/** @param {View} view */
+/**
+ * @param {HTMLElement} body
+ * @param {View} view
+ * @param {number} threshold
+ * @param {{ onHoverBox: (id: string | null) => void, onClickBox: (id: string) => void }} handlers
+ */
 export function renderMetricsPanel(body, view, threshold, { onHoverBox, onClickBox }) {
   const { svg, dots } = chartSvg(view, threshold);
   body.innerHTML = `<div class="explain">${svg}
     <div class="zk"><span><i class="sw-zone pain"></i>zone of pain</span><span><i class="sw-zone"></i>main sequence, within ${threshold}</span><span><i class="sw-zone useless"></i>zone of uselessness</span></div>
     ${metricsText(view, threshold)}</div>`;
-  const chart = body.querySelector("svg");
-  const groups = [...body.querySelectorAll(".dot")];
+  const chart = /** @type {SVGSVGElement} */ (body.querySelector("svg"));
+  const groups = [.../** @type {NodeListOf<SVGGElement>} */ (body.querySelectorAll(".dot"))];
+  /** @param {string | null} id */
   const mark = (id) => {
     const on = id ? dots.find((d) => d.ids.includes(id)) : null;
     chart.classList.toggle("focus", !!on);
     for (const g of groups) {
       const lit = dots[Number(g.dataset.i)] === on;
       g.classList.toggle("on", lit);
-      if (lit) g.parentNode.append(g);  // draw it and its label on top
+      if (lit) g.parentNode?.append(g);  // draw it and its label on top
     }
   };
   for (const g of groups) {
     const d = dots[Number(g.dataset.i)];
     g.onmouseenter = () => { mark(d.ids[0]); onHoverBox(d.ids[0]); };
     g.onmouseleave = () => { mark(null); onHoverBox(null); };
-    g.onclick = () => d.ids.forEach(onClickBox);
+    g.onclick = () => d.ids.forEach((id) => onClickBox(id));
   }
   return { mark };
 }
@@ -247,10 +303,14 @@ export function renderLegend(el, view, scheme, { picked = null, onScheme, onPick
   const lines = () => /** @type {HTMLDetailsElement | null} */ (el.querySelector("details.lines"));
   const open = lines()?.open;
   el.innerHTML = legendHtml(view, scheme, { picked, explain: !!onExplain });
-  if (open) lines().open = true;
-  /** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll("[data-scheme]")).forEach((b) => { b.onclick = () => onScheme(b.dataset.scheme); });
+  const details = lines();
+  if (open && details) details.open = true;
+  /** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll("[data-scheme]")).forEach((b) => { b.onclick = () => onScheme?.(/** @type {string} */ (b.dataset.scheme)); });
   const rows = legendRows(view, scheme);
-  /** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll("[data-key]")).forEach((b) => { b.onclick = () => onPick(rows.find((r) => r.key === b.dataset.key)); });
+  /** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll("[data-key]")).forEach((b) => {
+    const row = rows.find((r) => r.key === b.dataset.key);
+    b.onclick = () => { if (row) onPick?.(row); };
+  });
   const about = /** @type {HTMLElement | null} */ (el.querySelector(".about"));
-  if (about) about.onclick = () => onExplain();
+  if (about) about.onclick = () => onExplain?.();
 }

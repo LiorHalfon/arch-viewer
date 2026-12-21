@@ -160,7 +160,7 @@ async function exportView(format) {
     image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
     return;
   }
-  const text = await api(`/api/export?format=${format}&${viewQuery(state.root)}`);
+  const text = /** @type {string} */ (await api(`/api/export?format=${format}&${viewQuery(state.root)}`));
   try {
     await navigator.clipboard.writeText(text);
     toast(`${format === "dot" ? "DOT" : "Mermaid"} copied to the clipboard`);

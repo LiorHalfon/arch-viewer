@@ -2,7 +2,7 @@
 // and put back the zoom and position it had. Also reading the project again (V9), by
 // hand or every two seconds while `archview serve --watch` watches the files.
 
-/** @import { View } from "./types" */
+/** @import { ProjectSummary, View } from "./types" */
 
 import { api, loadView } from "./api.js";
 import { draw, flashInView, focusOn, layOut, resetButton } from "./diagram.js";
@@ -13,7 +13,7 @@ import { openPlan, planButton } from "./planpanel.js";
 import { openMetricsPanel } from "./report.js";
 import { fitZoom, frame, homeAt, rememberPlace, setZoom } from "./stage.js";
 import { $, parentOf, projectSummary, state, toast } from "./state.js";
-import { esc, plural } from "./text.js";
+import { esc, messageOf, plural } from "./text.js";
 import { legend, notes, rulesButton, stats } from "./toolbar.js";
 
 // The view of a place, or null with the reason on the stage.
@@ -21,7 +21,7 @@ async function viewOf(root, pkg) {
   try {
     return await loadView(root, pkg);
   } catch (error) {
-    $("graph").innerHTML = `<p class="hint">${esc(error.message)}</p>`;
+    $("graph").innerHTML = `<p class="hint">${esc(messageOf(error))}</p>`;
     return null;
   }
 }
@@ -111,10 +111,10 @@ export async function reanalyze() {
   const button = /** @type {HTMLButtonElement} */ ($("reanalyze"));
   button.disabled = true;
   try {
-    const summary = await api("/api/reanalyze", { method: "POST" });
+    const summary = /** @type {ProjectSummary} */ (await api("/api/reanalyze", { method: "POST" }));
     await refresh(summary, `Reanalyzed: ${plural(summary.modules, "module")}, ${plural(summary.imports, "import")}`);
   } catch (error) {
-    toast(`Reanalyze failed: ${error.message}`);
+    toast(`Reanalyze failed: ${messageOf(error)}`);
   } finally {
     button.disabled = false;
   }
@@ -123,7 +123,7 @@ export async function reanalyze() {
 export function poll() {
   setInterval(async () => {
     try {
-      const summary = await api("/api/project");
+      const summary = /** @type {ProjectSummary} */ (await api("/api/project"));
       if (summary.error && summary.error !== projectSummary().error) toast(summary.error);
       if (summary.generation !== projectSummary().generation) await refresh(summary, "Source changed: view updated");
       else state.project = summary;

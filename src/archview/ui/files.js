@@ -11,7 +11,7 @@ import { go } from "./navigation.js";
 import { applyOptions, saveOptions } from "./options.js";
 import { openSource } from "./panel.js";
 import { $, fileSuffix, projectSummary, state, toast } from "./state.js";
-import { esc } from "./text.js";
+import { esc, messageOf } from "./text.js";
 import { createFinder } from "./widgets.js";
 
 // ---------- file drawer (V15) ----------
@@ -25,7 +25,7 @@ export async function drawTree() {
     tree = await treeFor(pkg, root);
   } catch (error) {
     $("tree-head").innerHTML = "";
-    $("tree-body").innerHTML = `<p class="hint">${esc(error.message)}</p>`;
+    $("tree-body").innerHTML = `<p class="hint">${esc(messageOf(error))}</p>`;
     return;
   }
   if (root !== state.root || pkg !== state.package) return;

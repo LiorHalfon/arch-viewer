@@ -4,7 +4,7 @@
 // each says is made in html-builders/: box.js, cycles.js and rules.js. This opens it
 // and makes it answer the mouse.
 
-/** @import { ViewNode } from "./types" */
+/** @import { Report, ViewNode, WorkspaceReport } from "./types" */
 /** @import { Column } from "./html-builders/box.js" */
 
 import { api, planQuery } from "./api.js";
@@ -16,7 +16,7 @@ import { rulesHtml } from "./html-builders/rules.js";
 import { enterOrOpen } from "./navigation.js";
 import { openEdge, openPanel, openSource, select } from "./panel.js";
 import { $, $$, $maybe, nodeById, projectSummary, short, state, toast } from "./state.js";
-import { cycleText, esc } from "./text.js";
+import { cycleText, esc, messageOf } from "./text.js";
 import { renderMetricsPanel } from "./widgets.js";
 
 /** @param {ViewNode} node */
@@ -74,12 +74,13 @@ export function openCycles(tangle = null) {
 }
 
 export async function openRules() {
+  /** @type {Report | WorkspaceReport} */
   let report;
   try {
     const pkg = state.package ? `?package=${encodeURIComponent(state.package)}` : "";
-    report = await api(`/api/check${pkg}${planQuery(pkg ? "&" : "?")}`);
+    report = /** @type {Report | WorkspaceReport} */ (await api(`/api/check${pkg}${planQuery(pkg ? "&" : "?")}`));
   } catch (error) {
-    toast(error.message);
+    toast(messageOf(error));
     return;
   }
   const { title, body: html, lists } = rulesHtml(report, projectSummary().rules, short);

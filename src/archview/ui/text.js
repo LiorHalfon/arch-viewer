@@ -29,6 +29,10 @@ export const shortName = (id, project, sep) => (inProject(id, project, sep) ? la
 /** @type {(id: string, project: string, sep: string) => string | null} */
 export const parentName = (id, project, sep) => (inProject(id, project, sep) && id.includes(sep) ? id.slice(0, id.lastIndexOf(sep)) : null);
 
+// What a caught error says: an Error's message, or what was thrown, as text.
+/** @param {unknown} error */
+export const messageOf = (error) => (error instanceof Error ? error.message : String(error));
+
 // "a → b → a" for two boxes, "tangle of 3: a, b, c" for more.
 /**
  * @param {string[]} cycle

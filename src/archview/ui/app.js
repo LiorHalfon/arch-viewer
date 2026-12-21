@@ -20,6 +20,8 @@
 // Its modules and the rest (draw.js, paint.js, layout.js, colour.js, zoom.js, focus.js,
 // keys.js, text.js, ...) do not touch the page.
 
+/** @import { ProjectSummary } from "./types" */
+
 import { api, loadSnapshot } from "./api.js";
 import { bindBackground, clearFocus, onDiagram, redraw } from "./diagram.js";
 import { bindFinder, bindTreeToggle, drawTree, openFinder, toggleTree } from "./files.js";
@@ -32,7 +34,7 @@ import { bindPlan } from "./planpanel.js";
 import { openAbout, openNode } from "./report.js";
 import { bindStage, bindZoomButtons, hand, toggleHelp } from "./stage.js";
 import { $, projectSummary, state } from "./state.js";
-import { esc } from "./text.js";
+import { esc, messageOf } from "./text.js";
 import { bindButtons, bindMenuClosing, bindMenus, legend, notes, rulesButton } from "./toolbar.js";
 import { poll, reanalyze, show } from "./view.js";
 
@@ -102,9 +104,9 @@ async function start() {
   });
   try {
     state.snapshot = await loadSnapshot();
-    [state.viz, state.project] = await Promise.all([Viz.instance(), api("/api/project")]);
+    [state.viz, state.project] = await Promise.all([Viz.instance(), /** @type {Promise<ProjectSummary>} */ (api("/api/project"))]);
   } catch (error) {
-    $("graph").innerHTML = `<p class="hint">Could not start: ${esc(error.message)}</p>`;
+    $("graph").innerHTML = `<p class="hint">Could not start: ${esc(messageOf(error))}</p>`;
     return;
   }
   state.isWorkspace = !!projectSummary().workspace;

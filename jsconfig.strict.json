@@ -34,6 +34,10 @@
     "src/archview/ui/html-builders/cycles.js",
     "src/archview/ui/html-builders/rules.js",
     "src/archview/ui/navigation.js",
-    "src/archview/ui/options.js"
+    "src/archview/ui/options.js",
+    "src/archview/ui/api.js",
+    "src/archview/ui/widgets.js",
+    "src/archview/ui/panel.js",
+    "src/archview/ui/stage.js"
   ]
 }
