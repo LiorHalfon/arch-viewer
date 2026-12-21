@@ -7,6 +7,7 @@
 !src
 !hosted
 hosted/trial
+hosted/data
 hosted/tests
 hosted/.venv
 **/node_modules

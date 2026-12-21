@@ -26,6 +26,9 @@ tests/fixtures/ts-sample/node_modules/
 # The hosted viewer's trial runs on real repos (hosted/scripts/trial.py)
 /hosted/trial/
 
+# The hosted viewer's own data folder when run from hosted/ (HOSTED_DATA default)
+/hosted/data/
+
 # Specs and plans are working notes; decisions go in docs/decisions/
 docs/superpowers/
 

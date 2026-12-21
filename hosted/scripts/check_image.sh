@@ -140,6 +140,14 @@ PY
   echo "ok: the service wrote to /data"
 }
 
+echo "== the image can check a certificate"
+inside <<'PY' || fail "the image has no CA certificates, so it could not reach GitHub"
+import ssl
+
+assert ssl.create_default_context().cert_store_stats()["x509_ca"] > 0
+PY
+echo "ok: the image holds CA certificates"
+
 echo "== pages and the volume"
 check_page_and_disk
 

@@ -184,6 +184,20 @@ def test_a_noisy_failure_logs_only_its_last_bytes(tmp_path, monkeypatch, caplog)
     assert "x" not in str(raised.value)
 
 
+def test_the_logged_tail_holds_no_control_characters(tmp_path, monkeypatch, caplog):
+    stand_in(
+        monkeypatch,
+        tmp_path,
+        "import sys\nsys.stderr.write('ok\\nINFO:forged line\\r\\x1b[2Jend\\x00')\nsys.exit(3)\n",
+    )
+    package(tmp_path, "p", {"__init__.py": ""})
+    with caplog.at_level("WARNING"), pytest.raises(NoMap):
+        bake(tmp_path, "p", REPO, "c")
+    message = caplog.records[-1].getMessage()
+    assert "forged line" in message
+    assert not [char for char in message if ord(char) < 32 or 127 <= ord(char) < 160]
+
+
 def test_worker_run_in_this_process(tmp_path):
     """Coverage cannot see into the subprocess, so run the worker's own function here."""
     package(tmp_path, "p", {"__init__.py": "", "a.py": "import p.b\n", "b.py": ""})

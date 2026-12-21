@@ -5,6 +5,6 @@ set -eu
 
 data="${HOSTED_DATA:-/data}"
 mkdir -p "$data"
-find "$data" \( ! -user app -o ! -group app \) -exec chown app:app {} +
+find "$data" \( ! -user app -o ! -group app \) -exec chown -h app:app {} +
 
 exec setpriv --reuid=app --regid=app --init-groups archview-hosted serve

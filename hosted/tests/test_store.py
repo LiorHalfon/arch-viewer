@@ -307,3 +307,19 @@ def test_opened_survives_a_disk_that_will_not_write(store: Store, monkeypatch, c
 
 def test_the_limit_is_what_the_store_was_given(tmp_path: Path):
     assert Store(tmp_path, limit=7).limit == 7
+
+
+def test_a_repo_named_with_a_dot_is_counted_and_evicted(tmp_path: Path):
+    clock = Clock()
+    dotted = Repo("org", ".github")
+    store = Store(tmp_path, clock=clock)
+    store.put(saved(repo=dotted), b"x" * 10, default=True)
+    store.opened(dotted)
+
+    assert store.summary()["repos"] == 1
+
+    small = Store(tmp_path, limit=15, clock=clock)
+    small.put(saved(repo=Repo("org", "other")), b"x" * 10, default=True)
+
+    assert small.find(Ask(dotted, None)) is None
+    assert small.find(Ask(Repo("org", "other"), None)) is not None

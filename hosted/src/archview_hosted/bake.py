@@ -4,6 +4,7 @@ import contextlib
 import json
 import logging
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -21,6 +22,7 @@ log = logging.getLogger(__name__)
 # A module constant so that a test can put a stand-in worker in its place.
 COMMAND: tuple[str, ...] = (sys.executable, "-I", "-m", "archview_hosted.worker")
 MAX_MAP = 10_000_000  # bytes, compressed
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f]")  # none of these may reach a log line
 _LOGGED = 4096  # of the worker's stderr; a noisy failure must not fill memory
 
 
@@ -102,7 +104,8 @@ def _tail(path: Path) -> str:
     with path.open("rb") as file:
         file.seek(0, os.SEEK_END)
         file.seek(max(0, file.tell() - _LOGGED))
-        return file.read().decode(errors="replace")
+        text = file.read().decode(errors="replace")
+    return _CONTROL.sub(" ", text)  # a repo's own output must not forge a log line
 
 
 def _read(work: Path) -> Map:
