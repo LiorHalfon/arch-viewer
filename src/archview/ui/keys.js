@@ -2,6 +2,7 @@
 // shows (ADR 0026). app.js does the asking; nothing here touches the page, so Node can
 // test it.
 
+/** @type {Record<string, string>} */
 const KEYS = {
   Escape: "close",
   u: "up",
@@ -18,6 +19,7 @@ const KEYS = {
 
 // Held with Cmd (Ctrl off a Mac): the zoom keys of Figma and Miro, which would
 // otherwise zoom the whole page. Every other key with Cmd or Ctrl stays the browser's.
+/** @type {Record<string, string>} */
 const COMMAND_KEYS = {
   "+": "zoom-in",
   "=": "zoom-in",
@@ -25,11 +27,16 @@ const COMMAND_KEYS = {
   0: "fit",
 };
 
+/** @param {{ metaKey: boolean, ctrlKey: boolean }} held */
 const keysHeldWith = ({ metaKey, ctrlKey }) => (metaKey || ctrlKey ? COMMAND_KEYS : KEYS);
 
 // What a keydown asks for, or null. `focus` is where the key lands: "text" (a text
 // field, whose keys are all its own), "control" (a button, link or menu, which keeps
 // Space) or "page". A key held with Alt belongs to the browser.
+/**
+ * @param {Pick<KeyboardEvent, "key" | "altKey" | "metaKey" | "ctrlKey">} event
+ * @param {string} [focus]
+ */
 export function keyAction(event, focus = "page") {
   if (event.altKey || focus === "text") return null;
   const keys = keysHeldWith(event);
@@ -39,10 +46,12 @@ export function keyAction(event, focus = "page") {
 }
 
 // The modifier's name as a Mac or another system's keyboard prints it.
+/** @param {boolean} mac */
 export const modifier = (mac) => (mac ? "⌘" : "Ctrl");
 
 // The "?" card: each row's key chords and what they do. A snapshot (ADR 0022) has no
 // Reanalyze.
+/** @param {{ mac?: boolean, snapshot?: boolean }} [options] */
 export function shortcuts({ mac = false, snapshot = false } = {}) {
   const cmd = modifier(mac);
   return [

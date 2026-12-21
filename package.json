@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "lint:js": "eslint --max-warnings 0 .",
-    "typecheck:js": "tsc -p jsconfig.json"
+    "typecheck:js": "tsc -p jsconfig.json && tsc -p jsconfig.strict.json"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

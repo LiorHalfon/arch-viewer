@@ -175,7 +175,7 @@ async function exportView(format) {
 // header's numbers no longer do, and the buttons. `onReanalyze` reads the project again.
 export function bindButtons({ onReanalyze }) {
   const narrow = matchMedia(NARROW);
-  enableFold($("fold"), $("more"), narrow);
+  enableFold($("fold"), /** @type {HTMLDetailsElement} */ ($("more")), narrow);
   narrow.addEventListener("change", notes);
   $("reset-layout").onclick = resetLayout;
   $("reanalyze").onclick = onReanalyze;

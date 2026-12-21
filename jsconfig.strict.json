@@ -1,0 +1,21 @@
+{
+  // The viewer's modules that already pass tsc's strict mode (ADR 0044). A module joins
+  // after every module it imports, so each one here imports only modules here. When the
+  // list holds them all, jsconfig.json turns strict on and this file goes.
+  "extends": "./jsconfig.json",
+  "compilerOptions": { "strict": true },
+  "include": [
+    "src/archview/ui/types.d.ts",
+    "tests/ui/payloads.check.js",
+    "src/archview/ui/layout.js",
+    "src/archview/ui/colour.js",
+    "src/archview/ui/drag.js",
+    "src/archview/ui/find.js",
+    "src/archview/ui/keys.js",
+    "src/archview/ui/narrow.js",
+    "src/archview/ui/plan.js",
+    "src/archview/ui/resize.js",
+    "src/archview/ui/snapshot.js",
+    "src/archview/ui/text.js"
+  ]
+}

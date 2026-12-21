@@ -111,7 +111,7 @@ function previewMove(id, by) {
   linesOf(svg).forEach((g) => {
     if (g.dataset.source !== id && g.dataset.target !== id) return;
     const line = g.querySelector(".line");
-    const route = clearOfBoxes(straightLine(state.layout, at, keys, g.dataset), g.dataset.count, boxes);
+    const route = clearOfBoxes(straightLine(state.layout, at, keys, { source: g.dataset.source, target: g.dataset.target }), Number(g.dataset.count), boxes);
     const geo = edgeGeometry(route, Number.parseFloat(line.getAttribute("stroke-width")) || 1);
     line.setAttribute("d", geo.d);
     g.querySelector(".hit").setAttribute("d", geo.d);
