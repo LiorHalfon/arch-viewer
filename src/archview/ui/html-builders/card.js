@@ -1,11 +1,15 @@
 // The hover cards' HTML: what a box's card and a line's card say. widgets.js puts them
 // beside what they are about.
 
+/** @import { View, ViewEdge, ViewNode } from "../types" */
+
 import { edgeFlags } from "../describe.js";
 import { chainText, esc, num, plural, ZONE_NAMES } from "../text.js";
 
+/** @param {ViewEdge[]} edges */
 const sum = (edges) => edges.reduce((total, e) => total + e.count, 0);
 
+/** @param {ViewEdge[]} edges */
 function importsRow(label, cls, edges) {
   return `<div class="row"><span class="${cls}">${label}</span><span>${plural(edges.length, "box", "boxes")} · ${plural(sum(edges), "import")}</span></div>`;
 }
@@ -16,6 +20,10 @@ function bar(label, value) {
 }
 
 // `drag` when the box can be moved by hand.
+/**
+ * @param {ViewNode} node
+ * @param {View} view
+ */
 export function cardHtml(node, view, drag) {
   const outs = view.edges.filter((e) => e.source === node.id);
   const ins = view.edges.filter((e) => e.target === node.id);
@@ -43,6 +51,7 @@ function ruleHtml(rule, nameOf) {
 // it breaks with why that matters, when the rules file says (ADR 0031), and the chain
 // of a rule it breaks through other code (ADR 0035). A line the plan removes will no
 // longer break anything.
+/** @param {ViewEdge} edge */
 export function lineCardHtml(edge, nameOf = (id) => id) {
   const planned = edge.planned && "planned, will be added";
   const flags = edge.removing ? ["will be removed"] : [planned, ...edgeFlags(edge)].filter(Boolean);

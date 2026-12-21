@@ -3,6 +3,8 @@
 // from: box centres and sizes, cluster frames, and edge splines. Everything is in points,
 // with y pointing down from the top-left of the drawing.
 
+/** @import { View, ViewEdge } from "./types" */
+
 export const edgeKey = (source, target) => `${source}>${target}`;
 
 const inches = (value) => Number.parseFloat(value) * 72;
@@ -89,6 +91,7 @@ const boxAt = (layout, positions, id) => ({ ...layout.nodes[id], ...positions[id
 // In a DOT quoted string only the double quote is escaped; a backslash stays as it is.
 const quote = (id) => `"${String(id).replace(/"/g, '\\"')}"`;
 
+/** @param {ViewEdge[]} edges */
 export function pinnedDot(layout, positions, edges) {
   const lines = ['digraph "pinned" {', '  splines=true; overlap=true; inputscale=72; esep="+4";', '  node [shape=box fixedsize=true label=""];'];
   for (const [id, box] of Object.entries(layout.nodes)) {
@@ -105,6 +108,7 @@ const shifted = (route, dx, dy) => {
   return { points: route.points.map(shift), tip: shift(route.tip), label: shift(route.label) };
 };
 
+/** @param {ViewEdge[]} edges */
 const keysOf = (edges) => new Set(edges.map((e) => edgeKey(e.source, e.target)));
 
 // From one point to another: the unit vector, and [0, 0] between equal points.
@@ -127,6 +131,7 @@ function reach(box, gap, point, dir) {
   });
   const enter = Math.max(spans[0][0], spans[1][0]);
   if (enter <= Math.min(spans[0][1], spans[1][1])) return [point[0] + dir[0] * enter, point[1] + dir[1] * enter];
+  /** @type {(corner: number[]) => number} */
   const off = ([x, y]) => Math.abs((x - point[0]) * dir[1] - (y - point[1]) * dir[0]);
   const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([i, j]) => [centre[0] + i * half[0], centre[1] + j * half[1]]);
   return corners.reduce((best, corner) => (off(corner) < off(best) ? corner : best));
@@ -140,6 +145,7 @@ function slide(box, gap, path) {
   return [x - end[0], y - end[1]];
 }
 
+/** @type {(point: number[], by: number[]) => number[]} */
 const add = ([x, y], [dx, dy]) => [x + dx, y + dy];
 
 // Two boxes that import each other have a line each way, and both would take the same
@@ -191,6 +197,7 @@ export function clearOfBoxes(route, count, boxes, counts = []) {
 
 // neato keeps the pinned boxes in place relative to each other but moves the whole
 // drawing so its corner is at the origin; put it back by one box's offset.
+/** @param {ViewEdge[]} edges */
 export function rerouteLayout(viz, layout, positions, edges) {
   const result = viz.render(pinnedDot(layout, positions, edges), { engine: "neato", format: "json" });
   if (result.status !== "success") throw new Error(result.errors.map((e) => e.message).join("; "));
@@ -212,6 +219,7 @@ export function rerouteLayout(viz, layout, positions, edges) {
   return out;
 }
 
+/** @param {ViewEdge[]} edges */
 export const reroute = (viz, layout, positions, edges) => rerouteLayout(viz, layout, positions, edges).routes;
 
 // From border to border, as one cubic with its handles on its ends; the tip stops 1 pt
@@ -253,9 +261,11 @@ function routed(viz, layout, positions, lines, previous, moved) {
 }
 
 // A line the plan adds or takes out, or that holds an import it does.
+/** @param {ViewEdge} edge */
 const inPlan = (edge) => [edge, ...edge.imports].some((item) => item.planned || item.removing);
 
 // Never hidden, however many lines the view has (lines.js).
+/** @param {ViewEdge} edge */
 export const alwaysDrawn = (edge) => edge.main || edge.against || edge.violation || inPlan(edge);
 
 export const boxesAt = (layout, positions) => Object.keys(layout.nodes).map((id) => boxAt(layout, positions, id));
@@ -264,6 +274,7 @@ export const boxesAt = (layout, positions) => Object.keys(layout.nodes).map((id)
 // lines that are always drawn place theirs first, each group in the view's order, so the
 // count of a hidden line never moves one that shows. A line whose box is not in the
 // layout is left out.
+/** @param {ViewEdge[]} edges */
 export function routesAfterMove(viz, layout, positions, edges, previous, moved) {
   const lines = edges.filter((e) => e.source in layout.nodes && e.target in layout.nodes);
   if (!lines.length) return {};
@@ -278,6 +289,7 @@ export function routesAfterMove(viz, layout, positions, edges, previous, moved) 
 }
 
 // Lay a view out: its boxes where the main lines put them, and a route for every line.
+/** @param {View} view */
 export function layoutView(viz, view) {
   const layout = parseLayout(viz.renderJSON(view.dot));
   const keys = keysOf(view.edges);

@@ -3,11 +3,14 @@
 // set of boxes; a loop is one way round it that visits no box twice. Seeing the loops
 // one at a time shows which imports to cut.
 
+/** @import { ViewEdge, ViewNode } from "./types" */
+
 import { edgeKey } from "./layout.js";
 
 const BUDGET = 200_000;  // search steps before a very dense tangle stops listing
 
 // Where each box leads inside the tangle, as places in `names`, each once, in name order.
+/** @param {{ source: string, target: string }[]} edges */
 function targetsIn(names, edges) {
   const index = new Map(names.map((name, i) => [name, i]));
   const next = names.map(() => new Set());
@@ -21,6 +24,7 @@ function targetsIn(names, edges) {
 // tangle are ignored, and several between the same two members count as one),
 // shortest first, then by name, each starting at its first member by name and listed
 // without the return to it. At most `limit` of them; `more` says there were others.
+/** @param {{ source: string, target: string }[]} edges */
 export function loopsIn(members, edges, limit = 30) {
   const names = [...members].sort();
   const next = targetsIn(names, edges);
@@ -52,6 +56,10 @@ export function loopsIn(members, edges, limit = 30) {
 // The lines among `members`, each from member to member, keeping the line as `drawn`.
 // In a workspace a line can end on a component that a package publishes, a box drawn
 // inside the package (ADR 0013): it counts as a line to that package.
+/**
+ * @param {ViewEdge[]} edges
+ * @param {ViewNode[]} nodes
+ */
 export function tangleLines(members, edges, nodes) {
   const inside = new Set(members);
   const parent = new Map(nodes.map((n) => [n.id, n.parent]));

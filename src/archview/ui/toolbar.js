@@ -3,6 +3,8 @@
 // diagram (a pinned focus, the cycles at this level, and at a phone's width the count of
 // hidden lines). What they say is made in html-builders/bars.js.
 
+/** @import { View } from "./types" */
+
 import { api, viewQuery } from "./api.js";
 import { classOf } from "./colour.js";
 import { focusOf, tangleLines } from "./cycles.js";
@@ -15,12 +17,13 @@ import { enableFold, NARROW } from "./narrow.js";
 import { applyOptions, saveOptions } from "./options.js";
 import { openWarnings } from "./panel.js";
 import { openAbout, openCycles, openMetricsPanel, openMetricsTable, openRules } from "./report.js";
-import { $, insideAPackage, sep, short, state, toast } from "./state.js";
+import { $, $$, insideAPackage, sep, short, state, toast } from "./state.js";
 import { cycleText } from "./text.js";
 import { renderLegend } from "./widgets.js";
 
 // ---------- the header ----------
 
+/** @param {View} view */
 export function stats(view) {
   $("stats").innerHTML = statsHtml(view, state.project.warnings, insideAPackage(), state.options.everyLine);
   const button = $("show-warnings");
@@ -67,7 +70,7 @@ export function notes() {
   const strip = matchMedia(NARROW).matches && stripText(view, state.options.everyLine);
   el.innerHTML = notesHtml(state.sticky, view, short, strip);
   el.hidden = !el.innerHTML;
-  el.querySelectorAll("li[data-cycle]").forEach((li) => {
+  $$("li[data-cycle]", el).forEach((li) => {
     const n = Number(li.dataset.cycle);
     const cycle = view.cycles[n];
     li.onclick = () => {
@@ -135,7 +138,7 @@ function exportSvg() {
 }
 
 async function exportView(format) {
-  $("export-menu").open = false;
+  /** @type {HTMLDetailsElement} */ ($("export-menu")).open = false;
   const base = state.root.replaceAll(sep(), "-");
   if (format === "svg" || format === "png") {
     if (!state.layout) return toast("Nothing to export at this level");
@@ -191,23 +194,24 @@ function setOption(key, value) {
 // The Export menu, and the View menu's options. `onFilter` shows the view again,
 // fitted, after Hide tests or Show third-party packages changes.
 export function bindMenus({ onFilter }) {
-  document.querySelectorAll("[data-export]").forEach((b) => { b.onclick = () => exportView(b.dataset.export); });
+  $$("[data-export]").forEach((b) => { b.onclick = () => exportView(b.dataset.export); });
   const option = (id, key, refilter) => {
     $(id).onchange = () => {
-      setOption(key, $(id).checked);
+      setOption(key, /** @type {HTMLInputElement} */ ($(id)).checked);
       if (refilter) onFilter();
     };
   };
   option("opt-tests", "tests", true);
   option("opt-externals", "externals", true);
-  $("opt-lines").onchange = () => showEveryLine($("opt-lines").checked);
-  document.querySelectorAll('input[name="colour"]').forEach((r) => { r.onchange = () => setScheme(r.value); });
+  $("opt-lines").onchange = () => showEveryLine(/** @type {HTMLInputElement} */ ($("opt-lines")).checked);
+  /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('input[name="colour"]')).forEach((r) => { r.onchange = () => setScheme(r.value); });
   option("opt-legend", "legend", false);
 }
 
 // A click outside an open menu closes it.
 export function bindMenuClosing() {
   document.addEventListener("click", (e) => {
-    document.querySelectorAll("details.menu[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+    const menus = /** @type {NodeListOf<HTMLDetailsElement>} */ (document.querySelectorAll("details.menu[open]"));
+    menus.forEach((d) => { if (!d.contains(/** @type {Node} */ (e.target))) d.open = false; });
   });
 }

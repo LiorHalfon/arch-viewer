@@ -20,7 +20,7 @@ export async function api(path, options) {
 // A page built by server/snapshot.py names its snapshot in a meta tag; the live server's
 // page has none, so this is null there.
 export async function loadSnapshot() {
-  const meta = document.querySelector('meta[name="archview-snapshot"]');
+  const meta = /** @type {HTMLMetaElement | null} */ (document.querySelector('meta[name="archview-snapshot"]'));
   if (!meta) return null;
   const response = await fetch(meta.content);
   if (!response.ok) throw new Error(`${meta.content}: ${response.statusText}`);

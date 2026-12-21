@@ -4,12 +4,14 @@
 // nothing is written to localStorage or to the repo. Each change is checked by the
 // server first, so a box or line it cannot place is refused here with its reason.
 
+/** @import { View } from "./types" */
+
 import { api, viewQueryFor } from "./api.js";
 import { hrefFor, placeKey } from "./navigation.js";
 import { openPanel } from "./panel.js";
 import { childId, planSize, withComponent, withImport, without } from "./plan.js";
 import { openRules } from "./report.js";
-import { $, sep, short, state, toast } from "./state.js";
+import { $, $$, sep, short, state, toast } from "./state.js";
 import { esc, plural } from "./text.js";
 
 // The header button shows while a plan is on (from --plan or the link), counting what
@@ -45,6 +47,7 @@ function linkSection(plan) {
     <div class="actions"><button type="button" data-act="copy">Copy link</button><button type="button" data-act="clear">Clear what was added here</button></div>`;
 }
 
+/** @param {View} view */
 function forms(view) {
   const boxes = view.nodes.filter((n) => n.kind !== "external");
   const option = (n) => `<option value="${esc(n.id)}">${esc(n.name)}${n.planned ? " (planned)" : ""}</option>`;
@@ -96,14 +99,16 @@ export function openPlan() {
   );
   state.planOpen = true;
   const fail = (message) => {
-    const el = body.querySelector(".plan-error");
+    const el = /** @type {HTMLElement} */ (body.querySelector(".plan-error"));
     el.textContent = message;
     el.hidden = false;
   };
-  body.querySelectorAll("[data-drop]").forEach((b) => {
+  $$("[data-drop]", body).forEach((b) => {
     b.onclick = async () => { const error = await apply(without(state.linkPlan, b.dataset.drop, Number(b.dataset.i))); if (error) fail(error); };
   });
-  const box = body.querySelector('[data-form="box"]');
+  const box = /** @type {HTMLFormElement & { elements: { name: HTMLInputElement, note: HTMLInputElement } } | null} */ (
+    body.querySelector('[data-form="box"]')
+  );
   if (box) {
     box.onsubmit = async (e) => {
       e.preventDefault();
@@ -113,7 +118,9 @@ export function openPlan() {
       if (error) fail(error);
     };
   }
-  const line = body.querySelector('[data-form="line"]');
+  const line = /** @type {HTMLFormElement & { elements: { from: HTMLSelectElement, to: HTMLSelectElement } } | null} */ (
+    body.querySelector('[data-form="line"]')
+  );
   if (line) {
     line.onsubmit = async (e) => {
       e.preventDefault();
@@ -131,10 +138,10 @@ export function openPlan() {
     },
     clear: async () => { await apply(null); },
   };
-  body.querySelectorAll("[data-act]").forEach((b) => { b.onclick = actions[b.dataset.act]; });
+  $$("[data-act]", body).forEach((b) => { b.onclick = actions[b.dataset.act]; });
 }
 
 export function bindPlan() {
   $("plan").onclick = () => (state.planOpen ? $("panel-close").click() : openPlan());
-  $("plan-menu").onclick = () => { $("view-menu").open = false; openPlan(); };
+  $("plan-menu").onclick = () => { /** @type {HTMLDetailsElement} */ ($("view-menu")).open = false; openPlan(); };
 }

@@ -72,6 +72,11 @@ export function capturePointer(element, pointerId) {
 // it went down, in SVG units. The click that follows a drag is swallowed, so dropping
 // a package does not open it. While `panning()` says so (Space is held), a press on a
 // box is the stage's pan, not a drag.
+/**
+ * @param {SVGSVGElement} svg
+ * @param {{ toSvgPoint: (e: PointerEvent) => DOMPoint, onMove: (id: string, by: { x: number, y: number }) => void,
+ *   onDrop: (id: string, by: { x: number, y: number }) => void, onCancel?: (id: string) => void, panning?: () => boolean }} handlers
+ */
 export function enableDrag(svg, { toSvgPoint, onMove, onDrop, onCancel = () => {}, panning = () => false }) {
   let drag = null;
   const offset = (e) => {
@@ -91,7 +96,7 @@ export function enableDrag(svg, { toSvgPoint, onMove, onDrop, onCancel = () => {
     onDrop(id, by);
   };
   svg.addEventListener("pointerdown", (e) => {
-    const g = e.target.closest("g.node");
+    const g = /** @type {SVGGElement | null} */ (/** @type {Element} */ (e.target).closest("g.node"));
     if (!g || e.button !== 0 || panning()) return;
     drag = { id: g.dataset.id, g, start: { x: e.clientX, y: e.clientY }, origin: toSvgPoint(e), moving: false, pointer: e.pointerId };
   });

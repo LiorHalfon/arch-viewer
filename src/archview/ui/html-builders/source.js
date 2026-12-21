@@ -2,11 +2,14 @@
 // imports with the rules it breaks, a file with its import lines marked, and the
 // extraction warnings.
 
+/** @import { Import, Source, ViewEdge, Warning } from "../types" */
+
 import { chainText, esc, plural, WARNING_LABELS } from "../text.js";
 
 // ---------- imports ----------
 
 // A row's data-n is its place in `imports`.
+/** @param {Import[]} imports */
 export function importItems(imports, showTarget) {
   return imports.map((i, n) => {
     const flags = [i.violation && '<span class="badge warn">breaks a rule</span>', i.type_checking && '<span class="badge flag">type checking</span>', i.lazy && '<span class="badge flag">inside a function</span>'].filter(Boolean).join(" ");
@@ -18,8 +21,10 @@ export function importItems(imports, showTarget) {
   }).join("");
 }
 
+/** @param {ViewEdge} edge */
 const cycleBadge = (edge) => `<span class="badge">${edge.against ? "in a cycle, against the flow" : "cycle"}</span>`;
 
+/** @param {ViewEdge} edge */
 export function lineTitle(edge, short) {
   const badges = [
     edge.violation && '<span class="badge warn">breaks a rule</span>',
@@ -38,6 +43,7 @@ function brokenRule(rule, short) {
 
 // Each rule the line breaks, with why it matters when the rules file says (ADR 0031),
 // then its imports. A line the plan removes breaks nothing any more.
+/** @param {ViewEdge} edge */
 export function lineHtml(edge, short) {
   const rules = edge.removing ? [] : edge.rules || [];
   return `${rules.map((r) => brokenRule(r, short)).join("")}<ul class="imports">${importItems(edge.imports, true)}</ul>`;
@@ -61,6 +67,10 @@ export function byLine(items) {
 }
 
 // The number beside line `n`: one with imports opens what it imports.
+/**
+ * @param {Import[]} imports
+ * @param {Warning[]} warnings
+ */
 function lineNumber(n, imports, warnings) {
   if (imports) {
     const title = imports.map((x) => `imports ${x.imported}${x.violation ? " (breaks a rule)" : ""}`).join("\n");
@@ -74,6 +84,7 @@ const bar = (n, cls) => `<div class="mark ${cls}" style="top:calc(8px + ${n - 1}
 // How many lines a text has, the empty one after a last newline left out.
 const lineCount = (text) => text.split("\n").length - (text.endsWith("\n") || text === "" ? 1 : 0);
 
+/** @param {Source} source */
 export function sourceTitle(source, name, line) {
   const flags = source.abstract ? ' <span class="badge abs">abstract</span>' : "";
   return `<h2>${esc(name)}${flags}</h2><div class="sub">${esc(source.file)}${line ? `:${line}` : ""}</div>`;
@@ -81,6 +92,7 @@ export function sourceTitle(source, name, line) {
 
 // `code` is the file's text as HTML, coloured by `grammar`; `line` the one it was opened
 // at, or null.
+/** @param {Source} source */
 export function sourceHtml(source, line, grammar, code) {
   const imported = byLine(source.imports);
   const warned = byLine(source.warnings);
@@ -98,6 +110,7 @@ function warningTarget(w) {
   return w.target ? `target ${esc(w.target)}` : "target not a literal";
 }
 
+/** @param {Warning[]} warnings */
 export function warningsHtml(warnings) {
   return `<ul class="imports">${warnings.map((w, n) => `<li data-n="${n}">
         <div class="where">${esc(w.file)}:${w.line} <span class="badge flag">${esc(WARNING_LABELS[w.kind] || w.kind)}</span></div>

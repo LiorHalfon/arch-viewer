@@ -1,10 +1,13 @@
 // The HTML of one box's details in the side panel, and of the table of every box's
 // metrics.
 
+/** @import { ViewEdge, ViewNode } from "../types" */
+
 import { esc, num, plural, ZONE_NAMES } from "../text.js";
 
 // ---------- one box ----------
 
+/** @param {ViewEdge} edge */
 const linkMarks = (edge) => [
   edge.violation && ' <span class="badge warn">rule</span>',
   edge.planned && ' <span class="badge plan">will be added</span>',
@@ -12,6 +15,7 @@ const linkMarks = (edge) => [
 ].filter(Boolean).join("");
 
 // `pick` gives the box at the other end of a line.
+/** @param {ViewEdge[]} edges */
 function linkList(edges, pick, short) {
   if (!edges.length) return '<p class="hint">none</p>';
   return `<ul class="links">${edges.map((e) => `<li data-s="${esc(e.source)}" data-t="${esc(e.target)}">${esc(short(pick(e)))} <span class="n">(${e.count})</span>${linkMarks(e)}</li>`).join("")}</ul>`;
@@ -22,6 +26,7 @@ function zoneHtml({ zone }) {
   return zone === "pain" || zone === "useless" ? `<span class="zone zone-${zone}">${name}</span>` : name;
 }
 
+/** @param {ViewNode} node */
 function metricsFacts(node) {
   if (node.kind === "external") return "";
   return `
@@ -33,12 +38,14 @@ function metricsFacts(node) {
 }
 
 // A planned box has no file yet: its panel says so, with the plan's note.
+/** @param {ViewNode} node */
 function plannedNote(node) {
   if (!node.planned) return "";
   return `<p class="plan-note"><span class="badge plan">will be added</span> Planned, not built yet.${node.note ? ` ${esc(node.note)}` : ""}</p>`;
 }
 
 // Each button's data-act names what report.js does for it.
+/** @param {ViewNode} node */
 function actionButtons(node) {
   return `<div class="actions">
        ${node.has_children ? '<button data-act="open">Open</button>' : ""}
@@ -49,10 +56,15 @@ function actionButtons(node) {
      </div>`;
 }
 
+/** @param {ViewNode} node */
 export function boxTitle(node) {
   return `<h2>${esc(node.name)} ${node.abstract ? '<span class="badge abs">abstract</span>' : ""}${node.in_cycle ? ' <span class="badge">cycle</span>' : ""}</h2><div class="sub">${esc(node.id)}</div>`;
 }
 
+/**
+ * @param {ViewNode} node
+ * @param {ViewEdge[]} edges
+ */
 export function boxHtml(node, edges, short) {
   const incoming = edges.filter((e) => e.target === node.id);
   const outgoing = edges.filter((e) => e.source === node.id);
@@ -75,6 +87,7 @@ const COLUMNS = [
 ];
 
 // By the column `key`, boxes without a value last when `descending`, then by name.
+/** @param {ViewNode[]} nodes */
 function sortedBoxes(nodes, key, descending) {
   return [...nodes].sort((a, b) => {
     const x = a[key] ?? -1, y = b[key] ?? -1;
@@ -83,6 +96,7 @@ function sortedBoxes(nodes, key, descending) {
   });
 }
 
+/** @param {ViewNode} node */
 const metricsRow = (node) => `<tr data-id="${esc(node.id)}">
         <td>${esc(node.name)}${node.abstract ? ' <span class="badge abs">abs</span>' : ""}</td><td>${node.fan_in}</td><td>${node.fan_out}</td>
         <td>${num(node.instability)}</td><td>${num(node.abstractness)}</td><td>${num(node.distance)}</td>
@@ -91,6 +105,7 @@ const metricsRow = (node) => `<tr data-id="${esc(node.id)}">
 export const tableTitle = (root) => `<h2>Metrics</h2><div class="sub">${esc(root)} · I = instability, A = abstractness, D = |A + I − 1| · <button class="link" data-explain>What do these mean?</button></div>`;
 
 // Every box but the third-party ones, which have no metrics.
+/** @param {ViewNode[]} nodes */
 export function metricsTable(nodes, sortKey, descending) {
   const arrow = descending ? " ▾" : " ▴";
   const heads = COLUMNS.map(([key, label]) => `<th data-k="${key}">${label}${key === sortKey ? arrow : ""}</th>`).join("");

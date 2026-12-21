@@ -60,7 +60,7 @@ Read in this order:
 - Scope = viewer **and** checker, sharing one analysis core.
 - Extraction via **grimp** (BSD-2). Do not write a custom import resolver.
 - Rules file: `archview.toml` with an `allowed` map per component (dependency-checker style); `archview init` infers it.
-- Viewer: local web UI, plain ES modules, no build step. Graphviz-WASM (`@viz-js/viz`) lays every view out and the UI draws the SVG from its JSON (ADR 0017); ELK + React Flow only if interactions demand more.
+- Viewer: local web UI, plain ES modules, no build step (weighed again in ADR 0043). Graphviz-WASM (`@viz-js/viz`) lays every view out and the UI draws the SVG from its JSON (ADR 0017); ELK + React Flow only if interactions demand more.
 - Static analysis only: never import or execute the analysed project's sources, though reading TypeScript does run that repo's own `typescript` compiler. No network. Permissive licences only.
 - `archview` is the import package and the command; on PyPI the distribution is
   `arch-viewer`, which also installs an `arch-viewer` command (ADR 0029).
@@ -68,7 +68,8 @@ Read in this order:
 ## Conventions
 
 - Python 3.12+, `uv` for envs/locking, `pytest`, `ruff` (format + lint), type hints in modern style (`str | None`).
-- The viewer's JavaScript: plain ES modules, ESLint's recommended rules with no `eslint-disable` comments (ADR 0028).
+- The viewer's JavaScript: plain ES modules, ESLint's recommended rules with no `eslint-disable` comments (ADR 0028),
+  and type-checked by tsc from JSDoc against the server's types in `ui/types.d.ts`, with no `@ts-ignore` (ADR 0043).
 - Layout: `src/archview/{extract,model,rules,render,server,ui,cli.py}`; `tests/` with fixture projects under `tests/fixtures/` and golden JSON outputs.
 - No function over 8 CRAP, in Python or JavaScript, and no exception without a reason
   (ADRs 0038, 0041). The viewer's page modules are tested on the real page, in jsdom.
@@ -108,9 +109,10 @@ uv run archview graph --package core               # ditto for the view; drop --
 npm ci --prefix tests/fixtures/ts-sample           # once, for the TypeScript tests
 uv run pytest && uv run ruff check
 uv run pytest --cov && uv run scripts/crap.py     # CRAP per function, at most 8
-npm ci                                             # once, for the two below
+npm ci                                             # once, for the three below
 node --test "tests/ui/**/*.test.mjs"              # the viewer's JS tests alone (pytest runs them too)
 npm run lint:js                                    # ESLint on the viewer's JS, zero warnings (ADR 0028)
+npm run typecheck:js                               # tsc on the viewer's JS, builds nothing (ADR 0043)
 UPDATE_GOLDEN=1 uv run pytest                      # accept new golden files, then read the diff
 (cd video && npm run render)                       # render the video and the README's GIF into video/out/
 (cd video && npm run publish-gif -- --dry-run)     # show what publishing that GIF would push; drop --dry-run to publish

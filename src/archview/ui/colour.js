@@ -1,6 +1,8 @@
 // What a box's colour means: by role in this view, by instability, or by zone.
 // Each scheme sorts a box into one class; a class has a name, a note and a fill token.
 
+/** @import { View, ViewNode } from "./types" */
+
 export const SCHEMES = ["role", "instability", "zone", "none"];
 
 const bins = ["0 to 0.2", "0.2 to 0.4", "0.4 to 0.6", "0.6 to 0.8", "0.8 to 1"];
@@ -37,8 +39,10 @@ export const LIGHT = {
   "--planned": "#7048e8", "--planned-fill": "#f3f0ff", "--removing": "#a8b1bc",
 };
 
+/** @param {ViewNode} node */
 const external = (node) => node.kind === "external";
 
+/** @param {View} view */
 export function roles(view) {
   const inside = new Set(view.nodes.filter((n) => !external(n)).map((n) => n.id));
   const imports = new Set(), imported = new Set();
@@ -51,8 +55,10 @@ export function roles(view) {
   return new Map([...inside].map((id) => [id, role(id)]));
 }
 
+/** @param {ViewNode} node */
 const bin = (node) => (node.instability === null || node.instability === undefined ? "isolated" : `i${Math.min(4, Math.floor(node.instability * 5))}`);
 
+/** @param {View} view */
 export function classOf(view, scheme) {
   if (scheme === "role") return roles(view);
   const boxes = view.nodes.filter((n) => !external(n));
@@ -61,15 +67,19 @@ export function classOf(view, scheme) {
   return new Map();
 }
 
+/** @param {View} view */
 export function legendRows(view, scheme) {
   const counts = new Map();
   for (const key of classOf(view, scheme).values()) counts.set(key, (counts.get(key) || 0) + 1);
   return (CLASSES[scheme] || []).map((c) => ({ ...c, count: counts.get(c.key) || 0 }));
 }
 
+/** @param {ViewNode} node */
 const kindFill = (node) => (node.kind === "package" ? "--pkg-fill" : "--mod-fill");
+/** @param {ViewNode} node */
 const plainFill = (node) => (node.abstract ? "--abs-fill" : kindFill(node));
 
+/** @param {ViewNode} node */
 export function fillToken(node, scheme, key) {
   if (external(node)) return null;
   if (scheme === "none" || !key) return plainFill(node);

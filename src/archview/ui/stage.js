@@ -10,7 +10,9 @@ import { esc } from "./text.js";
 import { hideCard } from "./widgets.js";
 import { boxesOnScreen, clampZoom, enablePan, fitZoom as fitting, homeAt as home, keepOneBox, panRoom, wheelFactor, wheelZooms, zoomAround } from "./zoom.js";
 
-const MAC = /mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform || navigator.platform || "");
+// `userAgentData` is in Chromium only, so the DOM types leave it out.
+const agent = /** @type {Navigator & { userAgentData?: { platform: string } }} */ (navigator);
+const MAC = /mac|iphone|ipad|ipod/i.test(agent.userAgentData?.platform || agent.platform || "");
 
 const stageSize = () => ({ w: $("stage").clientWidth, h: $("stage").clientHeight });
 

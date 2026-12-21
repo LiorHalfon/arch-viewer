@@ -1,6 +1,8 @@
-"""The viewer's JavaScript modules have Node tests in tests/ui; this runs them with pytest."""
+"""The viewer's JavaScript modules have Node tests in tests/ui, and tsc checks them against the
+server's types (ADR 0043); this runs both with pytest."""
 
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -42,3 +44,32 @@ def test_the_ui_modules_pass_their_node_tests():
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@requires_node_packages
+def test_the_viewer_type_checks():
+    tsc = REPO / "node_modules" / ".bin" / "tsc"
+    result = subprocess.run(
+        [str(tsc), "-p", "jsconfig.json"], cwd=REPO, capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+# A finding is fixed in the code or in the types, as with ESLint (ADR 0028), so no comment
+# may switch the check off for a line or a file.
+SWITCHES = re.compile(r"@ts-(ignore|expect-error|nocheck)")
+
+
+def test_no_comment_switches_the_type_check_off():
+    checked = [
+        *(REPO / "src" / "archview" / "ui").rglob("*.js"),
+        *(REPO / "tests" / "ui").glob("*.js"),
+    ]
+    found = [
+        f"{path.relative_to(REPO)}:{n}"
+        for path in checked
+        if "vendor" not in path.parts
+        for n, line in enumerate(path.read_text().splitlines(), 1)
+        if SWITCHES.search(line)
+    ]
+    assert found == []

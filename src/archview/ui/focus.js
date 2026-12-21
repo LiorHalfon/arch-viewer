@@ -2,6 +2,8 @@
 // and its lines, a pinned group of boxes, or a loop that names its own lines. Also
 // the walks behind "What it reaches" and "What reaches it".
 
+/** @import { ViewEdge } from "./types" */
+
 import { edgeKey } from "./layout.js";
 
 // The box whose lines take the direction colours: the hovered one, or the one a focus was
@@ -39,6 +41,7 @@ export function lit(lines, ids, pinned = null) {
 
 // Every box `start` reaches along the edges (forward), or that reaches it, itself
 // included.
+/** @param {ViewEdge[]} edges */
 export function reach(edges, start, forward) {
   const seen = new Set([start]);
   const queue = [start];
@@ -53,6 +56,7 @@ export function reach(edges, start, forward) {
 }
 
 // A box and the boxes one line away, either way.
+/** @param {ViewEdge[]} edges */
 export function neighbours(edges, id) {
   const ids = new Set([id]);
   edges.forEach((e) => { if (e.source === id) ids.add(e.target); if (e.target === id) ids.add(e.source); });

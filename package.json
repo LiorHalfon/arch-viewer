@@ -4,12 +4,14 @@
   "description": "Tools for working on archview's JavaScript. archview itself is a Python package: see pyproject.toml.",
   "type": "module",
   "scripts": {
-    "lint:js": "eslint --max-warnings 0 ."
+    "lint:js": "eslint --max-warnings 0 .",
+    "typecheck:js": "tsc -p jsconfig.json"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "eslint": "10.17.0",
     "globals": "17.15.0",
-    "jsdom": "31.3.0"
+    "jsdom": "31.3.0",
+    "typescript": "7.1.2"
   }
 }

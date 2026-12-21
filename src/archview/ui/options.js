@@ -26,11 +26,12 @@ export function saveOptions() {
 }
 
 export function applyOptions() {
-  $("opt-tests").checked = state.options.tests;
-  $("opt-externals").checked = state.options.externals;
-  $("opt-lines").checked = state.options.everyLine;
-  document.querySelectorAll('input[name="colour"]').forEach((r) => { r.checked = r.value === state.options.colour; });
-  $("opt-legend").checked = state.options.legend;
+  const input = (id) => /** @type {HTMLInputElement} */ ($(id));
+  input("opt-tests").checked = state.options.tests;
+  input("opt-externals").checked = state.options.externals;
+  input("opt-lines").checked = state.options.everyLine;
+  /** @type {NodeListOf<HTMLInputElement>} */ (document.querySelectorAll('input[name="colour"]')).forEach((r) => { r.checked = r.value === state.options.colour; });
+  input("opt-legend").checked = state.options.legend;
   $("legend").hidden = !state.options.legend;
   $("tree").hidden = !state.options.tree;
   $("main").classList.toggle("with-tree", state.options.tree);

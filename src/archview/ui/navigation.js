@@ -34,6 +34,7 @@ export function here() {
   return bakedPlace({ ...place, plan: null }, state.snapshot.answers, state.project.project);
 }
 
+/** @type {(root: string, pkg: string | null) => void} */
 let showPlace = () => {};
 
 export function onPlace(show) {
