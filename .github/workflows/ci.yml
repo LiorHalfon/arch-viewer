@@ -57,6 +57,8 @@ jobs:
         run: uv run mypy
       - name: Tests, with coverage (fails under 95%)
         run: uv run pytest --cov
+      - name: No function over 8 CRAP (ADR 0038)
+        run: uv run python ../scripts/crap.py
       - name: The service passes its own rules
         run: uv run archview check
 

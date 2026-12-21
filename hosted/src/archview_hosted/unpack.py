@@ -17,7 +17,7 @@ import tarfile
 import zlib
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from archview_hosted.outcomes import NoMap
@@ -101,13 +101,8 @@ class _Inflater:
 
     def _step(self) -> bool:
         """Inflate one small step. False when the stream is over."""
-        while not self._input and not self._more:
-            chunk = next(self._chunks, None)
-            if chunk is None:
-                if self._open or not self._members:  # cut off in the middle, or no gzip at all
-                    raise NoMap("failed")
-                return False
-            self._input = chunk
+        if not self._fill():
+            return False
         if not self._open:  # a gzip file may hold several members
             self._inflater = zlib.decompressobj(wbits=31)
             self._open = True
@@ -121,6 +116,17 @@ class _Inflater:
         if self._made > self._limit:
             raise NoMap("too_large")
         self._buffer += out
+        return True
+
+    def _fill(self) -> bool:
+        """Something to inflate, or output still waiting. False at the stream's proper end."""
+        while not self._input and not self._more:
+            chunk = next(self._chunks, None)
+            if chunk is None:
+                if self._open or not self._members:  # cut off in the middle, or no gzip at all
+                    raise NoMap("failed")
+                return False
+            self._input = chunk
         return True
 
 
@@ -148,52 +154,79 @@ def _disk() -> Iterator[None]:
 
 
 def _unpack(reader: _Inflater, root: Path, limits: Limits) -> Unpacked:
-    kept = total = 0
-    oversized: list[str] = []
-    folders: set[str] = set()
+    kept = _Kept(limits)
     named: str | None = None  # the path a pax or GNU header gave the next member
-    while True:
-        block = reader.read_exact(_BLOCK)
-        if block.count(0) == _BLOCK:  # the zero block: the archive ends here, and only here
-            break
-        info = tarfile.TarInfo.frombuf(block, "utf-8", "surrogateescape")
-        if info.size < 0:  # a size field can hold a negative number; it would undo every count
-            raise NoMap("failed")
-        if info.type == tarfile.GNUTYPE_SPARSE:
-            # Its extension blocks are not in its size, so what follows would be read as headers.
-            raise NoMap("failed")
-        size, padding = info.size, -info.size % _BLOCK
+    while (info := _header(reader)) is not None:
         if info.type in (tarfile.XHDTYPE, tarfile.GNUTYPE_LONGNAME):
             named = _long_name(reader, info) or named
-            continue
-        if info.type == tarfile.XGLTYPE:  # a global header is never kept
-            reader.skip(size + padding)
-            continue
-        name, named = named or info.name, None  # a long name serves one member, kept or not
-        has_data = info.type not in _NO_DATA
-        relative = _wanted(name, info.type)
-        dest = _inside(root, relative)
-        if dest is None or relative is None:
-            if has_data:
-                reader.skip(size + padding)
-            continue
-        kept += 1
-        if kept > limits.files:
-            raise NoMap("too_large", files=kept)
-        _count_folders(folders, relative, limits.files)
-        if size > limits.each:  # the module stays on the map, empty
-            _write(dest, b"")
-            oversized.append("/".join(relative))
-            reader.skip(size + padding)
-            continue
-        total += size
-        if total > limits.total:
-            raise NoMap("too_large")
-        data = reader.read_exact(size)
-        reader.skip(padding)
-        _write(dest, data)
+        elif info.type == tarfile.XGLTYPE:  # a global header is never kept
+            reader.skip(_padded(info.size))
+        else:
+            _member(reader, info, named or info.name, root, kept)
+            named = None  # a long name serves one member, kept or not
     reader.finish()
-    return Unpacked(files=kept, oversized=tuple(oversized))
+    return Unpacked(files=kept.files, oversized=tuple(kept.oversized))
+
+
+@dataclass(slots=True)
+class _Kept:
+    """The files written so far, held to the limits as each one comes."""
+
+    limits: Limits
+    files: int = 0
+    total: int = 0
+    oversized: list[str] = field(default_factory=list)
+    folders: set[str] = field(default_factory=set)
+
+    def file(self, relative: tuple[str, ...]) -> None:
+        self.files += 1
+        if self.files > self.limits.files:
+            raise NoMap("too_large", files=self.files)
+        _count_folders(self.folders, relative, self.limits.files)
+
+    def data(self, size: int) -> None:
+        self.total += size
+        if self.total > self.limits.total:
+            raise NoMap("too_large")
+
+
+def _header(reader: _Inflater) -> tarfile.TarInfo | None:
+    """The next member's header, or None at the zero block that ends the archive."""
+    block = reader.read_exact(_BLOCK)
+    if block.count(0) == _BLOCK:  # the zero block: the archive ends here, and only here
+        return None
+    info = tarfile.TarInfo.frombuf(block, "utf-8", "surrogateescape")
+    if info.size < 0:  # a size field can hold a negative number; it would undo every count
+        raise NoMap("failed")
+    if info.type == tarfile.GNUTYPE_SPARSE:
+        # Its extension blocks are not in its size, so what follows would be read as headers.
+        raise NoMap("failed")
+    return info
+
+
+def _member(reader: _Inflater, info: tarfile.TarInfo, name: str, root: Path, kept: _Kept) -> None:
+    """Write one member when it is a `.py` file to keep; otherwise read past its data."""
+    relative = _wanted(name, info.type)
+    dest = _inside(root, relative)
+    if dest is None or relative is None:
+        if info.type not in _NO_DATA:
+            reader.skip(_padded(info.size))
+        return
+    kept.file(relative)
+    if info.size > kept.limits.each:  # the module stays on the map, empty
+        _write(dest, b"")
+        kept.oversized.append("/".join(relative))
+        reader.skip(_padded(info.size))
+        return
+    kept.data(info.size)
+    data = reader.read_exact(info.size)
+    reader.skip(-info.size % _BLOCK)
+    _write(dest, data)
+
+
+def _padded(size: int) -> int:
+    """A member's data with the zeros that fill its last block."""
+    return size + -size % _BLOCK
 
 
 def _long_name(reader: _Inflater, info: tarfile.TarInfo) -> str | None:
@@ -218,19 +251,30 @@ def _pax_records(data: bytes) -> dict[str, str]:
     records: dict[str, str] = {}
     pos = 0
     while pos < len(data):
-        space = data.find(b" ", pos)
-        digits = data[pos:space]
-        if space < 0 or not digits.isdigit() or len(digits) > 6:
-            raise NoMap("failed")
-        end = pos + int(digits)
-        if end <= space + 1 or end > len(data) or data[end - 1] != ord("\n"):
-            raise NoMap("failed")
-        key, equals, value = data[space + 1 : end - 1].partition(b"=")
-        if not equals:
-            raise NoMap("failed")
-        records[key.decode("utf-8", "surrogateescape")] = value.decode("utf-8", "surrogateescape")
-        pos = end
+        key, value, pos = _pax_record(data, pos)
+        records[key] = value
     return records
+
+
+def _pax_record(data: bytes, pos: int) -> tuple[str, str, int]:
+    """The key and value of the record at `pos`, and where the next record starts."""
+    space, end = _pax_bounds(data, pos)
+    key, equals, value = data[space + 1 : end - 1].partition(b"=")
+    if not equals:
+        raise NoMap("failed")
+    return key.decode("utf-8", "surrogateescape"), value.decode("utf-8", "surrogateescape"), end
+
+
+def _pax_bounds(data: bytes, pos: int) -> tuple[int, int]:
+    """Where the record at `pos` has the space after its length, and where it ends."""
+    space = data.find(b" ", pos)
+    digits = data[pos:space]
+    if space < 0 or not digits.isdigit() or len(digits) > 6:
+        raise NoMap("failed")
+    end = pos + int(digits)
+    if end <= space + 1 or end > len(data) or data[end - 1] != ord("\n"):
+        raise NoMap("failed")
+    return space, end
 
 
 def _wanted(name: str, kind: bytes) -> tuple[str, ...] | None:

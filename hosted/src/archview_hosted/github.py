@@ -10,7 +10,7 @@ import re
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypeGuard
 from urllib.parse import quote, urljoin, urlsplit
 
 import httpx2
@@ -83,19 +83,7 @@ class GitHub:
     def facts(self, repo: Repo) -> Facts:
         """What GitHub says about a public repo, or NoMap."""
         data = self._json("repo", f"{self._api}/repos/{repo}", {404: "not_found", 451: "not_found"})
-        if not isinstance(data, dict):
-            raise _fail("repo", "shape")
-        found = _repo_of(data)
-        branch = data.get("default_branch")
-        language = data.get("language")
-        if found is None or not isinstance(branch, str) or not branch or not _encodable(branch):
-            raise _fail("repo", "shape")
-        if not isinstance(data.get("private"), bool) or not (
-            language is None or (isinstance(language, str) and _encodable(language))
-        ):
-            raise _fail("repo", "shape")
-        if data["private"]:
-            raise NoMap("not_found")
+        found, branch, language = _public_repo(data)
         return Facts(found, self._commit(found, branch), language)
 
     def archive(self, facts: Facts) -> Generator[bytes]:
@@ -195,6 +183,33 @@ class GitHub:
         if self._token and _origin(url) == _origin(self._api):
             headers["Authorization"] = f"Bearer {self._token}"
         return headers
+
+
+def _public_repo(data: Any) -> tuple[Repo, str, str | None]:
+    """The name, default branch and language of a repo answer, each checked, or NoMap: a
+    private repo is not found, and an answer of any other shape is GitHub's failure."""
+    if not isinstance(data, dict):
+        raise _fail("repo", "shape")
+    found, branch, language = _repo_of(data), data.get("default_branch"), data.get("language")
+    private = data.get("private")
+    if (
+        found is None
+        or not _branch(branch)
+        or not _language(language)
+        or not isinstance(private, bool)
+    ):
+        raise _fail("repo", "shape")
+    if private:
+        raise NoMap("not_found")
+    return found, branch, language
+
+
+def _branch(value: object) -> TypeGuard[str]:
+    return isinstance(value, str) and bool(value) and _encodable(value)
+
+
+def _language(value: object) -> TypeGuard[str | None]:
+    return value is None or (isinstance(value, str) and _encodable(value))
 
 
 def _repo_of(data: dict[str, Any]) -> Repo | None:
