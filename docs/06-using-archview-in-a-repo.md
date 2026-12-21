@@ -9,8 +9,8 @@ cd ~/git/some-repo && archview .                 # opens the viewer (same as `ar
 
 archview is on PyPI as `arch-viewer` (ADR 0029); the command is `archview`, or
 `arch-viewer`, which is the same. To run it without installing, `uvx arch-viewer check`.
-To stay on one minor line, ask for it: `uv tool install 'arch-viewer~=0.9.0'` is the
-newest 0.9.x. To move to a newer release:
+To stay on one minor line, ask for it: `uv tool install 'arch-viewer~=0.10.0'` is the
+newest 0.10.x. To move to a newer release:
 
 ```bash
 uv tool upgrade arch-viewer
@@ -19,7 +19,7 @@ uvx arch-viewer@latest check
 
 The latest from main, before it is released, installs from GitHub:
 `uv tool install git+https://github.com/LiorHalfon/arch-viewer`. Each release also moves
-the git tags `latest` and `v0.9` (the newest 0.9.x), for `...arch-viewer@latest`.
+the git tags `latest` and `v0.10` (the newest 0.10.x), for `...arch-viewer@latest`.
 
 If you installed archview from GitHub before it was on PyPI, that tool is called
 `archview` and owns the `archview` command; remove it first with
