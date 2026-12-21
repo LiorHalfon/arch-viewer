@@ -597,6 +597,7 @@ def test_a_cross_site_post_starts_no_job(site: Site):
         {"Sec-Fetch-Site": "cross-site"},
         {"Origin": "https://evil.example"},
         {"Origin": "null"},
+        {"Origin": "http://[unclosed"},
         {"Origin": "https://maps.example.evil.example"},
     ):
         response = site.client.post("/-/maps/o/a", headers=headers)
