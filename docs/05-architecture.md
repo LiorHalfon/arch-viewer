@@ -51,7 +51,7 @@ archview/
     view.js, toolbar.js, files.js, report.js, panel.js, diagram.js, stage.js,
     navigation.js, options.js, api.js, state.js     # the page, one responsibility each
     planpanel.js     # the Plan panel; its plan lives in the URL hash (plan.js)
-    boxhtml.js, ruleshtml.js, sourcehtml.js, ...    # what those say, made without the page (ADR 0041)
+    html-builders/   # what those say, as HTML made without the page: box.js, rules.js, source.js, ... (ADR 0041)
     draw.js, paint.js, layout.js, lines.js, colour.js, zoom.js, focus.js, keys.js, text.js, ...  # no DOM either
 ```
 

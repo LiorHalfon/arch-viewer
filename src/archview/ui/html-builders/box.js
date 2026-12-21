@@ -1,7 +1,7 @@
 // The HTML of one box's details in the side panel, and of the table of every box's
 // metrics.
 
-import { esc, num, plural, ZONE_NAMES } from "./text.js";
+import { esc, num, plural, ZONE_NAMES } from "../text.js";
 
 // ---------- one box ----------
 

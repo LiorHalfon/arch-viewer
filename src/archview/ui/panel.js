@@ -1,13 +1,13 @@
 // The side panel: opening and closing it, marking what it shows on the diagram, and
 // what it shows for a line (its imports), a file (its source, import lines marked)
-// and the extraction warnings, as sourcehtml.js writes them. report.js fills it with
-// the rest.
+// and the extraction warnings, as html-builders/source.js writes them. report.js fills
+// it with the rest.
 
 import { api } from "./api.js";
+import { byLine, lineHtml, lineTitle, sourceHtml, sourceTitle, warningsHtml } from "./html-builders/source.js";
 import { edgeKey } from "./layout.js";
 import { saveOptions, sizePanel } from "./options.js";
 import { enableResize, PANEL_DEFAULT } from "./resize.js";
-import { byLine, lineHtml, lineTitle, sourceHtml, sourceTitle, warningsHtml } from "./sourcehtml.js";
 import { $, short, state, toast } from "./state.js";
 import { esc, grammarName } from "./text.js";
 

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { rulesHtml } from "../../src/archview/ui/ruleshtml.js";
+import { rulesHtml } from "../../../src/archview/ui/html-builders/rules.js";
 
 const short = (id) => id.split(".").pop();
 const step = (importer, imported, line) => ({ importer, imported, file: `${importer}.py`, line, text: `import ${imported}` });

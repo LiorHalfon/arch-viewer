@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { importItems, lineHtml, lineTitle, sourceHtml, sourceTitle, warningsHtml } from "../../src/archview/ui/sourcehtml.js";
+import { importItems, lineHtml, lineTitle, sourceHtml, sourceTitle, warningsHtml } from "../../../src/archview/ui/html-builders/source.js";
 
 const short = (id) => id.split(".").pop();
 const unread = { kind: "unreadable_file", file: "shop/old.py", line: 1, text: "print 1", target: "not <valid> Python 3" };

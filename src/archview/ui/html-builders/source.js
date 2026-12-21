@@ -2,7 +2,7 @@
 // imports with the rules it breaks, a file with its import lines marked, and the
 // extraction warnings.
 
-import { chainText, esc, plural, WARNING_LABELS } from "./text.js";
+import { chainText, esc, plural, WARNING_LABELS } from "../text.js";
 
 // ---------- imports ----------
 

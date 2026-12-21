@@ -36,18 +36,20 @@ tests, because most of them were in modules that need the page, and no test had 
   server says. The viewer itself still has no build step and no dependency.
 
 - **What the page says is made in modules that do not touch it.** The functions with more
-  than 8 paths mostly built HTML, so that moved out, and each of these has plain Node tests:
+  than 8 paths mostly built HTML, so that moved out into `ui/html-builders/`, and the colours
+  into `ui/paint.js`. Each of these has plain Node tests; the builders' are in
+  `tests/ui/html-builders/`:
 
   | Module | What it makes |
   |---|---|
   | `paint.js` | the colours of a box and a line, on screen and in an export |
-  | `cardhtml.js` | the hover cards |
-  | `treehtml.js` | the file drawer's rows |
-  | `boxhtml.js` | a box's details, the metrics table |
-  | `cycleshtml.js` | the cycles panel, and the lines each loop lights up |
-  | `ruleshtml.js` | the report of `archview check` |
-  | `sourcehtml.js` | a file's source, a line's imports, the warnings |
-  | `barshtml.js` | the stats, the Rules button, the notes |
+  | `html-builders/card.js` | the hover cards |
+  | `html-builders/tree.js` | the file drawer's rows |
+  | `html-builders/box.js` | a box's details, the metrics table |
+  | `html-builders/cycles.js` | the cycles panel, and the lines each loop lights up |
+  | `html-builders/rules.js` | the report of `archview check` |
+  | `html-builders/source.js` | a file's source, a line's imports, the warnings |
+  | `html-builders/bars.js` | the stats, the Rules button, the notes |
 
   `report.js`, `panel.js`, `files.js`, `toolbar.js` and `widgets.js` put it on the page and
   make it answer the mouse.

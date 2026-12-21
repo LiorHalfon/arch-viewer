@@ -1,13 +1,13 @@
 // The bars around the diagram: the header's stats and Rules button, the View menu's
 // filters and colour scheme, the Export menu, the legend, and the notes under the
 // diagram (a pinned focus, the cycles at this level, and at a phone's width the count of
-// hidden lines). What they say is made in barshtml.js.
+// hidden lines). What they say is made in html-builders/bars.js.
 
 import { api, viewQuery } from "./api.js";
-import { notesHtml, rulesLabel, statsHtml } from "./barshtml.js";
 import { classOf } from "./colour.js";
 import { clearFocus, drawingBox, hiddenLines, pin, positions, redraw, resetLayout } from "./diagram.js";
 import { drawSvg } from "./draw.js";
+import { notesHtml, rulesLabel, statsHtml } from "./html-builders/bars.js";
 import { clusterFrames } from "./layout.js";
 import { stripText, switchText, switchTitle } from "./lines.js";
 import { enableFold, NARROW } from "./narrow.js";

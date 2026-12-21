@@ -16,8 +16,8 @@
 //   api.js         requests, the snapshot, the caches
 //   state.js       the shared state
 //
-// What the panel, the drawer, the bars and the hover cards say is made in the *html.js
-// modules. They and the rest (draw.js, paint.js, layout.js, colour.js, zoom.js, focus.js,
+// What the panel, the drawer, the bars and the hover cards say is made in html-builders/.
+// Its modules and the rest (draw.js, paint.js, layout.js, colour.js, zoom.js, focus.js,
 // keys.js, text.js, ...) do not touch the page.
 
 import { api, loadSnapshot } from "./api.js";

@@ -1,8 +1,8 @@
 // The hover cards' HTML: what a box's card and a line's card say. widgets.js puts them
 // beside what they are about.
 
-import { edgeFlags } from "./describe.js";
-import { chainText, esc, num, plural, ZONE_NAMES } from "./text.js";
+import { edgeFlags } from "../describe.js";
+import { chainText, esc, num, plural, ZONE_NAMES } from "../text.js";
 
 const sum = (edges) => edges.reduce((total, e) => total + e.count, 0);
 

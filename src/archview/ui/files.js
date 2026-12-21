@@ -4,12 +4,12 @@
 import { treeFor } from "./api.js";
 import { flashInView } from "./diagram.js";
 import { flatten } from "./find.js";
+import { treeHead, treeHtml } from "./html-builders/tree.js";
 import { go } from "./navigation.js";
 import { applyOptions, saveOptions } from "./options.js";
 import { openSource } from "./panel.js";
 import { $, fileSuffix, state, toast } from "./state.js";
 import { esc } from "./text.js";
-import { treeHead, treeHtml } from "./treehtml.js";
 import { createFinder } from "./widgets.js";
 
 // ---------- file drawer (V15) ----------

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { treeHead, treeHtml } from "../../src/archview/ui/treehtml.js";
+import { treeHead, treeHtml } from "../../../src/archview/ui/html-builders/tree.js";
 
 const file = (id, fields) => ({ id, name: id.split(".").pop(), kind: "module", children: [], ...fields });
 const tree = {

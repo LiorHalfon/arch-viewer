@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { notesHtml, rulesLabel, statsHtml } from "../../src/archview/ui/barshtml.js";
-import { sampleView } from "./support.mjs";
+import { notesHtml, rulesLabel, statsHtml } from "../../../src/archview/ui/html-builders/bars.js";
+import { sampleView } from "../support.mjs";
 
 const short = (id) => id.split(".").pop();
 const words = (html) => html.replace(/<[^>]*>/g, "");

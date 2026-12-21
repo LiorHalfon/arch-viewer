@@ -35,7 +35,7 @@ def test_the_page_tests_run_on_what_the_server_answers():
 @requires_node_packages
 def test_the_ui_modules_pass_their_node_tests():
     result = subprocess.run(
-        ["node", "--test", "tests/ui/*.test.mjs"],
+        ["node", "--test", "tests/ui/**/*.test.mjs"],
         cwd=REPO,
         capture_output=True,
         text=True,

@@ -1,17 +1,17 @@
 // What the side panel reports about a box and about the whole view: a box's details
 // and the focus buttons, the cycles broken into loops, the rule problems from
 // archview check, the metrics table, the metrics explained, and a demo's note. What
-// each says is made in boxhtml.js, cycleshtml.js and ruleshtml.js; this opens it and
-// makes it answer the mouse.
+// each says is made in html-builders/: box.js, cycles.js and rules.js. This opens it
+// and makes it answer the mouse.
 
 import { api, planQuery } from "./api.js";
-import { boxHtml, boxTitle, metricsTable, tableTitle } from "./boxhtml.js";
-import { cyclesHtml, cyclesTitle, linesAmong, loopKeys, loopText, tanglesIn } from "./cycleshtml.js";
 import { flash, focusOn, pin, unfocus } from "./diagram.js";
 import { neighbours, reach } from "./focus.js";
+import { boxHtml, boxTitle, metricsTable, tableTitle } from "./html-builders/box.js";
+import { cyclesHtml, cyclesTitle, linesAmong, loopKeys, loopText, tanglesIn } from "./html-builders/cycles.js";
+import { rulesHtml } from "./html-builders/rules.js";
 import { enterOrOpen } from "./navigation.js";
 import { openEdge, openPanel, openSource, select } from "./panel.js";
-import { rulesHtml } from "./ruleshtml.js";
 import { $, nodeById, short, state, toast } from "./state.js";
 import { cycleText, esc } from "./text.js";
 import { renderMetricsPanel } from "./widgets.js";

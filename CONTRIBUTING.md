@@ -39,7 +39,7 @@ CRAP is complexity and missing coverage in one number per function, in Python
 ([ADR 0041](docs/decisions/0041-no-javascript-function-scores-over-8-crap.md)). When a
 function is over 8, the check says whether to split it or to test it.
 
-`node --test "tests/ui/*.test.mjs"` runs the viewer's JavaScript tests alone; pytest runs
+`node --test "tests/ui/**/*.test.mjs"` runs the viewer's JavaScript tests alone; pytest runs
 them too. The `viewer-*` ones open the real page in jsdom (`tests/ui/page.mjs`).
 
 ## How the code is organised

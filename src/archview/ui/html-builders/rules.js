@@ -3,8 +3,8 @@
 // (ADR 0012). Throughout, `page` holds `short`, which names a component, and `lists`, every
 // list of imports written so far: a list's data-p is its place there.
 
-import { importItems } from "./sourcehtml.js";
-import { cycleText, esc, leadThere, plural } from "./text.js";
+import { importItems } from "./source.js";
+import { cycleText, esc, leadThere, plural } from "../text.js";
 
 const SHOWN = 20;  // imports of one problem
 const NONE = '<p class="hint">No problems.</p>';

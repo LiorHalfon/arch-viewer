@@ -1,9 +1,9 @@
 // The viewer's DOM widgets that sit on top of the diagram.
 
-import { cardHtml, lineCardHtml } from "./cardhtml.js";
 import { chartSvg } from "./chart.js";
 import { legendRows } from "./colour.js";
 import { rank } from "./find.js";
+import { cardHtml, lineCardHtml } from "./html-builders/card.js";
 import { esc, plural } from "./text.js";
 
 // ---------- hover card ----------

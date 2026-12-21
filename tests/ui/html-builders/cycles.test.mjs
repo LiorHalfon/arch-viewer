@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cyclesHtml, cyclesTitle, linesAmong, loopKeys, loopText, tanglesIn } from "../../src/archview/ui/cycleshtml.js";
+import { cyclesHtml, cyclesTitle, linesAmong, loopKeys, loopText, tanglesIn } from "../../../src/archview/ui/html-builders/cycles.js";
 
 const short = (id) => id.split(".").pop();
 const edge = (source, target, count = 1) => ({ source: `s.${source}`, target: `s.${target}`, count });

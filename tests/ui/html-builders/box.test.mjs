@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { boxHtml, boxTitle, metricsTable, tableTitle } from "../../src/archview/ui/boxhtml.js";
-import { sampleView } from "./support.mjs";
+import { boxHtml, boxTitle, metricsTable, tableTitle } from "../../../src/archview/ui/html-builders/box.js";
+import { sampleView } from "../support.mjs";
 
 const short = (id) => id.split(".").pop();
 const { nodes: [app, core, api], edges } = sampleView();

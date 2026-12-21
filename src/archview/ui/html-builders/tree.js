@@ -3,7 +3,7 @@
 // packages opened in place, `current` the module whose source is in the panel, and
 // `suffix` what a file's name ends with.
 
-import { esc } from "./text.js";
+import { esc } from "../text.js";
 
 const isPackage = (node) => node.kind === "package";
 

@@ -1,9 +1,9 @@
 // The cycles panel's HTML: each cycle at this level broken into the loops it is made of
-// (cycles.js), and the lines each of them lights up on the diagram.
+// (../cycles.js), and the lines each of them lights up on the diagram.
 
-import { loopsIn } from "./cycles.js";
-import { edgeKey } from "./layout.js";
-import { cycleText, esc, plural } from "./text.js";
+import { loopsIn } from "../cycles.js";
+import { edgeKey } from "../layout.js";
+import { cycleText, esc, plural } from "../text.js";
 
 // Each of the view's cycles with its loops: {members, loops, more}.
 export const tanglesIn = (view) => view.cycles.map((members) => ({ members, ...loopsIn(members, view.edges) }));

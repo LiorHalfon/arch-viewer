@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cardHtml, lineCardHtml } from "../../src/archview/ui/cardhtml.js";
-import { sampleView } from "./support.mjs";
+import { cardHtml, lineCardHtml } from "../../../src/archview/ui/html-builders/card.js";
+import { sampleView } from "../support.mjs";
 
 const short = (id) => id.split(".").pop();
 const edge = (fields = {}) => ({ source: "shop.boxing", target: "shop.dough", count: 1, in_cycle: false, violation: false, abstract: false, type_checking: false, rules: [], ...fields });

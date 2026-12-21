@@ -2,8 +2,8 @@
 // notes under the diagram. `scoped` is true inside one package of a workspace, where the
 // project's own counts still cover the whole workspace (ADR 0012) and have to say so.
 
-import { switchText, switchTitle } from "./lines.js";
-import { cycleNote, esc, plural, warningSummary } from "./text.js";
+import { switchText, switchTitle } from "../lines.js";
+import { cycleNote, esc, plural, warningSummary } from "../text.js";
 
 function warningsButton(warnings, scoped) {
   const title = `Imports the analysis could not resolve or follow${scoped ? " - workspace-wide, not just this package" : ""}`;
