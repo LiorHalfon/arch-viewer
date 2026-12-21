@@ -195,6 +195,9 @@ def test_summary_of_an_empty_store(store: Store):
         '{"owner": "Encode"}',
         '{"owner": "Encode", "name": "Uvicorn", "packages": []}',
         '{"owner": "Encode", "name": "Uvicorn", "opens": "x"}',
+        '{"owner": "Encode", "name": "Uvicorn", "default": []}',
+        '{"owner": "Encode", "name": "Uvicorn", "default": {}}',
+        '{"owner": "Encode", "name": "Uvicorn", "opens": 1, "last_outcome": []}',
         '{"owner": "Encode", "name": "Uvicorn", "default": "uvicorn", "packages": {"uvicorn": {}}}',
         '{"owner": "Encode", "name": "Uvicorn", "default": "uvicorn", "packages": {"uvicorn": 3}}',
     ],
@@ -230,3 +233,11 @@ def test_an_evicted_map_still_counts_as_drawn(tmp_path: Path):
     summary = store.summary()
     assert summary["with_map"] == 1
     assert "map" not in summary["reasons"]
+
+
+def test_summary_keys_are_sorted(store: Store):
+    for outcome in ("typescript", "busy", "not_found"):
+        store.count(None, outcome)
+    summary = store.summary()
+    assert list(summary) == sorted(summary)
+    assert list(summary["reasons"]) == ["busy", "not_found", "typescript"]

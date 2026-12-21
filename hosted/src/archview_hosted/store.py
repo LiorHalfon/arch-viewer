@@ -121,11 +121,11 @@ class Store:
             with_map = [info for info in opened if _drawn(info)]
             share = round(len(with_map) / len(opened), 2) if opened else 0
             return {
-                "repos": len(infos),
                 "opened": len(opened),
-                "with_map": len(with_map),
-                "share_with_map": share,
                 "reasons": self._reasons(opened),
+                "repos": len(infos),
+                "share_with_map": share,
+                "with_map": len(with_map),
             }
 
     def _reasons(self, opened: list[dict[str, Any]]) -> dict[str, int]:
@@ -225,15 +225,23 @@ def _load(path: Path) -> Any:
 def _info(path: Path) -> dict[str, Any] | None:
     """What repo.json holds, with the fields a repo that has no map may lack filled in."""
     data = _load(path)
-    if not isinstance(data, dict) or not isinstance(data.get("packages", {}), dict):
-        return None
-    if not isinstance(data.get("owner"), str) or not isinstance(data.get("name"), str):
+    if not isinstance(data, dict):
         return None
     for key, value in _fresh(Repo("", "")).items():
         data.setdefault(key, value)
-    if not isinstance(data["opens"], int) or not isinstance(data["last_opened"], (int, float)):
-        return None
-    return data
+    return data if _typed(data) else None
+
+
+def _typed(data: dict[str, Any]) -> bool:
+    texts = (data["owner"], data["name"])
+    optional = (data["default"], data["last_outcome"])
+    return (
+        all(isinstance(text, str) and text for text in texts)
+        and all(text is None or isinstance(text, str) for text in optional)
+        and isinstance(data["packages"], dict)
+        and isinstance(data["opens"], int)
+        and isinstance(data["last_opened"], (int, float))
+    )
 
 
 def _saved(info: dict[str, Any], package: str | None) -> Saved | None:
