@@ -51,12 +51,20 @@ jobs:
       - uses: astral-sh/setup-uv@v10.1.0
         with:
           enable-cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: The page scripts' Node tests need jsdom from the repo root
+        run: npm ci
+        working-directory: .
       - name: Install
         run: uv sync --locked
       - name: Type check
         run: uv run mypy
       - name: Tests, with coverage (fails under 95%)
         run: uv run pytest --cov
+        env:
+          HOSTED_REQUIRE_NODE: "1"
       - name: No function over 8 CRAP (ADR 0038)
         run: uv run python ../scripts/crap.py
       - name: The service passes its own rules

@@ -58,3 +58,4 @@ skip_covered = true
 # The repo's limit (ADR 0038), read by ../scripts/crap.py after `pytest --cov` here.
 [tool.crap]
 max = 8
+javascript = ["src/archview_hosted"]

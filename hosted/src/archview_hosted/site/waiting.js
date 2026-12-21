@@ -1,0 +1,64 @@
+// The waiting page: ask for the map, poll once a second, then open it.
+import { mapPath, next, stepsText } from "./text.js";
+
+const SECOND = 1000;
+const TROUBLE = Symbol("trouble");
+
+// One request. A 404 is `null` (no job, ask again); a network error or a 5xx is TROUBLE.
+async function send(root, env, method) {
+  const { repo, package: pkg } = root.dataset;
+  try {
+    const reply = await env.fetch(mapPath(repo, pkg), { method });
+    if (reply.status === 404) return null;
+    return reply.status >= 500 ? TROUBLE : await reply.json();
+  } catch {
+    return TROUBLE;
+  }
+}
+
+function showSteps(root, status) {
+  const items = root.querySelectorAll("#steps li");
+  stepsText(status).forEach(({ text, done }, i) => {
+    items[i].textContent = text;
+    items[i].classList.toggle("done", done);
+  });
+}
+
+// The server's own words, which may hold a Retry button.
+function showMessage(root, env, html) {
+  const message = root.querySelector("#waiting-message");
+  message.innerHTML = html;
+  const retry = message.querySelector(".retry");
+  if (!retry) return;
+  retry.addEventListener("click", () => {
+    message.textContent = "";
+    run(root, env);
+  });
+}
+
+export async function run(root, env) {
+  let method = "POST";
+  for (;;) {
+    const status = await send(root, env, method);
+    const todo = status === TROUBLE ? "wait" : next(status);
+    if (todo === "open") return env.go(status.address + env.hash());
+    if (todo === "show") return showMessage(root, env, status.html);
+    method = todo === "ask" ? "POST" : "GET";
+    if (todo === "wait" && status !== TROUBLE) showSteps(root, status);
+    await env.sleep(SECOND);
+  }
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export function pageEnv() {
+  return {
+    fetch: (url, init) => fetch(url, init),
+    sleep,
+    go: (url) => location.assign(url),
+    hash: () => location.hash,
+  };
+}
+
+const root = typeof document === "undefined" ? null : document.getElementById("waiting");
+if (root) run(root, pageEnv());
