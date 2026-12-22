@@ -1,12 +1,15 @@
 // The cycles panel's HTML: each cycle at this level broken into the loops it is made of
 // (../cycles.js), and the lines each of them lights up on the diagram.
 
+/** @import { View } from "../types" */
+
 import { focusOf, loopSteps, loopsIn, tangleLines } from "../cycles.js";
 import { cycleText, esc, plural } from "../text.js";
 
 // Each of the view's cycles with its loops: {members, lines, drawn, loops, more}. `lines`
 // go from member to member, `drawn` are the same lines as the diagram draws them: one
 // can end on a component a package publishes (../cycles.js).
+/** @param {View} view */
 export function tanglesIn(view) {
   return view.cycles.map((members) => {
     const lines = tangleLines(members, view.edges, view.nodes);

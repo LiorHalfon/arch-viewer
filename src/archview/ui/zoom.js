@@ -109,6 +109,10 @@ export function grabs({ button, target }, hand = false) {
 // A press that pans scrolls the stage with the pointer once it moves past the drag
 // threshold; one that does not stays a click, unless Space was held, when it does
 // nothing. `hand()` says whether Space is held.
+/**
+ * @param {HTMLElement} stage
+ * @param {{ hand?: () => boolean }} [options]
+ */
 export function enablePan(stage, { hand = () => false } = {}) {
   let pan = null;
   // A pan must not clear the focus or open the line it started on, and a click with

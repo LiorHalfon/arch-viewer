@@ -2,6 +2,8 @@
 // colour scheme writes a fill; an export writes the same light colours into each element,
 // so the file needs no stylesheet. Each paint is the attributes to add to the parts.
 
+/** @import { ViewEdge, ViewNode } from "./types" */
+
 import { fillToken, inkFor, LIGHT } from "./colour.js";
 
 const P = LIGHT;
@@ -20,18 +22,21 @@ const REMOVED = {
 
 // A line that breaks a rule is orange, also when it goes up against the flow, as on the
 // page. A planned line is purple unless it does either, so the problem shows.
+/** @param {ViewEdge} edge */
 function lineColour(edge) {
   if (edge.violation) return "--violation";
   if (edge.against) return "--danger";
   return edge.planned ? "--planned" : "--edge";
 }
 
+/** @param {ViewEdge} edge */
 function lineDash(edge) {
   if (edge.violation || lineColour(edge) === "--planned") return ' stroke-dasharray="6 4"';
   return edge.type_checking ? ' stroke-dasharray="2 3"' : "";
 }
 
 // A line the plan removes is faded and struck through, whatever was wrong with it.
+/** @param {ViewEdge} edge */
 export function edgePaint(edge, exporting) {
   if (!exporting) return UNPAINTED;
   if (edge.removing) return REMOVED;
@@ -47,11 +52,13 @@ export function edgePaint(edge, exporting) {
 // ---------- boxes ----------
 
 // A box in a cycle, or with one inside, has a red name under every scheme.
+/** @param {ViewNode} node */
 const isRed = (node) => node.in_cycle || node.tangled;
 
 // On screen: the scheme's fill and the label ink that reads on it, as inline styles
 // over the stylesheet; under "none" the stylesheet's own fills apply. A red name keeps
 // its colour and gets a halo it can be read against on any fill.
+/** @param {ViewNode} node */
 export function screenPaint(node, scheme, key, palette) {
   const token = scheme === "none" || node.planned ? null : fillToken(node, scheme, key);
   if (!token) return { shape: "", name: "", sub: "" };
@@ -73,6 +80,7 @@ const PLANNED = {
   sub: ` fill="${P["--planned"]}" fill-opacity=".75" font-size="14"`,
 };
 
+/** @param {ViewNode} node */
 function boxStroke(node) {
   if (node.kind === "external") return "--mod-stroke";
   if (node.abstract) return "--abs-stroke";
@@ -80,6 +88,7 @@ function boxStroke(node) {
   return node.kind === "package" ? "--pkg-stroke" : "--mod-stroke";
 }
 
+/** @param {ViewNode} node */
 function exportShape(node, fill) {
   const dash = node.kind === "external" ? ' stroke-dasharray="4 3"' : "";
   return ` fill="${fill}" stroke="${P[boxStroke(node)]}" stroke-width="${node.kind === "module" ? 2 : 1}"${dash}`;
@@ -88,12 +97,14 @@ function exportShape(node, fill) {
 const NAME_HALO = ` stroke="${inkFor(P["--danger"])}" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`;
 
 // `plain` when no scheme fills the box, so a red name needs no halo.
+/** @param {ViewNode} node */
 function exportName(node, ink, plain) {
   if (!isRed(node)) return ` fill="${ink}" font-size="14"`;
   return ` fill="${P["--danger"]}" font-size="14" font-weight="600"${plain ? "" : NAME_HALO}`;
 }
 
 // In an export: everything app.css would have set, in light colours.
+/** @param {ViewNode} node */
 export function exportPaint(node, scheme, key) {
   if (node.planned) return PLANNED;
   const external = node.kind === "external";

@@ -2,6 +2,8 @@
 // The markup keeps the DOM contract the rest of the viewer relies on: one
 // `g.node[data-id]` per box and one `g.edge[data-source][data-target]` per edge.
 
+/** @import { View, ViewEdge, ViewNode } from "./types" */
+
 import { classOf, legendRows, LIGHT } from "./colour.js";
 import { describeEdge, describeNode, edgeStatus, planMark } from "./describe.js";
 import { edgeKey } from "./layout.js";
@@ -48,21 +50,26 @@ function strike(label, exporting) {
 
 // What is wrong with a line, or what kind of import it is. One the plan removes is gone,
 // and nothing is wrong with it any more.
+/** @param {ViewEdge} edge */
 function flagClasses(edge) {
   if (edge.removing) return [];
   return [edge.in_cycle && "cycle", edge.against && "against", edge.violation && "violation", !edge.violation && edge.type_checking && "typing"];
 }
 
 // `marks` are the classes of the page's own state: a quiet line, the open line.
+/** @param {ViewEdge} edge */
 const edgeClasses = (edge, marks) => classes("edge", ...flagClasses(edge), edge.abstract && "abstract", edge.planned && "planned", edge.removing && "removing", marks);
 
+/** @param {ViewEdge} edge */
 function edgeData(edge) {
   const status = edgeStatus(edge);
   return `data-source="${esc(edge.source)}" data-target="${esc(edge.target)}" data-count="${edge.count}"${status ? ` data-status="${status}"` : ""}${planAttr(edge)}`;
 }
 
+/** @param {ViewEdge} edge */
 const countText = (edge, label, look) => (label ? `<text class="count" x="${n(label[0])}" y="${n(label[1])}" dy=".35em" text-anchor="middle"${look}>${edge.count}</text>` : "");
 
+/** @param {ViewEdge} edge */
 function drawEdge(edge, route, weighted, exporting, nameOf, marks) {
   const width = weighted ? edgeWidth(edge.count, { against: edge.against, violation: edge.violation }) : 1;
   const g = edgeGeometry(route, width);
@@ -79,12 +86,14 @@ function drawEdge(edge, route, weighted, exporting, nameOf, marks) {
 
 // Name and second line as render/dot.py's _label: packages at the top of the view
 // show their module count, everything else its name only.
+/** @param {ViewNode} node */
 function labelLines(node) {
   if (node.kind !== "package" || node.parent !== null) return [node.name];
   const modules = node.module_count === 1 ? "1 module" : `${node.module_count} modules`;
   return [`${node.name}${node.tangled ? " ⟲" : ""}`, `(${modules})`];
 }
 
+/** @param {ViewNode} node */
 function shape(node, x0, y0, w, h, look) {
   const rect = (cls, x, y, width, height, r) => `<rect class="${cls}" x="${n(x)}" y="${n(y)}" width="${n(width)}" height="${n(height)}" rx="${r}"${look}/>`;
   if (node.kind !== "package") return rect("shape", x0, y0, w, h, 6);
@@ -92,12 +101,14 @@ function shape(node, x0, y0, w, h, look) {
   return rect("shape", x0, y0, w, h, 2) + tab(y0 + h / 4) + tab(y0 + (3 * h) / 4);
 }
 
+/** @param {ViewNode} node */
 function nodeClasses(node) {
   const zone = ["pain", "useless"].includes(node.zone) && `zone-${node.zone}`;
   return classes("node", node.kind, node.in_cycle && "cycle", node.tangled && "tangled", node.abstract && "abstract", zone, node.planned && "planned");
 }
 
 // The name, and under it a package's module count, centred on the box.
+/** @param {ViewNode} node */
 function nodeText(node, at, look) {
   const [name, sub] = labelLines(node);
   const italic = node.abstract ? ' font-style="italic"' : "";
@@ -106,6 +117,10 @@ function nodeText(node, at, look) {
   return text("name", at.y - 3.5, name, italic + look.name) + text("sub", at.y + 13.3, sub, look.sub);
 }
 
+/**
+ * @param {ViewNode} node
+ * @param {ViewEdge[]} edges
+ */
 function drawNode(node, box, at, look, exporting, edges) {
   const { w, h } = box;
   const x0 = at.x - w / 2, y0 = at.y - h / 2;
@@ -122,6 +137,7 @@ function drawCluster(c, exporting) {
 const LEGEND_TITLES = { role: "Colour: role in this view", instability: "Colour: instability", zone: "Colour: zone" };
 
 // Below an exported drawing: one swatch and name per class that has boxes.
+/** @param {View} view */
 function exportLegend(view, scheme, box) {
   const rows = scheme === "none" ? [] : legendRows(view, scheme).filter((r) => r.count);
   if (!rows.length) return { markup: "", height: 0 };
@@ -136,6 +152,7 @@ function exportLegend(view, scheme, box) {
 }
 
 // Below an exported drawing that leaves lines out: how many, in small print.
+/** @param {View} view */
 function exportNote(view, quiet, box) {
   const left = view.edges.filter((e) => quiet.has(edgeKey(e.source, e.target))).length;
   if (!left) return { markup: "", height: 0 };
@@ -147,14 +164,16 @@ function exportNote(view, quiet, box) {
 // and left out of an export.
 const edgeMarks = (key, { quiet, open }) => classes(quiet.has(key) && "quiet", key === open && "selected");
 
+/** @param {View} view */
 function drawEdges(view, look, exporting) {
   const names = new Map(view.nodes.map((node) => [node.id, node.name]));
   const nameOf = (id) => names.get(id) ?? shortName(id, view.project, view.separator);
-  const keyed = view.edges.map((e) => [e, edgeKey(e.source, e.target)]);
+  const keyed = view.edges.map((e) => /** @type {[ViewEdge, string]} */ ([e, edgeKey(e.source, e.target)]));
   const shown = keyed.filter(([, key]) => look.routes[key] && !(exporting && look.quiet.has(key)));
   return shown.map(([e, key]) => drawEdge(e, look.routes[key], look.weighted, exporting, nameOf, exporting ? "" : edgeMarks(key, look)));
 }
 
+/** @param {View} view */
 function drawNodes(view, layout, { positions, scheme, palette }, exporting) {
   const keys = classOf(view, scheme);
   const paint = exporting ? exportPaint : screenPaint;
@@ -166,6 +185,7 @@ function drawNodes(view, layout, { positions, scheme, palette }, exporting) {
 
 // A file of its own: a size, a font, a white page, and under the drawing how many lines
 // it leaves out and the scheme's legend.
+/** @param {View} view */
 function standalone(view, { scheme, box, quiet }, drawing) {
   const note = exportNote(view, quiet, box);
   const legend = exportLegend(view, scheme, { ...box, h: box.h + note.height });
@@ -179,11 +199,13 @@ function standalone(view, { scheme, box, quiet }, drawing) {
 // and `box` after boxes moved, `weighted` line widths, the colour `scheme` and the theme's
 // `palette`, the edgeKeys of the `quiet` lines, the edgeKey of the line whose panel is
 // `open`, and `mode: "export"` for a file that stands alone.
+/** @param {{ mode?: "export" } & Record<string, unknown>} [opts] */
+/** @param {View} view */
 export function drawSvg(view, layout, opts = {}) {
   const asLaidOut = { positions: {}, routes: layout.routes, clusters: layout.clusters, box: { x: 0, y: 0, w: layout.w, h: layout.h }, scheme: "none", palette: LIGHT, quiet: new Set() };
   const given = Object.fromEntries(Object.entries(opts).filter(([, value]) => value));
   const look = { ...asLaidOut, ...given };
-  const exporting = look.mode === "export";
+  const exporting = opts.mode === "export";
   const { box } = look;
   const drawing = [
     ...look.clusters.map((c) => drawCluster(c, exporting)),

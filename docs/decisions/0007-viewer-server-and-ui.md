@@ -6,7 +6,7 @@ Date: 2026-09-16
 
 Accepted. Amended by ADR 0017: the UI draws its own SVG from Graphviz's JSON
 layout instead of restyling Graphviz's SVG, and dragging no longer waits for ELK and
-React Flow.
+React Flow. ADR 0043 weighs a build step again and keeps the UI without one.
 
 ## Context
 

@@ -1,17 +1,21 @@
 // Which lines of a view are quiet: hidden until asked for, because a longer chain of
 // lines already connects the same two boxes. A small view hides none.
 
+/** @import { View } from "./types" */
+
 import { alwaysDrawn, edgeKey } from "./layout.js";
 
 export const FEW_LINES = 30;  // a view with more lines than this hides the implied ones
 
 // The edgeKeys of the quiet lines; none when `every` line is asked for.
+/** @param {View} view */
 export function quietLines(view, every = false) {
   if (every || view.edges.length <= FEW_LINES) return new Set();
   return new Set(view.edges.filter((e) => !alwaysDrawn(e)).map((e) => edgeKey(e.source, e.target)));
 }
 
 // What the header's button says, or null in a view with nothing to hide.
+/** @param {View} view */
 export function switchText(view, every) {
   const hidden = quietLines(view).size;
   if (!hidden) return null;
@@ -25,6 +29,7 @@ export const switchTitle = (every) => (every
 
 // The same for the strip under the map, which says it where the header has no room for its
 // numbers: the words and the button, or null.
+/** @param {View} view */
 export function stripText(view, every) {
   const hidden = quietLines(view).size, all = view.edges.length;
   if (!hidden) return null;

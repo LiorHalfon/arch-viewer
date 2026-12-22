@@ -1,6 +1,8 @@
 // The file drawer (V15) on the left, and quick find (V19): both read the package
 // tree, which api.js caches per Hide tests setting.
 
+/** @import { Tree } from "./types" */
+
 import { treeFor } from "./api.js";
 import { flashInView } from "./diagram.js";
 import { flatten } from "./find.js";
@@ -30,6 +32,7 @@ export async function drawTree() {
   renderTree(tree);
 }
 
+/** @param {Tree} tree */
 function renderTree(tree) {
   const body = $("tree-body");
   const scroll = body.scrollTop;
@@ -37,13 +40,14 @@ function renderTree(tree) {
   body.innerHTML = treeHtml(tree, { expanded: state.expanded, current: state.source, suffix: fileSuffix() });
   body.scrollTop = scroll;
   body.onclick = (e) => {
-    const toggle = e.target.closest("[data-toggle]");
+    const target = /** @type {Element} */ (e.target);
+    const toggle = /** @type {HTMLElement | null} */ (target.closest("[data-toggle]"));
     if (toggle) {
       const id = toggle.dataset.toggle;
       if (!state.expanded.delete(id)) state.expanded.add(id);
       return renderTree(tree);
     }
-    const row = e.target.closest(".row");
+    const row = /** @type {HTMLElement | null} */ (target.closest(".row"));
     if (!row) return;
     if (row.dataset.up) return go(row.dataset.up);
     if (row.dataset.kind === "package") return go(row.dataset.id);

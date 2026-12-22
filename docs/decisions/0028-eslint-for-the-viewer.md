@@ -5,7 +5,8 @@ Date: 2026-12-13
 ## Status
 
 Accepted. Amended by ADR 0041: the root `package.json` also installs jsdom, for the viewer's
-tests.
+tests. Amended by ADR 0043: it also installs TypeScript, which checks the viewer's JavaScript
+from its JSDoc, and no comment may switch that check off either.
 
 ## Context
 

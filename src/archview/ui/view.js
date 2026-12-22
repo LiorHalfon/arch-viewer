@@ -2,6 +2,8 @@
 // and put back the zoom and position it had. Also reading the project again (V9), by
 // hand or every two seconds while `archview serve --watch` watches the files.
 
+/** @import { View } from "./types" */
+
 import { api, loadView } from "./api.js";
 import { draw, flashInView, focusOn, layOut, resetButton } from "./diagram.js";
 import { drawTree } from "./files.js";
@@ -25,6 +27,7 @@ async function viewOf(root, pkg) {
 }
 
 // Makes a place the one on screen. A pinned focus belongs to the place it was pinned in.
+/** @param {View} view */
 function enter(root, pkg, view) {
   if (state.root !== root || state.package !== pkg) state.sticky = null;
   state.root = root;
@@ -74,7 +77,7 @@ export async function show(root, pkg = state.package, { keepPanel = false, refit
   legend();
   again.forEach((open) => open());
   drawTree();
-  $("up").disabled = !view.parent;
+  /** @type {HTMLButtonElement} */ ($("up")).disabled = !view.parent;
   settle(state.places.get(key));
 }
 
@@ -105,7 +108,7 @@ async function refresh(summary, message) {
 
 export async function reanalyze() {
   if (state.snapshot) return;  // a snapshot has no source to read again
-  const button = $("reanalyze");
+  const button = /** @type {HTMLButtonElement} */ ($("reanalyze"));
   button.disabled = true;
   try {
     const summary = await api("/api/reanalyze", { method: "POST" });

@@ -1,6 +1,8 @@
 // The metrics panel's chart: every box of the view on Bob's instability /
 // abstractness plane, the zones shaded, the main sequence dashed.
 
+/** @import { View } from "./types" */
+
 import { esc } from "./text.js";
 
 export const AREA = { left: 44, top: 12, width: 268, height: 232, bottom: 40, right: 18 };
@@ -11,6 +13,7 @@ const X = (i) => AREA.left + i * AREA.width;
 const Y = (a) => AREA.top + (1 - a) * AREA.height;
 const labelWidth = (text) => text.length * 6.2 + 2;
 
+/** @param {View} view */
 function groupDots(view) {
   const plotted = view.nodes.filter((b) => b.kind !== "external" && b.instability !== null && b.instability !== undefined);
   const byPoint = new Map();
@@ -76,6 +79,7 @@ function dotSvg(d, i) {
     + `<text class="hov" x="${n(left ? d.x - 9 : d.x + 9)}" y="${n(d.y - 9)}" text-anchor="${left ? "end" : "start"}">${esc(d.names.join(", "))} · I ${two(d.I)}, A ${two(d.A)}</text></g>`;
 }
 
+/** @param {View} view */
 export function chartSvg(view, threshold) {
   const dots = placeLabels(groupDots(view));
   const t = threshold;

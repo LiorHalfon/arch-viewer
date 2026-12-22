@@ -2,6 +2,9 @@
 // matches what was typed. Parents come from the tree's nesting, so Python's "." and
 // TypeScript's "/" ids need no separator logic.
 
+/** @import { TreeItem } from "./types" */
+
+/** @param {TreeItem} tree */
 export function flatten(tree, member = null) {
   const entries = [];
   const walk = (item, parent, depth) => {

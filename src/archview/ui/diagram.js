@@ -3,6 +3,8 @@
 // What a click on a box or a line opens, and what follows a change of focus, app.js
 // says through onDiagram, so this module needs nothing above it.
 
+/** @import { View, ViewEdge, ViewNode } from "./types" */
+
 import { enableDrag, layoutKey, loadMoved, saveMoved } from "./drag.js";
 import { drawSvg, edgeGeometry } from "./draw.js";
 import { lit } from "./focus.js";
@@ -13,14 +15,22 @@ import { drawingAt, frame, handHeld, setZoom } from "./stage.js";
 import { $, centre, nodeById, short, state } from "./state.js";
 import { hideCard, showCard, showLineCard } from "./widgets.js";
 
+/**
+ * `details(node)`, `open(id)` and `source(id)` for a click on a box, `line(edge)` for
+ * a click on a line, and `focus()` after a focus is pinned or cleared.
+ * @typedef {{ details: (node: ViewNode) => void, open: (id: string) => void, source: (id: string) => void,
+ *   line: (edge: ViewEdge) => void, focus: () => void }} DiagramHandlers
+ */
+
+/** @type {DiagramHandlers} */
 let on = { details() {}, open() {}, source() {}, line() {}, focus() {} };
 
-// `details(node)`, `open(id)` and `source(id)` for a click on a box, `line(edge)` for
-// a click on a line, and `focus()` after a focus is pinned or cleared.
+/** @param {DiagramHandlers} handlers */
 export function onDiagram(handlers) {
   on = handlers;
 }
 
+/** @param {View} view */
 export function draw(view) {
   const graph = $("graph");
   graph.innerHTML = "";
@@ -60,6 +70,7 @@ const viewKey = () => layoutKey({
 });
 
 // Lay the view out with Graphviz, then put back the boxes moved in it before.
+/** @param {View} view */
 export function layOut(view) {
   state.layout = view.nodes.length ? layoutView(state.viz, view) : null;
   state.moved = state.layout ? loadMoved(storage(), viewKey(), new Set(Object.keys(state.layout.nodes))) : new Map();
@@ -85,6 +96,10 @@ function svgPoint(svg, e) {
   return p.matrixTransform(svg.getScreenCTM().inverse());
 }
 
+// The drawing's boxes and lines, each a <g> (draw.js).
+const boxesOf = (svg) => /** @type {NodeListOf<SVGGElement>} */ (svg.querySelectorAll("g.node"));
+const linesOf = (svg) => /** @type {NodeListOf<SVGGElement>} */ (svg.querySelectorAll("g.edge"));
+
 // While a box moves, its own lines follow as straight dashes; the rest stay.
 function previewMove(id, by) {
   hideCard();
@@ -93,7 +108,7 @@ function previewMove(id, by) {
   const from = centre(id);
   const at = { ...positions(), [id]: { x: from.x + by.x, y: from.y + by.y } };
   const keys = new Set(Object.keys(state.routes)), boxes = boxesAt(state.layout, at);
-  svg.querySelectorAll("g.edge").forEach((g) => {
+  linesOf(svg).forEach((g) => {
     if (g.dataset.source !== id && g.dataset.target !== id) return;
     const line = g.querySelector(".line");
     const route = clearOfBoxes(straightLine(state.layout, at, keys, g.dataset), g.dataset.count, boxes);
@@ -128,7 +143,7 @@ export function resetLayout() {
 }
 
 export function resetButton() {
-  $("reset-layout").disabled = !state.moved.size;
+  /** @type {HTMLButtonElement} */ ($("reset-layout")).disabled = !state.moved.size;
 }
 
 // Draw the current view again in place: same zoom, pinned focus, and every box that
@@ -142,6 +157,7 @@ export function redraw() {
   if (state.sticky) focusOn(state.sticky.ids, state.sticky);
 }
 
+/** @param {View} view */
 function wire(svg, view) {
   svg.querySelectorAll("g.node").forEach((g) => {
     const id = g.dataset.id;
@@ -179,7 +195,7 @@ function wire(svg, view) {
 // A click on the diagram's background clears a pinned focus.
 export function bindBackground() {
   $("graph").onclick = (e) => {
-    if (e.target.closest("g.node, g.edge")) return;
+    if (/** @type {Element} */ (e.target).closest("g.node, g.edge")) return;
     if (state.sticky) clearFocus();
   };
 }
@@ -190,7 +206,7 @@ export function focusOn(ids, pinned = null) {
   const svg = $("graph").querySelector("svg");
   if (!svg) return;
   svg.classList.add("focusing");
-  const edges = [...svg.querySelectorAll("g.edge")];
+  const edges = [...linesOf(svg)];
   const { lines, boxes } = lit(edges.map((g) => g.dataset), ids, pinned);
   edges.forEach((g) => {
     const line = lines.get(edgeKey(g.dataset.source, g.dataset.target));
@@ -198,7 +214,7 @@ export function focusOn(ids, pinned = null) {
     g.classList.toggle("out", line.out);
     g.classList.toggle("in", line.in);
   });
-  svg.querySelectorAll("g.node").forEach((g) => {
+  boxesOf(svg).forEach((g) => {
     g.classList.toggle("related", boxes.has(g.dataset.id));
     g.classList.toggle("focus-root", !!pinned && pinned.root === g.dataset.id);
   });
@@ -218,6 +234,7 @@ export function unfocus() {
 
 // `pick`: the legend class this focus picks out, so its row shows as pressed.
 // `edges`: the edgeKeys to light, when only some lines between the boxes belong.
+/** @param {Set<string> | null} [edges] */
 export function pin(ids, label, strict = true, root = null, pick = null, edges = null) {
   state.sticky = { ids, label, strict, root, pick, edges };
   focusOn(ids, state.sticky);

@@ -4,6 +4,8 @@
 // each says is made in html-builders/: box.js, cycles.js and rules.js. This opens it
 // and makes it answer the mouse.
 
+/** @import { ViewNode } from "./types" */
+
 import { api, planQuery } from "./api.js";
 import { flash, focusOn, pin, unfocus } from "./diagram.js";
 import { neighbours, reach } from "./focus.js";
@@ -12,10 +14,11 @@ import { allFocus, cyclesHtml, cyclesTitle, loopFocus, loopText, tangleFocus, ta
 import { rulesHtml } from "./html-builders/rules.js";
 import { enterOrOpen } from "./navigation.js";
 import { openEdge, openPanel, openSource, select } from "./panel.js";
-import { $, nodeById, short, state, toast } from "./state.js";
+import { $, $$, nodeById, short, state, toast } from "./state.js";
 import { cycleText, esc } from "./text.js";
 import { renderMetricsPanel } from "./widgets.js";
 
+/** @param {ViewNode} node */
 export function openNode(node) {
   const { edges } = state.view;
   const body = openPanel(boxTitle(node), boxHtml(node, edges, short));
@@ -27,16 +30,16 @@ export function openNode(node) {
     reaches: () => pin(reach(state.view.edges, node.id, true), `what ${node.name} reaches`, true, node.id),
     reached: () => pin(reach(state.view.edges, node.id, false), `what reaches ${node.name}`, true, node.id),
   };
-  body.querySelectorAll("[data-act]").forEach((b) => { b.onclick = actions[b.dataset.act]; });
-  const explain = body.querySelector("[data-explain]");
+  $$("[data-act]", body).forEach((b) => { b.onclick = actions[b.dataset.act]; });
+  const explain = /** @type {HTMLElement | null} */ (body.querySelector("[data-explain]"));
   if (explain) explain.onclick = openMetricsPanel;
-  body.querySelectorAll(".links li").forEach((li) => {
+  $$(".links li", body).forEach((li) => {
     li.onclick = () => openEdge(edges.find((e) => e.source === li.dataset.s && e.target === li.dataset.t));
   });
 }
 
 export function openMetricsPanel() {
-  $("view-menu").open = false;
+  /** @type {HTMLDetailsElement} */ ($("view-menu")).open = false;
   const body = openPanel(`<h2>What instability, abstractness and zones mean</h2><div class="sub">${esc(state.root)}</div>`, "");
   state.metricsPanel = renderMetricsPanel(body, state.view, state.view.threshold ?? 0.3, {
     onHoverBox: (id) => {
@@ -59,7 +62,7 @@ export function openCycles(tangle = null) {
     row.onmouseleave = restore;
     row.onclick = () => pin(ids, label, true, null, null, edges);
   };
-  body.querySelectorAll(".cycle-row").forEach((row) => {
+  $$(".cycle-row", body).forEach((row) => {
     const t = tangles[Number(row.dataset.tangle)];
     if (row.dataset.loop === undefined) return light(row, tangleFocus(t), cycleText(t.members, short));
     const loop = t.loops[Number(row.dataset.loop)];
@@ -80,7 +83,7 @@ export async function openRules() {
   }
   const { title, body: html, lists } = rulesHtml(report, state.project.rules, short);
   const body = openPanel(title, html);
-  body.querySelectorAll(".imports[data-p]").forEach((ul) => {
+  $$(".imports[data-p]", body).forEach((ul) => {
     const imports = lists[Number(ul.dataset.p)];
     ul.querySelectorAll("li").forEach((li) => {
       const imp = imports[Number(li.dataset.n)];
@@ -90,17 +93,17 @@ export async function openRules() {
 }
 
 export function openMetricsTable() {
-  $("view-menu").open = false;
+  /** @type {HTMLDetailsElement} */ ($("view-menu")).open = false;
   const { nodes } = state.view;
   let sortKey = "distance";
   let descending = true;
   const render = () => {
     const body = openPanel(tableTitle(state.root), metricsTable(nodes, sortKey, descending));
-    $("panel-title").querySelector("[data-explain]").onclick = openMetricsPanel;
+    /** @type {HTMLElement} */ ($("panel-title").querySelector("[data-explain]")).onclick = openMetricsPanel;
     body.querySelectorAll("th").forEach((th) => {
       th.onclick = () => { descending = th.dataset.k === sortKey ? !descending : true; sortKey = th.dataset.k; render(); };
     });
-    body.querySelectorAll("tbody tr").forEach((tr) => { tr.onclick = () => openNode(nodeById(tr.dataset.id)); });
+    $$("tbody tr", body).forEach((tr) => { tr.onclick = () => openNode(nodeById(tr.dataset.id)); });
   };
   render();
 }

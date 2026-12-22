@@ -12,7 +12,8 @@ TS_SAMPLE = Path(__file__).parent / "fixtures" / "ts-sample"
 HAS_NODE = shutil.which("node") is not None
 READY = HAS_NODE and (TS_SAMPLE / "node_modules" / "typescript").is_dir()
 PACKAGES = Path(__file__).parent.parent / "node_modules"
-HAS_PACKAGES = HAS_NODE and all((PACKAGES / name).is_dir() for name in ("eslint", "jsdom"))
+NEEDED = ("eslint", "jsdom", "typescript")  # the root package.json's dev dependencies
+HAS_PACKAGES = HAS_NODE and all((PACKAGES / name).is_dir() for name in NEEDED)
 
 if os.environ.get("ARCHVIEW_REQUIRE_TS") and not (READY and HAS_PACKAGES):
     raise RuntimeError(

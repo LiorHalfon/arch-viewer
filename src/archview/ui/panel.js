@@ -3,12 +3,14 @@
 // and the extraction warnings, as html-builders/source.js writes them. report.js fills
 // it with the rest.
 
+/** @import { Import, ViewEdge } from "./types" */
+
 import { api } from "./api.js";
 import { byLine, lineHtml, lineTitle, sourceHtml, sourceTitle, warningsHtml } from "./html-builders/source.js";
 import { edgeKey } from "./layout.js";
 import { saveOptions, sizePanel } from "./options.js";
 import { enableResize, PANEL_DEFAULT } from "./resize.js";
-import { $, short, state, toast } from "./state.js";
+import { $, $$, short, state, toast } from "./state.js";
 import { esc, grammarName } from "./text.js";
 
 let sourceChanged = () => {};
@@ -63,6 +65,7 @@ export function select(selector) {
   document.querySelectorAll(selector).forEach((g) => g.classList.add("selected"));
 }
 
+/** @param {Import[]} imports */
 function wireImports(container, imports) {
   container.querySelectorAll(".imports li").forEach((li) => {
     const imp = imports[Number(li.dataset.n)];
@@ -70,6 +73,7 @@ function wireImports(container, imports) {
   });
 }
 
+/** @param {ViewEdge} edge */
 export function openEdge(edge) {
   const body = openPanel(lineTitle(edge, short), lineHtml(edge, short));
   // A line drawn again while its panel is open keeps its mark, and stays drawn if quiet.
@@ -107,7 +111,7 @@ export async function openSource(module, line = null) {
   const body = openPanel(sourceTitle(source, short(module), line), sourceHtml(source, line, grammar, coloured(source.text, grammar)), true);
   select(`#graph g.node[data-id="${CSS.escape(module)}"]`);
   const imported = byLine(source.imports);
-  body.querySelectorAll(".gutter span.imp").forEach((span) => {
+  $$(".gutter span.imp", body).forEach((span) => {
     span.onclick = () => openSource(imported.get(Number(span.dataset.line))[0].imported);
   });
   if (line) scrollToLine(body, line);
@@ -119,7 +123,7 @@ export function openWarnings() {
     `<h2>Extraction warnings</h2><div class="sub">not resolved or followed by the analysis or the checker</div>`,
     warningsHtml(warnings),
   );
-  body.querySelectorAll(".imports li").forEach((li) => {
+  $$(".imports li", body).forEach((li) => {
     const w = warnings[Number(li.dataset.n)];
     li.onclick = () => openSource(w.module, w.line);
   });

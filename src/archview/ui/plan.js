@@ -4,6 +4,8 @@
 // carries it, and two tabs or two servers never see each other's. Pure functions; the
 // panel that edits it is planpanel.js.
 
+/** @import { View } from "./types" */
+
 export const emptyPlan = () => ({ component: [], import: [] });
 
 export const planSize = (plan) => (plan ? plan.component.length + plan.import.length : 0);
@@ -65,6 +67,7 @@ export function without(plan, kind, index) {
 }
 
 // Whether a view shows anything a plan adds or removes.
+/** @param {View} view */
 export function showsPlan(view) {
   return view.nodes.some((n) => n.planned)
     || view.edges.some((e) => e.planned || e.removing || e.imports.some((i) => i.planned || i.removing));

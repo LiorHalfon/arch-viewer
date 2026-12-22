@@ -3,6 +3,8 @@
 // (ADR 0012). Throughout, `page` holds `short`, which names a component, and `lists`, every
 // list of imports written so far: a list's data-p is its place there.
 
+/** @import { Import, Report, WorkspaceReport } from "../types" */
+
 import { importItems } from "./source.js";
 import { cycleText, esc, leadThere, plural } from "../text.js";
 
@@ -11,6 +13,7 @@ const NONE = '<p class="hint">No problems.</p>';
 
 // ---------- one problem ----------
 
+/** @param {Import[]} imports */
 function importList(imports, page) {
   if (!imports.length) return "";
   return `<ul class="imports" data-p="${page.lists.push(imports) - 1}">${importItems(imports.slice(0, SHOWN), true)}</ul>`;
@@ -47,14 +50,17 @@ function problemCard(problem, page) {
 
 // ---------- one report ----------
 
+/** @param {Report} report */
 const scopesOf = (report) => report.scopes || [];
 
+/** @param {Report} report */
 const failingIn = (report) => report.problems.filter((p) => p.fails).length
   + scopesOf(report).reduce((n, scope) => n + failingIn(scope), 0);
 
 const listed = (title, items) => (items.length ? `<h3>${title}</h3><ul class="links">${items.map((text) => `<li>${text}</li>`).join("")}</ul>` : "");
 
 // What fails first, then what is only reported; `empty` when there is neither.
+/** @param {Report} report */
 function section(report, empty, page) {
   const problems = [...report.problems.filter((p) => p.fails), ...report.problems.filter((p) => !p.fails)];
   return (problems.map((p) => problemCard(p, page)).join("") || empty)
@@ -62,14 +68,18 @@ function section(report, empty, page) {
     + listed("Warnings", report.warnings.map((w) => esc(w.message)));
 }
 
+/** @param {Report} report */
 const components = (report) => plural(report.components.length, "component");
 
+/** @param {Report} report */
 const scopeSections = (report, page) => scopesOf(report).map((scope) => `<h3 class="group">${esc(scope.project)}</h3><div class="sub">${esc(scope.rules)} · ${components(scope)}</div>${section(scope, NONE, page)}`).join("");
 
+/** @param {Report & { package: string }} report */
 const packageSection = (report, page) => `<h3 class="group">${esc(report.package)}</h3><div class="sub">${components(report)}</div>${section(report, NONE, page)}${scopeSections(report, page)}`;
 
 // ---------- the whole report ----------
 
+/** @param {Report} report */
 function projectHtml(report, page) {
   const empty = scopesOf(report).length ? "" : NONE;
   return { failing: failingIn(report), counted: components(report), body: section(report, empty, page) + scopeSections(report, page) };
@@ -86,9 +96,10 @@ function workspaceHtml({ between, packages }, page) {
 // The panel's title and body, and the lists of imports its rows come from. At a
 // workspace's top the report has the rules `between` packages; anywhere else it is one
 // project's. `rules` is the rules file's name.
+/** @param {Report | WorkspaceReport} report */
 export function rulesHtml(report, rules, short) {
   const page = { short, lists: [] };
-  const { failing, counted, body } = report.between ? workspaceHtml(report, page) : projectHtml(report, page);
+  const { failing, counted, body } = "between" in report ? workspaceHtml(report, page) : projectHtml(report, page);
   const title = `<h2>${failing ? plural(failing, "failing problem") : "Rules pass"}</h2><div class="sub">${esc(rules)} · ${counted}</div>`;
   return { title, body, lists: page.lists };
 }

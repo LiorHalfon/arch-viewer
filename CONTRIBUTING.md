@@ -18,7 +18,7 @@ TypeScript: 22.22+, 24.15+ or 26+.
 git clone https://github.com/LiorHalfon/arch-viewer && cd arch-viewer
 uv sync
 npm ci --prefix tests/fixtures/ts-sample   # once, for the TypeScript tests
-npm ci                                     # once, for ESLint and the viewer's tests
+npm ci                                     # once, for ESLint, tsc and the viewer's tests
 ```
 
 ## The checks a pull request has to pass
@@ -28,6 +28,7 @@ CI runs the same commands:
 ```bash
 uv run ruff format --check && uv run ruff check   # formatting and lint
 npm run lint:js                                   # ESLint on the viewer's JavaScript, zero warnings
+npm run typecheck:js                              # tsc on the viewer's JavaScript, from its JSDoc
 uv run mypy                                       # types
 uv run pytest --cov                               # tests, coverage at least 95%
 uv run scripts/crap.py                            # after the tests: no function over 8 CRAP

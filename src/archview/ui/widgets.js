@@ -1,5 +1,7 @@
 // The viewer's DOM widgets that sit on top of the diagram.
 
+/** @import { View, ViewEdge, ViewNode } from "./types" */
+
 import { chartSvg } from "./chart.js";
 import { legendRows } from "./colour.js";
 import { rank } from "./find.js";
@@ -11,11 +13,16 @@ import { esc, plural } from "./text.js";
 let card = null;
 
 // Beside the box, on the side with room for it (cardLeft).
+/**
+ * @param {ViewNode} node
+ * @param {View} view
+ */
 export function showCard(host, node, view, anchor, { drag = false } = {}) {
   place(host, cardHtml(node, view, drag), anchor);
 }
 
 // Beside the pointer, where it came onto the line.
+/** @param {ViewEdge} edge */
 export function showLineCard(host, edge, nameOf, at) {
   place(host, lineCardHtml(edge, nameOf), { left: at.x - 12, right: at.x + 4, top: at.y + 8 });
 }
@@ -72,6 +79,7 @@ const PLAIN_BOXES = `<div class="keys">
   <div><span class="sw sw-ext"></span>third-party</div>
 </div>`;
 
+/** @param {View} view */
 function classRows(view, scheme, picked) {
   const rows = legendRows(view, scheme).map((r) => `<button type="button" class="item${r.count ? "" : " zero"}" data-key="${esc(r.key)}" aria-pressed="${r.key === picked}">`
     + `<span class="sw" style="background:var(${r.token})"></span>`
@@ -84,6 +92,7 @@ function classRows(view, scheme, picked) {
   return `<div class="items">${rows}</div>${extra ? `<div class="keys">${extra}</div>` : ""}<div class="hint">Click a row to pick out that group.</div>`;
 }
 
+/** @param {View} view */
 export function legendHtml(view, scheme, { picked = null, explain = false } = {}) {
   const buttons = Object.entries(SCHEME_LABELS)
     .map(([key, label]) => `<button type="button" data-scheme="${key}" aria-pressed="${key === scheme}">${label}</button>`).join("");
@@ -93,6 +102,7 @@ export function legendHtml(view, scheme, { picked = null, explain = false } = {}
 }
 
 // While a view shows a plan (ADR 0025), what its purple and faded marks mean.
+/** @param {View} view */
 function planKeys(view) {
   const box = view.nodes.some((n) => n.planned);
   const planned = view.edges.filter((e) => e.planned || e.imports.some((i) => i.planned));
@@ -157,8 +167,14 @@ export function createFinder(host, { load, onPick }) {
     e.stopPropagation();
     keys[e.key]();
   };
-  list.onclick = (e) => { const li = e.target.closest("li[data-i]"); if (li) pick(Number(li.dataset.i)); };
-  document.addEventListener("pointerdown", (e) => { if (!box.hidden && !box.contains(e.target) && !e.target.closest("#find")) close(); });
+  list.onclick = (e) => {
+    const li = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest("li[data-i]"));
+    if (li) pick(Number(li.dataset.i));
+  };
+  document.addEventListener("pointerdown", (e) => {
+    const target = /** @type {Element} */ (e.target);
+    if (!box.hidden && !box.contains(target) && !target.closest("#find")) close();
+  });
 
   const open = async () => {
     box.hidden = false;
@@ -177,6 +193,7 @@ export function createFinder(host, { load, onPick }) {
 
 // ---------- metrics panel ----------
 
+/** @param {View} view */
 export function metricsText(view, threshold) {
   const count = (zone) => view.nodes.filter((n) => n.zone === zone).length;
   return `<p>Each dot is a box in this view: ${plural(count("pain"), "box", "boxes")} in the zone of pain, ${count("useless")} in the zone of uselessness, ${count("main_sequence")} near the main sequence. These are Robert C. Martin's package metrics; <code>archview metrics</code> prints the same numbers.</p>
@@ -193,6 +210,7 @@ export function metricsText(view, threshold) {
     <p class="more">The longer version, with examples, is <code>docs/metrics.md</code> in the archview repository. Wikipedia's <a href="https://en.wikipedia.org/wiki/Software_package_metrics" target="_blank" rel="noopener noreferrer">Software package metrics</a> page summarises Martin's definitions, which count classes where archview counts modules.</p>`;
 }
 
+/** @param {View} view */
 export function renderMetricsPanel(body, view, threshold, { onHoverBox, onClickBox }) {
   const { svg, dots } = chartSvg(view, threshold);
   body.innerHTML = `<div class="explain">${svg}
@@ -218,13 +236,21 @@ export function renderMetricsPanel(body, view, threshold, { onHoverBox, onClickB
   return { mark };
 }
 
+/**
+ * @param {HTMLElement} el
+ * @param {View} view
+ * @param {string} scheme
+ * @param {{ picked?: string | null, onScheme?: (scheme: string) => void,
+ *   onPick?: (row: ReturnType<typeof legendRows>[number]) => void, onExplain?: () => void }} [handlers]
+ */
 export function renderLegend(el, view, scheme, { picked = null, onScheme, onPick, onExplain } = {}) {
-  const open = el.querySelector("details.lines")?.open;
+  const lines = () => /** @type {HTMLDetailsElement | null} */ (el.querySelector("details.lines"));
+  const open = lines()?.open;
   el.innerHTML = legendHtml(view, scheme, { picked, explain: !!onExplain });
-  if (open) el.querySelector("details.lines").open = true;
-  el.querySelectorAll("[data-scheme]").forEach((b) => { b.onclick = () => onScheme(b.dataset.scheme); });
+  if (open) lines().open = true;
+  /** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll("[data-scheme]")).forEach((b) => { b.onclick = () => onScheme(b.dataset.scheme); });
   const rows = legendRows(view, scheme);
-  el.querySelectorAll("[data-key]").forEach((b) => { b.onclick = () => onPick(rows.find((r) => r.key === b.dataset.key)); });
-  const about = el.querySelector(".about");
+  /** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll("[data-key]")).forEach((b) => { b.onclick = () => onPick(rows.find((r) => r.key === b.dataset.key)); });
+  const about = /** @type {HTMLElement | null} */ (el.querySelector(".about"));
   if (about) about.onclick = () => onExplain();
 }
