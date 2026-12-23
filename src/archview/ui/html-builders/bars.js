@@ -2,12 +2,15 @@
 // notes under the diagram. `scoped` is true inside one package of a workspace, where the
 // project's own counts still cover the whole workspace (ADR 0012) and have to say so.
 
-/** @import { View, Warning } from "../types" */
+/** @import { ProjectSummary, View, Warning } from "../types" */
 
 import { switchText, switchTitle } from "../lines.js";
 import { cycleNote, esc, plural, warningSummary } from "../text.js";
 
-/** @param {Warning[]} warnings */
+/**
+ * @param {Warning[]} warnings
+ * @param {boolean} scoped
+ */
 function warningsButton(warnings, scoped) {
   const title = `Imports the analysis could not resolve or follow${scoped ? " - workspace-wide, not just this package" : ""}`;
   return `<button class="link" id="show-warnings" title="${esc(title)}">⚠ ${scoped ? "workspace: " : ""}${warningSummary(warnings)}</button>`;
@@ -15,7 +18,10 @@ function warningsButton(warnings, scoped) {
 
 // After the count of dependencies, in a view that hides some, the button that shows them or
 // hides them again: `every` line is shown.
-/** @param {View} view */
+/**
+ * @param {View} view
+ * @param {boolean} every
+ */
 function linesButton(view, every) {
   const switched = switchText(view, every);
   return switched ? `, <button class="link plain" id="show-lines" title="${switchTitle(every)}">${switched}</button>` : "";
@@ -24,6 +30,8 @@ function linesButton(view, every) {
 /**
  * @param {View} view
  * @param {Warning[]} warnings
+ * @param {boolean} scoped
+ * @param {boolean} every
  */
 export function statsHtml(view, warnings, scoped, every) {
   const violations = view.edges.filter((e) => e.violation).length;
@@ -37,6 +45,10 @@ export function statsHtml(view, warnings, scoped, every) {
 }
 
 // The Rules button's label and tooltip, and whether it is red.
+/**
+ * @param {ProjectSummary} project
+ * @param {boolean} scoped
+ */
 export function rulesLabel(project, scoped) {
   const { rules, rules_error: error, failing } = project;
   const prefix = scoped ? "Workspace rules" : "Rules";
@@ -50,7 +62,12 @@ export function rulesLabel(project, scoped) {
 
 // A section for the pinned focus, one for the hidden lines when `strip` says what to put in
 // it (lines.js's stripText), and one for the cycles at this level, or "".
-/** @param {View} view */
+/**
+ * @param {{ label: string } | null} sticky
+ * @param {View} view
+ * @param {(id: string) => string} short
+ * @param {{ words: string, button: string } | null | false} strip
+ */
 export function notesHtml(sticky, view, short, strip) {
   const focus = sticky ? `<section class="focus-bar">Focus: <strong>${esc(sticky.label)}</strong> <button id="clear-focus">Clear</button></section>` : "";
   const lines = strip ? `<section class="lines-bar"><span id="strip-lines">${strip.words}</span> <button id="strip-switch">${strip.button}</button></section>` : "";

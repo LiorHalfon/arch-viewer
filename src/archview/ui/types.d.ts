@@ -231,8 +231,36 @@ export interface Snapshot {
   answers: Record<string, unknown>;
 }
 
-/** What Graphviz's `json` format gives; layout.js reads it. */
-export type GraphvizJSON = Record<string, any>;
+/**
+ * The part of Graphviz's `json` format that layout.js reads: the drawing's bounding box,
+ * its boxes and clusters, and its lines. Every number in it is text.
+ */
+export interface GraphvizJSON {
+  bb: string;
+  objects?: GraphvizObject[];
+  edges?: GraphvizEdge[];
+}
+
+/**
+ * A box, with its centre in points and its size in inches, or a subgraph, with its frame
+ * when Graphviz drew one and the `_gvid`s of its boxes.
+ */
+export interface GraphvizObject {
+  _gvid: number;
+  name: string;
+  pos?: string;
+  width?: string;
+  height?: string;
+  bb?: string;
+  nodes?: number[];
+}
+
+/** A line from the box with `_gvid` `tail` to the one with `head`, and its spline. */
+export interface GraphvizEdge {
+  tail: number;
+  head: number;
+  pos: string;
+}
 
 /** The part of @viz-js/viz (vendor/viz-global.js) the viewer uses. */
 export interface VizInstance {

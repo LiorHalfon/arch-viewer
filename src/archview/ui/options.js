@@ -8,11 +8,11 @@ import { panelWidth } from "./resize.js";
 import { $, state } from "./state.js";
 
 export function loadOptions() {
+  /** @type {Record<string, unknown>} */
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem("archview.options") || "{}") || {}; } catch { /* storage unavailable */ }
-  Object.assign(state.options, saved);
-  state.options.colour = schemeFromOptions(saved);
-  delete state.options.zones;  // before ADR 0017 this was a checkbox; schemeFromOptions reads it
+  const { colour, zones, ...kept } = saved;  // before ADR 0017 `zones` was a checkbox; schemeFromOptions reads it
+  Object.assign(state.options, kept, { colour: schemeFromOptions({ colour, zones }) });
 }
 
 export function paletteFromCss() {
@@ -26,6 +26,7 @@ export function saveOptions() {
 }
 
 export function applyOptions() {
+  /** @param {string} id */
   const input = (id) => /** @type {HTMLInputElement} */ ($(id));
   input("opt-tests").checked = state.options.tests;
   input("opt-externals").checked = state.options.externals;
@@ -42,6 +43,7 @@ export function applyOptions() {
 
 // The side panel's width, kept with the options; app.css holds it to the same bounds
 // when the window shrinks.
+/** @param {number} width */
 export function sizePanel(width) {
   state.options.panel = panelWidth(width, $("main").clientWidth);
   $("main").style.setProperty("--panel-w", `${state.options.panel}px`);

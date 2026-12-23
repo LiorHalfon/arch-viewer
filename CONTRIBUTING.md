@@ -28,7 +28,7 @@ CI runs the same commands:
 ```bash
 uv run ruff format --check && uv run ruff check   # formatting and lint
 npm run lint:js                                   # ESLint on the viewer's JavaScript, zero warnings
-npm run typecheck:js                              # tsc on the viewer's JavaScript, from its JSDoc
+npm run typecheck:js                              # tsc on the viewer's JavaScript, from its JSDoc, strict
 uv run mypy                                       # types
 uv run pytest --cov                               # tests, coverage at least 95%
 uv run scripts/crap.py                            # after the tests: no function over 8 CRAP

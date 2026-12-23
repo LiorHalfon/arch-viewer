@@ -68,7 +68,8 @@ the viewer is the SVG drawing (ADR 0017), which a framework would wrap, not repl
   cannot read a selector. Elsewhere a cast says which element the code expects, such as
   `/** @type {HTMLInputElement} */ ($("opt-tests"))`: 48 of them.
 - **Not strict yet.** With `strict` on, tsc reports 1,392 findings: 849 parameters with no
-  type and 224 values that may be null. Turning it on is its own piece of work.
+  type and 224 values that may be null. Turning it on is its own piece of work, done in
+  ADR 0044.
 - **No comment switches the check off.** `@ts-ignore`, `@ts-expect-error` and `@ts-nocheck`
   fail a test, as `eslint-disable` comments do under ADR 0028. A finding is fixed in the code
   or in the types.

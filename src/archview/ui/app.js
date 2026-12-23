@@ -20,6 +20,8 @@
 // Its modules and the rest (draw.js, paint.js, layout.js, colour.js, zoom.js, focus.js,
 // keys.js, text.js, ...) do not touch the page.
 
+/** @import { ProjectSummary } from "./types" */
+
 import { api, loadSnapshot } from "./api.js";
 import { bindBackground, clearFocus, onDiagram, redraw } from "./diagram.js";
 import { bindFinder, bindTreeToggle, drawTree, openFinder, toggleTree } from "./files.js";
@@ -31,11 +33,12 @@ import { bindPanel, closePanel, onSourceChange, openEdge, openSource } from "./p
 import { bindPlan } from "./planpanel.js";
 import { openAbout, openNode } from "./report.js";
 import { bindStage, bindZoomButtons, hand, toggleHelp } from "./stage.js";
-import { $, state } from "./state.js";
-import { esc } from "./text.js";
+import { $, projectSummary, state } from "./state.js";
+import { esc, messageOf } from "./text.js";
 import { bindButtons, bindMenuClosing, bindMenus, legend, notes, rulesButton } from "./toolbar.js";
 import { poll, reanalyze, show } from "./view.js";
 
+/** @type {Record<string, () => void>} */
 const ACTIONS = {
   close: () => {
     if (!$("keys-help").hidden) return toggleHelp(false);
@@ -56,7 +59,8 @@ const ACTIONS = {
 // Where a key lands (keys.js): a text field keeps every key, a control keeps Space.
 const TEXT = "input:not([type=checkbox], [type=radio], [type=button]), textarea, select, [contenteditable]";
 const CONTROL = "button, summary, a[href], input, [tabindex]";
-const focusOf = (el) => (el.matches?.(TEXT) ? "text" : el.matches?.(CONTROL) ? "control" : "page");
+/** @param {Partial<Element> | null} el the key's target: an element, or the window or the document */
+const focusOf = (el) => (el?.matches?.(TEXT) ? "text" : el?.matches?.(CONTROL) ? "control" : "page");
 
 function bindKeys() {
   addEventListener("keydown", (e) => {
@@ -78,7 +82,8 @@ function bind() {
   bindStage();
   bindButtons({ onReanalyze: reanalyze });
   bindPanel();
-  bindMenus({ onFilter: () => show(state.root, state.package, { refit: true }) });
+  // Before the first view there is nothing to show again: it reads the filters as it loads.
+  bindMenus({ onFilter: () => { if (state.root) show(state.root, state.package, { refit: true }); } });
   bindBackground();
   bindMenuClosing();
   bindHash();
@@ -102,12 +107,12 @@ async function start() {
   });
   try {
     state.snapshot = await loadSnapshot();
-    [state.viz, state.project] = await Promise.all([Viz.instance(), api("/api/project")]);
+    [state.viz, state.project] = await Promise.all([Viz.instance(), /** @type {Promise<ProjectSummary>} */ (api("/api/project"))]);
   } catch (error) {
-    $("graph").innerHTML = `<p class="hint">Could not start: ${esc(error.message)}</p>`;
+    $("graph").innerHTML = `<p class="hint">Could not start: ${esc(messageOf(error))}</p>`;
     return;
   }
-  state.isWorkspace = !!state.project.workspace;
+  state.isWorkspace = !!projectSummary().workspace;
   rulesButton();
   if (state.snapshot) {
     $("reanalyze").hidden = true;
@@ -115,7 +120,7 @@ async function start() {
     $("about").hidden = !state.snapshot.about;
     $("about").classList.add("hint");
   }
-  if (state.project.watching) poll();
+  if (projectSummary().watching) poll();
   // The note opens before the first view, so that view is fitted beside it.
   if (state.snapshot?.about && !narrow) openAbout();
   const place = here();

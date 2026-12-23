@@ -69,7 +69,8 @@ Read in this order:
 
 - Python 3.12+, `uv` for envs/locking, `pytest`, `ruff` (format + lint), type hints in modern style (`str | None`).
 - The viewer's JavaScript: plain ES modules, ESLint's recommended rules with no `eslint-disable` comments (ADR 0028),
-  and type-checked by tsc from JSDoc against the server's types in `ui/types.d.ts`, with no `@ts-ignore` (ADR 0043).
+  and type-checked by tsc from JSDoc against the server's types in `ui/types.d.ts`, with no `@ts-ignore` (ADR 0043),
+  in strict mode with no `any` (ADR 0044).
 - Layout: `src/archview/{extract,model,rules,render,server,ui,cli.py}`; `tests/` with fixture projects under `tests/fixtures/` and golden JSON outputs.
 - No function over 8 CRAP, in Python or JavaScript, and no exception without a reason
   (ADRs 0038, 0041). The viewer's page modules are tested on the real page, in jsdom.
@@ -112,7 +113,7 @@ uv run pytest --cov && uv run scripts/crap.py     # CRAP per function, at most 8
 npm ci                                             # once, for the three below
 node --test "tests/ui/**/*.test.mjs"              # the viewer's JS tests alone (pytest runs them too)
 npm run lint:js                                    # ESLint on the viewer's JS, zero warnings (ADR 0028)
-npm run typecheck:js                               # tsc on the viewer's JS, builds nothing (ADR 0043)
+npm run typecheck:js                               # tsc on the viewer's JS, strict, builds nothing (ADRs 0043, 0044)
 UPDATE_GOLDEN=1 uv run pytest                      # accept new golden files, then read the diff
 (cd video && npm run render)                       # render the video and the README's GIF into video/out/
 (cd video && npm run publish-gif -- --dry-run)     # show what publishing that GIF would push; drop --dry-run to publish

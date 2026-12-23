@@ -1,7 +1,9 @@
 // The HTML of one box's details in the side panel, and of the table of every box's
 // metrics.
 
-/** @import { ViewEdge, ViewNode } from "../types" */
+/** @import { ViewEdge, ViewNode, Zone } from "../types" */
+
+/** @typedef {"name" | "fan_in" | "fan_out" | "instability" | "abstractness" | "distance" | "zone"} Column */
 
 import { esc, num, plural, ZONE_NAMES } from "../text.js";
 
@@ -15,12 +17,17 @@ const linkMarks = (edge) => [
 ].filter(Boolean).join("");
 
 // `pick` gives the box at the other end of a line.
-/** @param {ViewEdge[]} edges */
+/**
+ * @param {ViewEdge[]} edges
+ * @param {(edge: ViewEdge) => string} pick
+ * @param {(id: string) => string} short
+ */
 function linkList(edges, pick, short) {
   if (!edges.length) return '<p class="hint">none</p>';
   return `<ul class="links">${edges.map((e) => `<li data-s="${esc(e.source)}" data-t="${esc(e.target)}">${esc(short(pick(e)))} <span class="n">(${e.count})</span>${linkMarks(e)}</li>`).join("")}</ul>`;
 }
 
+/** @param {{ zone: Zone }} node */
 function zoneHtml({ zone }) {
   const name = ZONE_NAMES[zone];
   return zone === "pain" || zone === "useless" ? `<span class="zone zone-${zone}">${name}</span>` : name;
@@ -64,6 +71,7 @@ export function boxTitle(node) {
 /**
  * @param {ViewNode} node
  * @param {ViewEdge[]} edges
+ * @param {(id: string) => string} short
  */
 export function boxHtml(node, edges, short) {
   const incoming = edges.filter((e) => e.target === node.id);
@@ -82,16 +90,21 @@ export function boxHtml(node, edges, short) {
 
 // ---------- the metrics table ----------
 
+/** @type {[Column, string][]} */
 const COLUMNS = [
   ["name", "Box"], ["fan_in", "In"], ["fan_out", "Out"], ["instability", "I"], ["abstractness", "A"], ["distance", "D"], ["zone", "Zone"],
 ];
 
 // By the column `key`, boxes without a value last when `descending`, then by name.
-/** @param {ViewNode[]} nodes */
+/**
+ * @param {ViewNode[]} nodes
+ * @param {Column} key
+ * @param {boolean} descending
+ */
 function sortedBoxes(nodes, key, descending) {
   return [...nodes].sort((a, b) => {
     const x = a[key] ?? -1, y = b[key] ?? -1;
-    const order = typeof x === "string" ? x.localeCompare(y) : x - y;
+    const order = typeof x === "string" ? x.localeCompare(String(y)) : x - Number(y);
     return (descending ? -order : order) || a.name.localeCompare(b.name);
   });
 }
@@ -102,10 +115,15 @@ const metricsRow = (node) => `<tr data-id="${esc(node.id)}">
         <td>${num(node.instability)}</td><td>${num(node.abstractness)}</td><td>${num(node.distance)}</td>
         <td><span class="zone zone-${node.zone}">${ZONE_NAMES[node.zone]}</span></td></tr>`;
 
+/** @param {string} root */
 export const tableTitle = (root) => `<h2>Metrics</h2><div class="sub">${esc(root)} · I = instability, A = abstractness, D = |A + I − 1| · <button class="link" data-explain>What do these mean?</button></div>`;
 
 // Every box but the third-party ones, which have no metrics.
-/** @param {ViewNode[]} nodes */
+/**
+ * @param {ViewNode[]} nodes
+ * @param {Column} sortKey
+ * @param {boolean} descending
+ */
 export function metricsTable(nodes, sortKey, descending) {
   const arrow = descending ? " ▾" : " ▴";
   const heads = COLUMNS.map(([key, label]) => `<th data-k="${key}">${label}${key === sortKey ? arrow : ""}</th>`).join("");
