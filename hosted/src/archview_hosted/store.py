@@ -1,5 +1,6 @@
 """Saved maps and counts on disk: `<owner>/<name>/repo.json` and one gzipped map per package."""
 
+import contextlib
 import json
 import logging
 import os
@@ -69,6 +70,7 @@ class Store:
             folder = self._folder(saved.repo)
             folder.mkdir(parents=True, exist_ok=True)
             _write(folder / _file_name(saved.package), data)
+            self._delete_move(folder / _MOVED)  # a repo lives here, so the name leads nowhere
             info = self._read(saved.repo) or _fresh(saved.repo)
             info["owner"], info["name"] = saved.repo.owner, saved.repo.name
             key = saved.package.lower()
@@ -117,31 +119,43 @@ class Store:
             self._write_info(repo, info)
 
     def rename(self, old: Repo, new: Repo) -> None:
-        """GitHub moved the repo: keep its maps and counts under the new name, and remember
-        where the old name leads."""
+        """GitHub moved the repo: keep its maps and counts under the new name."""
         with self._lock:
             info = self._read(old)
-            if info is not None:
-                if old.key != new.key:
-                    self._move(old, new)
-                info["owner"], info["name"] = new.owner, new.name
-                self._write_info(new, info)
+            if info is None:
+                return
+            if old.key != new.key and not info["packages"] and self._read(new):
+                self._remove_folder(self._folder(old))  # nothing worth replacing the new one for
+                return
+            info["owner"], info["name"] = new.owner, new.name
+            self._write_info(old, info)  # before the move: if the disk is full, nothing moved
             if old.key != new.key:
-                self._point(old, new)
+                self._move(old, new)
+
+    def point(self, old: Repo, new: Repo) -> None:
+        """Remember for a day that `old` leads to `new`. A disk that will not write only means
+        that the old name is asked for again."""
+        if old.key == new.key:
+            return
+        with self._lock, contextlib.suppress(OSError):
+            self._forget_moves()
+            self._delete_move(self._folder(new) / _MOVED)  # it moved back: no loop
+            folder = self._folder(old)
+            folder.mkdir(parents=True, exist_ok=True)
+            data = {"owner": new.owner, "name": new.name, "at": self._clock()}
+            _write(folder / _MOVED, json.dumps(data, sort_keys=True).encode())
 
     def moved(self, repo: Repo) -> Repo | None:
         """Where an old name led, if GitHub said so within a day. Not for longer: someone
         may have made a new repo at the old name since."""
-        data = _load(self._folder(repo) / _MOVED)
-        try:
-            fresh = 0 <= self._clock() - data["at"] <= _DAY
-            return parse_repo(data["owner"], data["name"]) if fresh else None
-        except (TypeError, KeyError):
-            return None
+        target = self._leads_to(self._folder(repo) / _MOVED)
+        return target if target is not None and target.key != repo.key else None
 
     def drop(self, repo: Repo) -> None:
+        """Forget a repo GitHub no longer shows. It may be private now, so its name goes too."""
         with self._lock:
             self._remove_folder(self._folder(repo))
+            self._forget_moves(repo)
 
     def summary(self) -> dict[str, Any]:
         with self._lock:
@@ -181,21 +195,42 @@ class Store:
         files = sorted(self._root.glob("*/*/repo.json"))
         return [info for info in map(_info, files) if info]
 
-    def _point(self, old: Repo, new: Repo) -> None:
-        """Only the newest move counts, so a repo that moves back makes no loop."""
-        target = self._folder(new)
-        (target / _MOVED).unlink(missing_ok=True)
-        self._remove_folder(target, only_if_empty=True)
-        folder = self._folder(old)
-        folder.mkdir(parents=True, exist_ok=True)
-        data = {"owner": new.owner, "name": new.name, "at": self._clock()}
-        _write(folder / _MOVED, json.dumps(data, sort_keys=True).encode())
+    def _leads_to(self, file: Path) -> Repo | None:
+        data = _load(file)
+        try:
+            fresh = 0 <= self._clock() - data["at"] <= _DAY
+            return parse_repo(data["owner"], data["name"]) if fresh else None
+        except (TypeError, KeyError, AttributeError, OverflowError):  # not what we wrote
+            return None
+
+    def _forget_moves(self, gone: Repo | None = None) -> None:
+        """Delete the old names past their day, and those that lead to `gone`, by any steps."""
+        moves = {}
+        for file in sorted(self._root.glob(f"*/*/{_MOVED}")):
+            target = self._leads_to(file)
+            if target is None:
+                self._delete_move(file)
+            else:
+                moves[file] = target.key
+        names = [gone.key] if gone else []
+        for name in names:  # it grows: an old name may itself be where an older one leads
+            for file in [file for file, key in moves.items() if key == name]:
+                del moves[file]
+                self._delete_move(file)
+                names.append(f"{file.parent.parent.name}/{file.parent.name}")
+
+    def _delete_move(self, file: Path) -> None:
+        with contextlib.suppress(OSError):
+            file.unlink(missing_ok=True)
+            self._remove_folder(file.parent, only_if_empty=True)
+            self._remove_folder(file.parent.parent, only_if_empty=True)
 
     def _move(self, old: Repo, new: Repo) -> None:
         target = self._folder(new)
         self._remove_folder(target)
         target.parent.mkdir(parents=True, exist_ok=True)
         os.replace(self._folder(old), target)
+        self._delete_move(target / _MOVED)
         self._remove_folder(self._folder(old).parent, only_if_empty=True)
 
     def _remove_folder(self, folder: Path, only_if_empty: bool = False) -> None:

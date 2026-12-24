@@ -59,6 +59,7 @@ class Drawer:
             log.exception("a job failed")  # the NoMap that replaces it carries no trace
             raise NoMap("failed", commit=facts.commit) from error
         self._store.count(facts.repo, "map")
+        self._store.point(ask.repo, facts.repo)  # only now: before, a reload joins this job
         return saved
 
     def _facts(self, ask: Ask) -> Facts:

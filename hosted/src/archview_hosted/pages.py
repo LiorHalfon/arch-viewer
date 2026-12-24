@@ -71,6 +71,7 @@ def _install() -> str:
 def _private() -> str:
     return (
         f'<p class="install">Run archview locally on private code: <code>{_e(INSTALL)}</code></p>'
+        '<p class="muted">Nothing leaves your machine.</p>'
     )
 
 

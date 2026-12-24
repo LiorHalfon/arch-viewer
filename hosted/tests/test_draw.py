@@ -297,8 +297,24 @@ def test_a_renamed_repo_keeps_its_map_under_the_new_name(site, store):
 
 def test_the_first_visit_by_an_old_name_remembers_the_new_one(site, store):
     site.full_name = "new/name"
-    run(make(site, store), Repo("old", "name"))
-    assert store.moved(Repo("old", "name")) == Repo("new", "name")
+    old, new = Repo("old", "name"), Repo("new", "name")
+    while_drawing = []
+
+    def say(step, files):
+        while_drawing.append(store.moved(old))
+
+    make(site, store)(Ask(old, None), say)
+
+    assert set(while_drawing) == {None}  # until there is a map, a reload joins the same job
+    assert store.moved(old) == new
+
+
+def test_a_renamed_repo_with_no_map_is_not_remembered(site, store):
+    site.full_name = "new/name"
+    site.files, site.language = {"main.go": "package main"}, "Go"
+    with pytest.raises(NoMap):
+        run(make(site, store), Repo("old", "name"))
+    assert store.moved(Repo("old", "name")) is None
 
 
 def test_a_go_repo_is_language(site, store, caplog):

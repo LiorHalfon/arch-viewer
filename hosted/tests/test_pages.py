@@ -323,6 +323,11 @@ def test_outside_values_are_escaped_on_every_no_map_page() -> None:
         parse(text)
 
 
+def test_a_repo_that_may_be_private_hears_that_nothing_leaves_the_machine() -> None:
+    text = make().no_map(REPO, NoMap("not_found"))
+    assert "Nothing leaves your machine." in text
+
+
 def test_no_map_page_is_a_whole_page() -> None:
     text = make().no_map_page(REPO, NoMap("blocked"))
     assert text.startswith("<!doctype html>")

@@ -336,7 +336,7 @@ def test_other_spelling_redirects_without_a_package(site: Site):
 
 def test_an_old_name_goes_to_the_new_one_and_starts_no_job(site: Site):
     new = Repo("Kludex", "uvicorn")
-    site.store.rename(UVICORN, new)
+    site.store.point(UVICORN, new)
     site.save(new)
 
     plain = site.client.get("/encode/uvicorn", follow_redirects=False)
@@ -348,7 +348,7 @@ def test_an_old_name_goes_to_the_new_one_and_starts_no_job(site: Site):
 
 
 def test_a_new_repo_at_an_old_name_shows_its_own_map(site: Site):
-    site.store.rename(UVICORN, Repo("Kludex", "uvicorn"))
+    site.store.point(UVICORN, Repo("Kludex", "uvicorn"))
     site.save(UVICORN)
 
     assert site.client.get("/encode/uvicorn", follow_redirects=False).status_code == 200
@@ -357,7 +357,7 @@ def test_a_new_repo_at_an_old_name_shows_its_own_map(site: Site):
 def test_an_old_name_of_a_blocked_repo_shows_no_map(tmp_path: Path):
     site = Site(tmp_path, blocked=["kludex/uvicorn"])
     new = Repo("Kludex", "uvicorn")
-    site.store.rename(UVICORN, new)
+    site.store.point(UVICORN, new)
     site.save(new)
 
     assert site.client.get("/encode/uvicorn").status_code == 403

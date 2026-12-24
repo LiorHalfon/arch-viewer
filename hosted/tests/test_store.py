@@ -124,7 +124,7 @@ def test_rename_to_another_name_and_back_in_case(tmp_path: Path, store: Store):
     assert found is not None
     assert found.repo == new
     assert store.path(found).read_bytes() == b"x"
-    assert names(tmp_path / "encode" / "uvicorn") == ["moved.json"]
+    assert not (tmp_path / "encode" / "uvicorn").exists()
     store.rename(new, Repo("ENCODE", "Starlette"))
     again = store.find(Ask(new, None))
     assert again is not None
@@ -147,7 +147,7 @@ DAY = 86_400
 def test_an_old_name_is_remembered_for_a_day(tmp_path: Path):
     clock = Fixed(1_000.0)
     store = Store(tmp_path, clock=clock)
-    store.rename(OLD, NEW)  # the first visit already used the old name: there is no map yet
+    store.point(OLD, NEW)
 
     assert store.moved(Repo("old", "NAME")) == NEW
     assert Store(tmp_path, clock=clock).moved(OLD) == NEW
@@ -158,26 +158,45 @@ def test_an_old_name_is_remembered_for_a_day(tmp_path: Path):
     assert store.moved(OLD) is None
 
 
-def test_a_changed_letter_case_is_not_a_move(store: Store):
-    store.rename(REPO, Repo("ENCODE", "uvicorn"))
+def test_a_changed_letter_case_is_not_a_move(tmp_path: Path, store: Store):
+    store.point(REPO, Repo("ENCODE", "uvicorn"))
     assert store.moved(REPO) is None
+    assert names(tmp_path) == []
 
 
 def test_a_name_that_moves_back_makes_no_loop(store: Store):
-    store.put(saved(repo=OLD), b"x", default=True)
-    store.rename(OLD, NEW)
-    store.rename(NEW, OLD)
-    assert store.moved(NEW) == OLD
-    assert store.moved(OLD) is None
-    store.rename(OLD, NEW)  # and with no map to carry along
-    store.drop(NEW)
-    store.rename(NEW, OLD)
+    store.point(OLD, NEW)
+    store.point(NEW, OLD)
     assert (store.moved(NEW), store.moved(OLD)) == (OLD, None)
 
 
-def test_dropping_an_old_name_forgets_where_it_went(store: Store):
-    store.rename(OLD, NEW)
-    store.drop(OLD)
+def test_dropping_a_repo_removes_every_name_that_leads_to_it(tmp_path: Path, store: Store):
+    """It may be private now, so its name must not stay on the disk."""
+    oldest, other = Repo("Oldest", "Name"), Repo("Other", "Name")
+    store.put(saved(repo=NEW), b"x", default=True)
+    store.point(oldest, OLD)
+    store.point(OLD, NEW)
+    store.point(other, REPO)
+
+    store.drop(NEW)
+
+    assert (store.moved(oldest), store.moved(OLD)) == (None, None)
+    assert store.moved(other) == REPO
+    assert names(tmp_path) == ["other", "other/name", "other/name/moved.json"]
+
+
+def test_an_old_name_past_its_day_is_deleted_at_the_next_move(tmp_path: Path):
+    clock = Fixed(1_000.0)
+    store = Store(tmp_path, clock=clock)
+    store.point(OLD, NEW)
+    clock.now += DAY + 1
+    store.point(Repo("a", "b"), Repo("c", "d"))
+    assert names(tmp_path) == ["a", "a/b", "a/b/moved.json"]
+
+
+def test_a_map_saved_at_an_old_name_ends_the_move(store: Store):
+    store.point(OLD, NEW)
+    store.put(saved(repo=OLD), b"x", default=True)
     assert store.moved(OLD) is None
 
 
@@ -188,20 +207,62 @@ def test_dropping_an_old_name_forgets_where_it_went(store: Store):
         "[]",
         "{}",
         '{"owner": 1, "name": "x", "at": 100}',
+        '{"owner": "new", "name": 1, "at": 100}',
+        '{"owner": "new", "name": null, "at": 100}',
         '{"owner": "//evil.example", "name": "x", "at": 100}',
+        '{"owner": "Old", "name": "name", "at": 100}',
         '{"owner": "new", "name": "x", "at": "100"}',
         '{"owner": "new", "name": "x", "at": 9e9}',
+        '{"owner": "new", "name": "x", "at": 1' + "0" * 400 + "}",
     ],
 )
 def test_a_damaged_move_is_no_move(tmp_path: Path, store: Store, text: str):
-    store.rename(OLD, NEW)
+    store.point(OLD, NEW)
     (tmp_path / "old" / "name" / "moved.json").write_text(text)
+    assert store.moved(OLD) is None
+    store.drop(NEW)
     assert store.moved(OLD) is None
 
 
 def test_an_old_name_is_not_counted_as_a_repo(store: Store):
-    store.rename(OLD, NEW)
+    store.point(OLD, NEW)
     assert store.summary()["repos"] == 0
+
+
+def test_a_move_that_cannot_be_written_is_only_forgotten(store: Store, monkeypatch):
+    monkeypatch.setattr("archview_hosted.store._write", _full)
+    store.point(OLD, NEW)
+    assert store.moved(OLD) is None
+
+
+def _full(path: Path, data: bytes) -> None:
+    raise OSError(28, "No space left on device")
+
+
+def test_a_full_disk_during_a_rename_leaves_no_folder_with_the_wrong_name(
+    store: Store, monkeypatch
+):
+    store.put(saved(repo=OLD), b"x", default=True)
+    with monkeypatch.context() as patch:
+        patch.setattr("archview_hosted.store._write", _full)
+        with pytest.raises(OSError):
+            store.rename(OLD, NEW)
+
+    found = store.find(Ask(OLD, None))
+    assert found is not None and found.repo == OLD
+    assert store.find(Ask(NEW, None)) is None
+
+
+def test_an_old_record_with_no_map_does_not_replace_a_map(store: Store):
+    store.put(saved(repo=NEW), b"x", default=True)
+    store.opened(OLD)  # a page that opened just as the repo was renamed
+
+    store.rename(OLD, NEW)
+
+    found = store.find(Ask(NEW, None))
+    assert found is not None
+    assert store.path(found).read_bytes() == b"x"
+    assert store.summary()["repos"] == 1
 
 
 def test_rename_over_an_existing_repo(store: Store):
