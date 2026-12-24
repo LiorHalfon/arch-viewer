@@ -7,7 +7,6 @@
 //
 // Each shape names the Python that builds it.
 
-export type Language = "python" | "typescript";
 export type Kind = "package" | "module" | "external";
 export type Zone = "main_sequence" | "pain" | "useless" | "isolated" | "external";
 
@@ -58,7 +57,7 @@ export interface PlanSummary {
 export interface ProjectSummary {
   project: string;
   repo: string;
-  language: Language | null;
+  language: string | null;
   separator: string | null;
   rules: string | null;
   rules_error: string | null;
@@ -134,7 +133,7 @@ export interface View {
   dot: string;
   project: string;
   separator: string;
-  language: Language | null;
+  language: string | null;
   threshold: number;
 }
 

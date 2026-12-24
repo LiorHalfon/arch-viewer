@@ -32,6 +32,7 @@ from typing import Any
 
 from archview.model.graph import Import, Kind, Model, Node
 from archview.model.index import index_of
+from archview.model.language import LANGUAGES, Language
 from archview.model.names import ancestors, parent, stripped_source_root, within
 from archview.model.view import View, ViewEdge
 
@@ -298,28 +299,35 @@ def _future_file(model: Model, node_id: str, kind: Kind) -> str | None:
     """The file a planned component will have, next to the code it goes in, so the
     rules count it as a component as they will once it is built. None when the code
     gives no place to put it."""
-    if model.language == "typescript":
-        return None if kind == "package" else _future_typescript_file(model, node_id)
+    language = LANGUAGES[model.language]
+    if not language.module_suffix:
+        return None if kind == "package" else _file_of_path_id(model, node_id)
     code = index_of(model).nodes
     # the closest package the code has: the project at least, since the plan's checks
     # put every component below it
     base = next(a for a in reversed(ancestors(node_id, model.separator)) if a in code)
-    folder = _python_folder(model, code[base])
+    folder = _folder(model, code[base], language.package_file)
     if folder is None:
         return None
     path = posixpath.join(folder, *node_id[len(base) + 1 :].split(model.separator))
-    return posixpath.join(path, "__init__.py") if kind == "package" else path + ".py"
+    return path + language.module_suffix if kind == "module" else _package_file(path, language)
 
 
-def _future_typescript_file(model: Model, node_id: str) -> str | None:
+def _package_file(folder: str, language: Language) -> str | None:
+    """The file that is the package in `folder`; None where a folder has none of its own."""
+    return posixpath.join(folder, language.package_file) if language.package_file else None
+
+
+def _file_of_path_id(model: Model, node_id: str) -> str | None:
+    """The file of an id that is a path, extension and all."""
     root = stripped_source_root(model)
     below = node_id[len(model.project) + 1 :]
     return None if root is None else posixpath.join(root, below)
 
 
-def _python_folder(model: Model, package: Node) -> str | None:
-    """The folder of a Python package: where its `__init__.py` or its modules are."""
-    if package.file and package.file.endswith("__init__.py"):
+def _folder(model: Model, package: Node, package_file: str | None) -> str | None:
+    """The folder of a package: where its own file, if it has one, or its modules are."""
+    if package.file and posixpath.basename(package.file) == package_file:
         return posixpath.dirname(package.file)
     child = next((n for n in model.nodes if n.parent == package.id and n.file), None)
     return posixpath.dirname(child.file) if child and child.file else None

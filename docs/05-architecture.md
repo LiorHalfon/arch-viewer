@@ -7,6 +7,8 @@ How archview is built. It follows Bob's advice (43:52): don't port his Clojure t
 ```
 archview/
   extract/
+    extractor.py     # what an extractor is: takes a Source, returns an Extraction (ADR 0047)
+    registry.py      # which extractor reads which language
     discover.py      # which top-level packages a Python repo has, and which one a folder is in (ADR 0034)
     import_graph.py  # the only caller of grimp: tells it where each package is, words its errors
     readable.py      # leaves out the files grimp cannot read, with a stand-in for their package (ADR 0034)
@@ -17,6 +19,7 @@ archview/
     errors.py        # ExtractionError: one sentence about code that cannot be read
   model/
     graph.py         # language-agnostic: a tree of nodes plus the imports between them
+    language.py      # what archview knows about each language, as plain data (ADR 0047)
     index.py         # where things are in a model, built once, so a view reads only its own package
     view.py          # aggregation for one root: boxes, counted edges, layers, cycles
     cycles.py        # SCCs, cycle listing
@@ -56,7 +59,7 @@ archview/
     draw.js, paint.js, layout.js, lines.js, colour.js, zoom.js, focus.js, keys.js, text.js, ...  # no DOM either
 ```
 
-Rules of the house: `extract` is the only language-aware package; `model` and `rules` know nothing about Python or TypeScript; `cli`/`server`/`ui` are presentation. The repo commits its own `archview.toml` and `archview check` runs in its CI — the tool must pass its own checker (requirement N8).
+Rules of the house: only `extract` reads code, one extractor per language; what else differs between languages is data in `model/language.py`, and the rest of the code asks it for a fact instead of asking which language it is (ADR 0047, which also has the steps for adding a language and the few places that still name one); `cli`/`server`/`ui` are presentation. The repo commits its own `archview.toml` and `archview check` runs in its CI — the tool must pass its own checker (requirement N8).
 
 ## 2. Key technical choices
 

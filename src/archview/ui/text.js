@@ -98,8 +98,12 @@ export function warningSummary(warnings) {
 export const ZONE_NAMES = { main_sequence: "main sequence", pain: "zone of pain", useless: "zone of uselessness", isolated: "no dependencies", external: "third-party" };
 
 /** @type {Record<string, string>} */
-const GRAMMARS = { ts: "typescript", tsx: "typescript", mts: "typescript", cts: "typescript", js: "javascript", jsx: "javascript", mjs: "javascript", cjs: "javascript" };
+const GRAMMARS = { py: "python", pyi: "python", ts: "typescript", tsx: "typescript", mts: "typescript", cts: "typescript", js: "javascript", jsx: "javascript", mjs: "javascript", cjs: "javascript" };
 
-// The highlight.js grammar a file's extension asks for; Python unless it names another.
+// The highlight.js grammar for a file: the one its extension stands for, or the extension
+// itself, which highlight.js knows for most languages (go, java, rs, rb). Python without a file.
 /** @param {string | null | undefined} file */
-export const grammarName = (file) => GRAMMARS[lastPart(String(file || ""), ".").toLowerCase()] || "python";
+export function grammarName(file) {
+  const extension = lastPart(String(file || "py"), ".").toLowerCase();
+  return GRAMMARS[extension] || extension;
+}

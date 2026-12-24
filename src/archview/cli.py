@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 from archview.model.cycles import describe_cycle
 from archview.model.filter import without_tests
 from archview.model.graph import ExtractionWarning, Model
+from archview.model.language import LANGUAGES, markers
 from archview.model.metrics import Metrics
 from archview.model.plan import PlanError, apply_plan, load_plan
 from archview.model.query import (
@@ -668,9 +669,8 @@ def _common(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--package", help="top-level package (default: the only one found)")
     parser.add_argument("--config", type=Path, help=f"rules file (default: ./{RULES_FILE})")
-    parser.add_argument(
-        "--language", choices=["python", "typescript"], help="default: typescript if tsconfig.json"
-    )
+    marked = ", ".join(f"{name} if {marker}" for name, marker in markers().items())
+    parser.add_argument("--language", choices=list(LANGUAGES), help=f"default: {marked}")
     parser.add_argument("--tsconfig", help="tsconfig to read, relative to the repo")
 
 

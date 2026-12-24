@@ -1,8 +1,19 @@
 """The TypeScript extractor's Python half: compiler facts turned into the model (ADR 0010)."""
 
+import json
+
 import pytest
 
-from archview.extract.typescript import Target, build_model, classify, find_source_root
+from archview.extract import typescript
+from archview.extract.errors import ExtractionError
+from archview.extract.extractor import Source
+from archview.extract.typescript import (
+    Target,
+    build_model,
+    classify,
+    find_source_root,
+    read_typescript,
+)
 
 
 def fact(specifier, resolved=None, line=1, **flags):
@@ -212,3 +223,38 @@ def test_the_definition_counts_come_from_the_facts():
         "p/order.ts": (1, 4),
         "p/types.ts": (1, 1),
     }
+
+
+@pytest.fixture
+def widget(tmp_path, monkeypatch):
+    """A TypeScript project in the folder `widget`, its compiler's answer made up."""
+    monkeypatch.setattr(typescript, "read_facts", lambda repo, tsconfig: facts(("a.ts", [])))
+    repo = tmp_path / "widget"
+    repo.mkdir()
+    (repo / "tsconfig.json").write_text("{}")
+    return repo
+
+
+def test_a_project_is_known_by_its_npm_name_with_and_without_the_scope(widget):
+    (widget / "package.json").write_text(json.dumps({"name": "@acme/core"}))
+
+    found = read_typescript(Source(widget))
+    assert found.model.project == "core"
+    assert found.known_as == {"@acme/core", "core"}
+
+    asked = read_typescript(Source(widget, package="mine"))
+    assert (asked.model.project, asked.known_as) == ("mine", {"@acme/core", "core"})
+
+
+@pytest.mark.parametrize("text", [None, "{not valid json", "[]", '{"name": ""}'])
+def test_a_project_with_no_npm_name_is_named_after_its_folder(widget, text):
+    if text is not None:
+        (widget / "package.json").write_text(text)
+
+    found = read_typescript(Source(widget))
+    assert (found.model.project, found.known_as) == ("widget", frozenset())
+
+
+def test_a_typescript_project_has_one_source_root(widget):
+    with pytest.raises(ExtractionError, match="has one source root; source_roots lists 2"):
+        read_typescript(Source(widget, source_roots=("src", "lib")))

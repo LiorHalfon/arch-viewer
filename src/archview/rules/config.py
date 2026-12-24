@@ -6,16 +6,15 @@ checks the rules does not depend on how they are written down.
 
 from __future__ import annotations
 
-import sys
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from itertools import chain, product
 
 from archview.model.graph import Import
+from archview.model.language import DEFAULT, LANGUAGES
 
 ALL = "all"
 ALL_COMPONENTS = "*"
-STDLIB = sys.stdlib_module_names | {"__future__"}
 
 
 class ConfigError(Exception):
@@ -147,15 +146,16 @@ def grants(
     )
 
 
-def checks_stdlib(language: str | None, tsconfig: str | None) -> bool:
-    """TypeScript builtins are not stdlib-checked (see the design spec): a declared
-    `tsconfig` or `language = "typescript"` mean names like "queue" are npm packages,
-    not the Python stdlib module of the same name."""
-    return language != "typescript" and tsconfig is None
+def stdlib_names(language: str | None, tsconfig: str | None) -> frozenset[str]:
+    """The standard library's names, which no rule can name. A declared `tsconfig` means
+    TypeScript, which has none: "queue" is then an npm package, not Python's module."""
+    if tsconfig is not None:
+        return frozenset()
+    return LANGUAGES[language or DEFAULT.name].stdlib
 
 
-def reject_stdlib(name: str, where: str, prefix: str = "") -> None:
-    if name.split(".")[0] in STDLIB:
+def reject_stdlib(name: str, stdlib: frozenset[str], where: str, prefix: str = "") -> None:
+    if name.split(".")[0] in stdlib:
         raise ConfigError(
             f"{prefix}[{where}] names {name!r}, a stdlib module: stdlib imports are not "
             "analysed, so the rule could never fire"
