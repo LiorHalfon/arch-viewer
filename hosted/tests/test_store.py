@@ -124,12 +124,84 @@ def test_rename_to_another_name_and_back_in_case(tmp_path: Path, store: Store):
     assert found is not None
     assert found.repo == new
     assert store.path(found).read_bytes() == b"x"
-    assert not (tmp_path / "encode" / "uvicorn").exists()
+    assert names(tmp_path / "encode" / "uvicorn") == ["moved.json"]
     store.rename(new, Repo("ENCODE", "Starlette"))
     again = store.find(Ask(new, None))
     assert again is not None
     assert again.repo == Repo("ENCODE", "Starlette")
     store.rename(Repo("no", "such"), Repo("no", "one"))
+
+
+class Fixed:
+    def __init__(self, now: float) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+
+OLD, NEW = Repo("Old", "Name"), Repo("New", "Name")
+DAY = 86_400
+
+
+def test_an_old_name_is_remembered_for_a_day(tmp_path: Path):
+    clock = Fixed(1_000.0)
+    store = Store(tmp_path, clock=clock)
+    store.rename(OLD, NEW)  # the first visit already used the old name: there is no map yet
+
+    assert store.moved(Repo("old", "NAME")) == NEW
+    assert Store(tmp_path, clock=clock).moved(OLD) == NEW
+    assert store.moved(NEW) is None
+    clock.now += DAY
+    assert store.moved(OLD) == NEW
+    clock.now += 1  # someone may own the old name by now: ask GitHub again
+    assert store.moved(OLD) is None
+
+
+def test_a_changed_letter_case_is_not_a_move(store: Store):
+    store.rename(REPO, Repo("ENCODE", "uvicorn"))
+    assert store.moved(REPO) is None
+
+
+def test_a_name_that_moves_back_makes_no_loop(store: Store):
+    store.put(saved(repo=OLD), b"x", default=True)
+    store.rename(OLD, NEW)
+    store.rename(NEW, OLD)
+    assert store.moved(NEW) == OLD
+    assert store.moved(OLD) is None
+    store.rename(OLD, NEW)  # and with no map to carry along
+    store.drop(NEW)
+    store.rename(NEW, OLD)
+    assert (store.moved(NEW), store.moved(OLD)) == (OLD, None)
+
+
+def test_dropping_an_old_name_forgets_where_it_went(store: Store):
+    store.rename(OLD, NEW)
+    store.drop(OLD)
+    assert store.moved(OLD) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "{",
+        "[]",
+        "{}",
+        '{"owner": 1, "name": "x", "at": 100}',
+        '{"owner": "//evil.example", "name": "x", "at": 100}',
+        '{"owner": "new", "name": "x", "at": "100"}',
+        '{"owner": "new", "name": "x", "at": 9e9}',
+    ],
+)
+def test_a_damaged_move_is_no_move(tmp_path: Path, store: Store, text: str):
+    store.rename(OLD, NEW)
+    (tmp_path / "old" / "name" / "moved.json").write_text(text)
+    assert store.moved(OLD) is None
+
+
+def test_an_old_name_is_not_counted_as_a_repo(store: Store):
+    store.rename(OLD, NEW)
+    assert store.summary()["repos"] == 0
 
 
 def test_rename_over_an_existing_repo(store: Store):

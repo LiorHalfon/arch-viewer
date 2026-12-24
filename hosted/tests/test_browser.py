@@ -235,3 +235,17 @@ def test_the_policy_watch_reports_a_violation(context: BrowserContext, service: 
     )
 
     assert any(text.startswith("POLICY VIOLATION") for text in seen)
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_a_repo_with_no_map_gets_one_plain_answer(page: Page, service: str, scheme):
+    page.emulate_media(color_scheme=scheme)
+    page.goto(f"{service}/nobody/nothing")
+    message = page.locator("#waiting-message")
+    expect(message).to_contain_text("GitHub has no public repo called nobody/nothing.")
+
+    assert page.locator("h1:visible").all_inner_texts() == ["nobody/nothing"]
+    assert page.locator("#steps").is_hidden()
+    assert page.locator("code:visible", has_text="uvx arch-viewer .").count() == 1
+    colour = "e => getComputedStyle(e).color"
+    assert message.evaluate(colour) == page.locator("body").evaluate(colour)

@@ -30,7 +30,7 @@ N3 said "no hosted viewer". The tool stays local. The service is a separate prog
 
 - **Host: Railway.** One Docker image, built from the top of the repo (`hosted/Dockerfile`), one service, one disk, a hard spending limit. No database and no queue: the jobs are threads in the one process, and only the bake runs in a process of its own. The address is a setting, `HOSTED_ADDRESS`.
 
-- **Privacy.** No cookies, accounts or third-party analytics. Per repo it stores the number of opens, the last open and the last outcome. A repo's owner can ask for it to be hidden: the names on `blocked.txt` show a "not shown" page. A repo that turns private or is deleted loses its maps at the next check.
+- **Privacy.** No cookies, accounts or third-party analytics. Per repo it stores the number of opens, the last open and the last outcome. When GitHub has renamed a repo, the old name leads to the new one for a day, and then GitHub is asked again. A repo's owner can ask for it to be hidden: the names on `blocked.txt` show a "not shown" page. A repo that turns private or is deleted loses its maps at the next check.
 
 - **Captions say what a map shows.** They never score or rank a repo.
 

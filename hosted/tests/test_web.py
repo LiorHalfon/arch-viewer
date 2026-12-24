@@ -334,6 +334,36 @@ def test_other_spelling_redirects_without_a_package(site: Site):
     assert response.headers["location"] == "/encode/uvicorn"
 
 
+def test_an_old_name_goes_to_the_new_one_and_starts_no_job(site: Site):
+    new = Repo("Kludex", "uvicorn")
+    site.store.rename(UVICORN, new)
+    site.save(new)
+
+    plain = site.client.get("/encode/uvicorn", follow_redirects=False)
+    package = site.client.get("/encode/uvicorn?package=src/pkg", follow_redirects=False)
+
+    assert (plain.status_code, plain.headers["location"]) == (302, "/Kludex/uvicorn")
+    assert package.headers["location"] == "/Kludex/uvicorn?package=src/pkg"
+    assert site.drawer.calls == []
+
+
+def test_a_new_repo_at_an_old_name_shows_its_own_map(site: Site):
+    site.store.rename(UVICORN, Repo("Kludex", "uvicorn"))
+    site.save(UVICORN)
+
+    assert site.client.get("/encode/uvicorn", follow_redirects=False).status_code == 200
+
+
+def test_an_old_name_of_a_blocked_repo_shows_no_map(tmp_path: Path):
+    site = Site(tmp_path, blocked=["kludex/uvicorn"])
+    new = Repo("Kludex", "uvicorn")
+    site.store.rename(UVICORN, new)
+    site.save(new)
+
+    assert site.client.get("/encode/uvicorn").status_code == 403
+    assert site.client.get("/-/map/encode/uvicorn").status_code == 404
+
+
 def test_a_redirect_is_not_counted(site: Site):
     site.save(UVICORN)
     site.client.get("/Encode/Uvicorn", follow_redirects=False)

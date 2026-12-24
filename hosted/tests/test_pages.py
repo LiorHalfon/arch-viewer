@@ -130,6 +130,11 @@ def test_waiting_names_the_repo_and_works_without_scripts() -> None:
     parse(text)
 
 
+def test_the_message_of_the_waiting_page_is_not_styled_as_an_error() -> None:
+    text = make().waiting(Ask(REPO, None))
+    assert '<div id="waiting-message" role="status"></div>' in text
+
+
 def test_waiting_escapes_the_package() -> None:
     text = make().waiting(Ask(Repo("a", "b"), '"><b>x</b>'))
     assert "<b>x</b>" not in text

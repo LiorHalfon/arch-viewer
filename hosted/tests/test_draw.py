@@ -295,6 +295,12 @@ def test_a_renamed_repo_keeps_its_map_under_the_new_name(site, store):
     assert store.find(Ask(Repo("old", "name"), None)) is None
 
 
+def test_the_first_visit_by_an_old_name_remembers_the_new_one(site, store):
+    site.full_name = "new/name"
+    run(make(site, store), Repo("old", "name"))
+    assert store.moved(Repo("old", "name")) == Repo("new", "name")
+
+
 def test_a_go_repo_is_language(site, store, caplog):
     site.files, site.language = {"main.go": "package main"}, "Go"
     with (

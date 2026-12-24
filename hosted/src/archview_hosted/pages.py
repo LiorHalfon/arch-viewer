@@ -65,11 +65,13 @@ def _link(href: str, text: str) -> str:
 
 
 def _install() -> str:
-    return f"<p>Run archview on your own machine: <code>{_e(INSTALL)}</code></p>"
+    return f'<p class="install">Run archview on your own machine: <code>{_e(INSTALL)}</code></p>'
 
 
 def _private() -> str:
-    return f"<p>Run archview locally on private code: <code>{_e(INSTALL)}</code></p>"
+    return (
+        f'<p class="install">Run archview locally on private code: <code>{_e(INSTALL)}</code></p>'
+    )
 
 
 def _search(filled: str = "") -> str:
@@ -195,7 +197,7 @@ class Pages:
         body = (
             f'<div id="waiting" data-repo="{repo}" data-package="{package}">'
             f"<h1>Reading the imports of {repo}</h1>"
-            '<p class="message" id="waiting-message" role="status"></p>'
+            '<div id="waiting-message" role="status"></div>'
             '<ol class="steps" id="steps"><li>Found the repo</li><li>Downloaded</li>'
             "<li>Drawing</li></ol>"
             "<noscript><p>This page needs scripts to show its progress. "
@@ -273,8 +275,8 @@ def _footer() -> str:
     feedback = _issue("idea.yml", title="Feedback on the hosted viewer")
     return (
         '<footer class="site-footer">'
-        f"<p>Run archview on your own code: <code>{_e(INSTALL)}</code></p>"
-        '<p class="muted">The same view for private code. Nothing leaves your machine.</p>'
+        f'<div class="install"><p>Run archview on your own code: <code>{_e(INSTALL)}</code></p>'
+        '<p class="muted">The same view for private code. Nothing leaves your machine.</p></div>'
         f"<p>{_link(feedback, 'Send feedback')}</p></footer>"
     )
 

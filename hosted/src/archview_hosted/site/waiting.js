@@ -25,14 +25,23 @@ function showSteps(root, status) {
   });
 }
 
+// The page either waits, with its heading and steps, or shows an answer in their place.
+function setAnswered(root, answered) {
+  const { repo } = root.dataset;
+  root.querySelectorAll(":scope > h1, #steps").forEach((node) => { node.hidden = answered; });
+  root.ownerDocument.title = answered ? `${repo}: no map` : `Reading ${repo}`;
+}
+
 // The server's own words, which may hold a Retry button.
 function showMessage(root, env, html) {
+  setAnswered(root, true);
   const message = root.querySelector("#waiting-message");
   message.innerHTML = html;
   const retry = message.querySelector(".retry");
   if (!retry) return;
   retry.addEventListener("click", () => {
     message.textContent = "";
+    setAnswered(root, false);
     run(root, env);
   });
 }

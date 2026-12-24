@@ -131,11 +131,17 @@ class _Web:
             return self._refused(ask.repo)
         saved = self._store.find(ask)
         if saved is None:
-            return HTMLResponse(self._pages.waiting(ask))
+            return self._unsaved(ask)
         if str(saved.repo) != str(ask.repo):
             return RedirectResponse(_address(saved.repo, ask.package), status_code=302)
         self._store.opened(saved.repo)
         return HTMLResponse(self._pages.viewer(saved))
+
+    def _unsaved(self, ask: Ask) -> Response:
+        moved = self._store.moved(ask.repo)
+        if moved is not None:  # the new name's page has the map, and its own checks
+            return RedirectResponse(_address(moved, ask.package), status_code=302)
+        return HTMLResponse(self._pages.waiting(ask))
 
     def tail(self, owner: str, name: str, rest: str) -> Response:
         found = parse_repo(owner, name)

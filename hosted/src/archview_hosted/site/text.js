@@ -31,7 +31,7 @@ export const needsCheck = (checked, now) => now - checked > HOUR;
 // What the page says when the server refuses its request (a 403): asking again cannot help.
 export const REFUSED = {
   state: "none",
-  html: `<p>The server did not accept this page's request. <a href="/">Go to the home page</a> and open the repo from there.</p>`,
+  html: `<h1>This page could not ask for the map</h1><p>The server did not accept this page's request. <a href="/">Go to the home page</a> and open the repo from there.</p>`,
 };
 
 const TODO = { ready: "open", none: "show" };

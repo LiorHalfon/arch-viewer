@@ -12,12 +12,14 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
-from archview_hosted.names import Ask, Repo
+from archview_hosted.names import Ask, Repo, parse_repo
 
 log = logging.getLogger(__name__)
 
 FORMAT = 1
 _COUNTS = "counts.json"
+_MOVED = "moved.json"  # in the folder of a repo's old name: the new one, and when GitHub said so
+_DAY = 86_400.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,15 +117,27 @@ class Store:
             self._write_info(repo, info)
 
     def rename(self, old: Repo, new: Repo) -> None:
-        """GitHub moved the repo: keep its maps and counts under the new name."""
+        """GitHub moved the repo: keep its maps and counts under the new name, and remember
+        where the old name leads."""
         with self._lock:
             info = self._read(old)
-            if info is None:
-                return
+            if info is not None:
+                if old.key != new.key:
+                    self._move(old, new)
+                info["owner"], info["name"] = new.owner, new.name
+                self._write_info(new, info)
             if old.key != new.key:
-                self._move(old, new)
-            info["owner"], info["name"] = new.owner, new.name
-            self._write_info(new, info)
+                self._point(old, new)
+
+    def moved(self, repo: Repo) -> Repo | None:
+        """Where an old name led, if GitHub said so within a day. Not for longer: someone
+        may have made a new repo at the old name since."""
+        data = _load(self._folder(repo) / _MOVED)
+        try:
+            fresh = 0 <= self._clock() - data["at"] <= _DAY
+            return parse_repo(data["owner"], data["name"]) if fresh else None
+        except (TypeError, KeyError):
+            return None
 
     def drop(self, repo: Repo) -> None:
         with self._lock:
@@ -166,6 +180,16 @@ class Store:
     def _infos(self) -> list[dict[str, Any]]:
         files = sorted(self._root.glob("*/*/repo.json"))
         return [info for info in map(_info, files) if info]
+
+    def _point(self, old: Repo, new: Repo) -> None:
+        """Only the newest move counts, so a repo that moves back makes no loop."""
+        target = self._folder(new)
+        (target / _MOVED).unlink(missing_ok=True)
+        self._remove_folder(target, only_if_empty=True)
+        folder = self._folder(old)
+        folder.mkdir(parents=True, exist_ok=True)
+        data = {"owner": new.owner, "name": new.name, "at": self._clock()}
+        _write(folder / _MOVED, json.dumps(data, sort_keys=True).encode())
 
     def _move(self, old: Repo, new: Repo) -> None:
         target = self._folder(new)

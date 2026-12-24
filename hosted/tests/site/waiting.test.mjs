@@ -5,8 +5,10 @@ import { JSDOM } from "jsdom";
 
 import { run } from "../../src/archview_hosted/site/waiting.js";
 
-const PAGE = `<div id="waiting" data-repo="encode/uvicorn" data-package="">
-  <p id="waiting-message" role="status"></p>
+const PAGE = `<title>Reading encode/uvicorn</title>
+<div id="waiting" data-repo="encode/uvicorn" data-package="">
+  <h1>Reading the imports of encode/uvicorn</h1>
+  <div id="waiting-message" role="status"></div>
   <ol id="steps"><li>Found the repo</li><li>Downloaded</li><li>Drawing</li></ol></div>`;
 
 function setup(replies, { pkg = "", hash = "" } = {}) {
@@ -29,6 +31,9 @@ function setup(replies, { pkg = "", hash = "" } = {}) {
   };
   return { document, root, calls, gone, env };
 }
+
+const visible = (node) => !node.closest("[hidden]");
+const headings = (doc) => [...doc.querySelectorAll("h1")].filter(visible).map((h) => h.textContent);
 
 const json = (body, status = 200) => ({ status, body });
 
@@ -109,4 +114,22 @@ test("a refused request is said once, with no more asking", async () => {
   const message = document.getElementById("waiting-message");
   assert.match(message.textContent, /did not accept this page's request/);
   assert.equal(message.querySelector("a").getAttribute("href"), "/");
+  assert.deepEqual(headings(document), ["This page could not ask for the map"]);
+});
+
+test("an answer with no map takes the place of the heading and the steps, until Retry", async () => {
+  const { document, root, env } = setup([
+    json({ state: "none", html: '<h1>encode/uvicorn</h1><button type="button" class="retry">Retry</button>' }),
+    json({ state: "working", step: "found" }),
+    json({ state: "ready", address: "/a/b" }),
+  ]);
+  await run(root, env);
+  assert.deepEqual(headings(document), ["encode/uvicorn"]);
+  assert.equal(visible(document.getElementById("steps")), false);
+  assert.equal(document.title, "encode/uvicorn: no map");
+  document.querySelector(".retry").click();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(headings(document), ["Reading the imports of encode/uvicorn"]);
+  assert.equal(visible(document.getElementById("steps")), true);
+  assert.equal(document.title, "Reading encode/uvicorn");
 });
