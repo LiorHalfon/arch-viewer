@@ -29,7 +29,12 @@ The viewer's own help text and `docs/metrics.md` both said that the whole projec
 - **Ca and Ce count the modules outside in the whole project,** for a box at any level and
   for a component of any rules file. Third-party packages still do not count.
 - **Each box in a view carries `ca` and `ce`,** and the details panel says them next to the
-  instability: "imports 11 modules, imported by 10, in the whole project".
+  instability: "imports 11 modules, imported by 10, in the whole project". The metrics table
+  has them as its Ca and Ce columns, in place of the view's own "In" and "Out": those read
+  as if instability came from them, and it does not.
+- **A workspace's top level keeps "In" and "Out".** An import from one package into another
+  names the package, not always the module, so its modules cannot be counted, and packages
+  have no instability to explain.
 - **`fan_in`, `fan_out`, the lines and the roles stay about the view.** They describe what
   is on screen, and "entry point" still means that nothing here imports it.
 - **A nested rules file still judges only the imports between its own components.** The rest
@@ -63,6 +68,8 @@ them. It covers ADR 0045 too.
 >   components get a lower number.
 > - Instability now counts the whole project at every level. Inside a package, the viewer
 >   used to count only the boxes on screen, and a nested rules file only its own components.
+>   The viewer's metrics table shows the two counts it comes from, Ca and Ce, in place of "In"
+>   and "Out".
 >
 > **If you set `fail_on_zones`, `archview check` can fail where it passed before.** Run it
 > once after upgrading. For a component you accept as it is, add it to `ignore` under
