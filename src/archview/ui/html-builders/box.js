@@ -3,7 +3,8 @@
 
 /** @import { ViewEdge, ViewNode, Zone } from "../types" */
 
-/** @typedef {"name" | "fan_in" | "fan_out" | "instability" | "abstractness" | "distance" | "zone"} Column */
+/** @typedef {"ca" | "ce" | "fan_in" | "fan_out"} CountColumn */
+/** @typedef {"name" | CountColumn | "instability" | "abstractness" | "distance" | "zone"} Column */
 
 import { esc, num, plural, ZONE_NAMES } from "../text.js";
 
@@ -96,10 +97,19 @@ export function boxHtml(node, edges, short) {
 
 // ---------- the metrics table ----------
 
-/** @type {[Column, string][]} */
-const COLUMNS = [
-  ["name", "Box"], ["fan_in", "In"], ["fan_out", "Out"], ["instability", "I"], ["abstractness", "A"], ["distance", "D"], ["zone", "Zone"],
-];
+// Beside the instability are the two counts it is worked out from (ADR 0046).
+/** @typedef {{ columns: [CountColumn, string][], meaning: string }} Counts */
+/** @type {Counts} */
+const MODULES = {
+  columns: [["ca", "Ca"], ["ce", "Ce"]],
+  meaning: "I = Ce ÷ (Ca + Ce). Ca counts the modules that import a box, and Ce the modules it imports, in the whole project.",
+};
+// Between a workspace's packages there is no instability to work out, only imports.
+/** @type {Counts} */
+const IMPORTS = {
+  columns: [["fan_in", "In"], ["fan_out", "Out"]],
+  meaning: "In and Out count the imports from and to the other packages.",
+};
 
 // By the column `key`, boxes without a value last when `descending`, then by name.
 /**
@@ -115,9 +125,12 @@ function sortedBoxes(nodes, key, descending) {
   });
 }
 
-/** @param {ViewNode} node */
-const metricsRow = (node) => `<tr data-id="${esc(node.id)}">
-        <td>${esc(node.name)}${node.abstract ? ' <span class="badge abs">abs</span>' : ""}</td><td>${node.fan_in}</td><td>${node.fan_out}</td>
+/**
+ * @param {ViewNode} node
+ * @param {Counts} counts
+ */
+const metricsRow = (node, { columns }) => `<tr data-id="${esc(node.id)}">
+        <td>${esc(node.name)}${node.abstract ? ' <span class="badge abs">abs</span>' : ""}</td>${columns.map(([key]) => `<td>${node[key]}</td>`).join("")}
         <td>${num(node.instability)}</td><td>${num(node.abstractness)}</td><td>${num(node.distance)}</td>
         <td><span class="zone zone-${node.zone}">${ZONE_NAMES[node.zone]}</span></td></tr>`;
 
@@ -129,10 +142,14 @@ export const tableTitle = (root) => `<h2>Metrics</h2><div class="sub">${esc(root
  * @param {ViewNode[]} nodes
  * @param {Column} sortKey
  * @param {boolean} descending
+ * @param {boolean} [betweenPackages]
  */
-export function metricsTable(nodes, sortKey, descending) {
+export function metricsTable(nodes, sortKey, descending, betweenPackages = false) {
+  const counts = betweenPackages ? IMPORTS : MODULES;
+  /** @type {[Column, string][]} */
+  const columns = [["name", "Box"], ...counts.columns, ["instability", "I"], ["abstractness", "A"], ["distance", "D"], ["zone", "Zone"]];
   const arrow = descending ? " ▾" : " ▴";
-  const heads = COLUMNS.map(([key, label]) => `<th data-k="${key}">${label}${key === sortKey ? arrow : ""}</th>`).join("");
-  const rows = sortedBoxes(nodes.filter((n) => n.kind !== "external"), sortKey, descending).map(metricsRow).join("");
-  return `<table class="metrics"><thead><tr>${heads}</tr></thead><tbody>${rows}</tbody></table>`;
+  const heads = columns.map(([key, label]) => `<th data-k="${key}">${label}${key === sortKey ? arrow : ""}</th>`).join("");
+  const rows = sortedBoxes(nodes.filter((n) => n.kind !== "external"), sortKey, descending).map((n) => metricsRow(n, counts)).join("");
+  return `<table class="metrics"><thead><tr>${heads}</tr></thead><tbody>${rows}</tbody></table><p class="hint">${counts.meaning}</p>`;
 }
