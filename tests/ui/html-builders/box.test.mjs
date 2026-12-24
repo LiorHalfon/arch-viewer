@@ -32,6 +32,13 @@ test("a zone to look at is marked, and a third-party box has no metrics", () => 
   assert.match(boxTitle({ ...api, in_cycle: true }), /<h2>api .*abstract.*cycle.*<\/h2><div class="sub">core\.api</);
 });
 
+test("instability says what it was counted from, over the whole project", () => {
+  const panel = (fields) => boxHtml({ ...core, ...fields }, edges, short);
+  assert.match(panel({ instability: 0.524, ca: 10, ce: 11 }), /<dt>Instability I<\/dt><dd>0\.52 <span class="hint">imports 11 modules, imported by 10, in the whole project<\/span><\/dd>/);
+  assert.match(panel({ instability: 1, ca: 0, ce: 1 }), /imports 1 module, imported by 0,/);
+  assert.match(panel({ instability: null }), /<dt>Instability I<\/dt><dd>–<\/dd>/);
+});
+
 const order = (html) => [...html.matchAll(/<tr data-id="(.*?)"/g)].map((m) => m[1]);
 
 test("the table sorts by a column either way, then by name, and leaves third-party boxes out", () => {

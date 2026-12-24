@@ -84,6 +84,8 @@ export interface ViewNode {
   in_cycle: boolean;
   fan_in: number;
   fan_out: number;
+  ca: number;
+  ce: number;
   abstract: boolean;
   abstractness: number;
   instability: number | null;

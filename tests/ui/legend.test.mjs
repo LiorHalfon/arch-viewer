@@ -46,6 +46,12 @@ test("the metrics panel cites the Wikipedia page in a new tab", () => {
   assert.ok(html.includes("docs/metrics.md"));
 });
 
+test("the metrics panel says abstractness counts public classes, interfaces and functions", () => {
+  const html = metricsText(sampleView(), 0.3);
+  assert.ok(html.includes("public classes, interfaces and functions"));
+  assert.ok(!html.includes("One such class is enough"));
+});
+
 test("the metrics panel says the zone of pain asks a question", () => {
   const html = metricsText(sampleView(), 0.3);
   assert.ok(html.includes("does this code change often?"));

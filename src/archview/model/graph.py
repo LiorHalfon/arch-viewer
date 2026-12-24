@@ -15,22 +15,32 @@ Kind = Literal["package", "module", "external"]
 Pair = tuple[str, str]
 
 
+def all_abstract(abstractions: int, definitions: int) -> bool:
+    """Whether a module or a box counts as abstract: it defines something, and nothing in
+    it is concrete."""
+    return 0 < definitions == abstractions
+
+
 @dataclass(frozen=True, slots=True)
 class Node:
     """One package or module, or an external package squashed into one node.
 
-    `parent` is None for the project root and for externals. `abstract` means the
-    module defines an abstraction for other code to depend on (A9). `bare` means the
-    file only marks a package or re-exports names, as most `__init__.py` files do, so
-    abstractness leaves it out (ADR 0032).
+    `parent` is None for the project root and for externals. `definitions` counts the
+    public classes, interfaces and functions in the file, and `abstractions` how many of
+    them are interfaces or abstract classes (A9, ADR 0045).
     """
 
     id: str
     parent: str | None
     kind: Kind
     file: str | None = None
-    abstract: bool = False
-    bare: bool = False
+    definitions: int = 0
+    abstractions: int = 0
+
+    @property
+    def abstract(self) -> bool:
+        """Everything it defines is an abstraction for other code to depend on."""
+        return all_abstract(self.abstractions, self.definitions)
 
 
 @dataclass(frozen=True, slots=True)

@@ -57,7 +57,13 @@ def test_a_multi_line_import_is_found_by_its_first_line():
     assert f.flags(3) == {"lazy"}
 
 
-def test_protocols_and_abcs_make_a_module_abstract():
+def counts(source: str) -> tuple[int, int]:
+    """How many public definitions are abstract, and how many there are."""
+    f = facts(source)
+    return f.abstractions, f.definitions
+
+
+def test_a_protocol_or_an_abc_is_an_abstract_definition():
     for source in (
         "from typing import Protocol\nclass Port(Protocol):\n    def get(self): ...\n",
         "import typing\nclass Port(typing.Protocol[T]):\n    pass\n",
@@ -65,28 +71,91 @@ def test_protocols_and_abcs_make_a_module_abstract():
         "import abc\nclass Base(metaclass=abc.ABCMeta):\n    pass\n",
         "from abc import abstractmethod\nclass Base:\n    @abstractmethod\n    def run(s): ...\n",
     ):
-        assert scan(source).abstract, source
+        assert counts(source) == (1, 1), source
 
 
-def test_a_plain_module_is_not_abstract():
-    assert not facts("class Order:\n    amount: int\n").abstract
+def test_classes_and_functions_count_next_to_the_interface_they_share_a_file_with():
+    assert counts("""
+        from typing import Protocol
+        class Port(Protocol):
+            def get(self): ...
+        class Adapter(Port):
+            def get(self): ...
+        def make(): ...
+        async def fetch(): ...
+    """) == (1, 4)
 
 
-def test_knows_whether_a_file_defines_a_class_or_a_function():
-    for source in (
-        "class Order: ...\n",
-        "def price(): ...\n",
-        "async def fetch(): ...\n",
-        "try:\n    import x\nexcept ImportError:\n    def x(): ...\n",
-    ):
-        assert scan(source).defines, source
+def test_private_names_do_not_count():
+    assert counts("""
+        from typing import Protocol
+        class _Port(Protocol): ...
+        class Order: ...
+        def _helper(): ...
+        def __getattr__(name): ...
+    """) == (0, 1)
+
+
+def test_methods_and_nested_definitions_do_not_count():
+    assert counts("""
+        from abc import ABC
+        class Order:
+            class Line(ABC): ...
+            def total(self): ...
+        def price():
+            class Local(ABC): ...
+            def inner(): ...
+    """) == (0, 2)
+
+
+def test_constants_and_reexports_do_not_count():
     for source in (
         "",
         '"""Only a docstring."""\n',
+        "FRONT = 'front'\nTIMEOUT: int = 3\n",
         "from a.b import C\n\n__all__ = ['C']\n",
         "try:\n    from a import b\nexcept ImportError:\n    b = None\n",
     ):
-        assert not scan(source).defines, source
+        assert counts(source) == (0, 0), source
+
+
+def test_a_definition_under_a_condition_counts_and_its_alternatives_count_once():
+    assert counts("""
+        import sys
+        if sys.version_info > (3, 13):
+            def load(): ...
+        elif sys.platform == "win32":
+            def load(): ...
+        else:
+            def load(): ...
+        try:
+            import x
+        except ImportError:
+            class X: ...
+        with quiet():
+            def shown(): ...
+    """) == (0, 3)
+
+
+def test_overloads_are_one_function():
+    assert counts("""
+        from typing import overload
+        @overload
+        def get(x: int) -> int: ...
+        @overload
+        def get(x: str) -> str: ...
+        def get(x): return x
+    """) == (0, 1)
+
+
+def test_a_name_is_abstract_only_when_all_its_definitions_are():
+    assert counts("""
+        from typing import TYPE_CHECKING, Protocol
+        if TYPE_CHECKING:
+            class Port(Protocol): ...
+        else:
+            class Port: ...
+    """) == (0, 1)
 
 
 def test_reports_dynamic_imports_with_their_literal_target():
@@ -110,8 +179,7 @@ def test_reports_dynamic_imports_with_their_literal_target():
 def test_unparseable_source_yields_no_facts():
     f = scan("def broken(:\n")
 
-    assert (f.abstract, f.dynamic, f.flags(1)) == (False, (), set())
-    assert f.defines  # unknown, so it is not taken for an empty file
+    assert (f.definitions, f.abstractions, f.dynamic, f.flags(1)) == (0, 0, (), set())
 
 
 def test_a_very_long_expression_is_read():

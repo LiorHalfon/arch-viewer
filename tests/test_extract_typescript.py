@@ -21,11 +21,12 @@ def fact(specifier, resolved=None, line=1, **flags):
 
 
 def facts(*files):
-    """`files`: (path, imports) or (path, imports, abstract)."""
+    """`files`: (path, imports) or (path, imports, (abstract, all) definitions)."""
     return {
         "files": [
-            {"file": f[0], "imports": list(f[1]), "abstract": f[2] if len(f) > 2 else False}
+            {"file": f[0], "imports": list(f[1]), "abstractions": abstract, "definitions": total}
             for f in files
+            for abstract, total in [f[2] if len(f) > 2 else (0, 0)]
         ]
     }
 
@@ -204,10 +205,10 @@ def test_dynamic_and_unresolved_imports_become_warnings():
     assert m.imports == ()
 
 
-def test_abstract_comes_from_the_facts():
-    m = build_model(facts(("types.ts", [], True), ("order.ts", [])), "p")
+def test_the_definition_counts_come_from_the_facts():
+    m = build_model(facts(("types.ts", [], (1, 1)), ("order.ts", [], (1, 4))), "p")
 
-    assert {n.id: n.abstract for n in m.nodes if n.file} == {
-        "p/order.ts": False,
-        "p/types.ts": True,
+    assert {n.id: (n.abstractions, n.definitions) for n in m.nodes if n.file} == {
+        "p/order.ts": (1, 4),
+        "p/types.ts": (1, 1),
     }

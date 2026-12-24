@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from archview.model.graph import Import, Node
 from archview.model.view import build_view, tangled_packages
-from tests.builders import model, model_with_external
+from tests.builders import defining, model, model_with_external
 
 
 def test_aggregates_imports_between_children_of_the_root_into_one_counted_edge():
@@ -144,7 +144,7 @@ def test_computes_instability_abstractness_distance_and_zone_per_node():
         ("pkg.api.views", "pkg.domain.ports"),
         ("pkg.infra.db", "pkg.domain.ports"),
     )
-    m = replace(m, nodes=tuple(replace(n, abstract=n.id == "pkg.domain.ports") for n in m.nodes))
+    m = defining(m, ports=(1, 1), order=(0, 1))
 
     view = build_view(m, "pkg")
 
@@ -156,30 +156,118 @@ def test_computes_instability_abstractness_distance_and_zone_per_node():
     }
 
 
-def test_a_bare_init_counts_as_a_module_but_not_towards_abstractness():
-    m = model(("pkg.core.a", "pkg.ports.store"), ("pkg.core.b", "pkg.ports.store"))
-    bare = replace(
-        m,
-        nodes=tuple(
-            replace(n, file="pkg/ports/__init__.py", bare=True)
-            if n.id == "pkg.ports"
-            else replace(n, abstract=n.id == "pkg.ports.store")
-            for n in m.nodes
-        ),
+def box(view, name):
+    return next(n for n in view.nodes if n.name == name)
+
+
+def test_instability_counts_the_whole_project_not_only_the_boxes_in_view():
+    m = model(
+        ("pkg.api.routes", "pkg.core.a"),
+        ("pkg.api.views", "pkg.core.a"),
+        ("pkg.core.b", "pkg.core.a"),
+        ("pkg.core.a", "pkg.db.store"),
     )
 
-    ports = next(n for n in build_view(bare, "pkg").nodes if n.name == "ports")
+    a = box(build_view(m, "pkg.core"), "a")
+
+    assert (a.ca, a.ce, a.instability) == (3, 1, 0.25)
+    assert (a.fan_in, a.fan_out) == (1, 0)  # the lines on screen are still this view's
+
+
+def test_a_box_that_only_code_outside_the_view_imports_is_not_isolated():
+    m = model(("pkg.api.routes", "pkg.core.a"), ("pkg.api.routes", "pkg.core.b"))
+
+    a = box(build_view(m, "pkg.core"), "a")
+
+    assert (a.fan_in, a.instability, a.zone) == (0, 0.0, "pain")
+
+
+def test_imports_inside_a_box_do_not_count_towards_its_instability():
+    m = model(
+        ("pkg.core.sub.x", "pkg.core.sub.y"),
+        ("pkg.api.routes", "pkg.core.sub"),
+        ("pkg.api.routes", "pkg.core.sub.y"),
+        ("pkg.core.sub.y", "pkg.db.store"),
+    )
+
+    sub = box(build_view(m, "pkg.core"), "sub")
+
+    assert (sub.ca, sub.ce) == (1, 1)  # one module imports it, though in two places
+
+
+def test_third_party_imports_do_not_count_towards_instability():
+    llm = box(build_view(model_with_external(), "shop", externals=True), "llm")
+
+    assert (llm.ca, llm.ce, llm.instability) == (1, 0, 0.0)
+
+
+def test_a_folded_root_counts_only_the_imports_of_its_own_modules():
+    m = model(
+        ("pkg.api.routes", "pkg.core"),
+        ("pkg.api.routes", "pkg.core.own"),
+        ("pkg.api.views", "pkg.core.sub.x"),
+        ("pkg.core.own", "pkg.core.sub.x"),
+        ("pkg.core.sub.x", "pkg.db.store"),
+    )
+
+    core = box(build_view(m, "pkg.core", fold=True), "core")
+
+    assert (core.ca, core.ce) == (1, 1)
+
+
+def test_abstractness_counts_the_definitions_in_a_box_not_its_modules():
+    m = model(("pkg.core.a", "pkg.domain.ports"), ("pkg.core.a", "pkg.domain.rules"))
+    m = defining(m, ports=(1, 1), rules=(0, 3))
+
+    domain = next(n for n in build_view(m, "pkg").nodes if n.name == "domain")
+
+    assert (domain.abstractness, domain.abstract) == (0.25, False)
+
+
+def test_one_interface_among_concrete_code_does_not_make_a_module_abstract():
+    m = defining(model(("pkg.service", "pkg.regenerator")), regenerator=(1, 4))
+
+    view = build_view(m, "pkg")
+
+    regenerator = next(n for n in view.nodes if n.name == "regenerator")
+    assert (regenerator.abstractness, regenerator.abstract) == (0.25, False)
+
+
+def test_an_edge_to_a_module_that_offers_an_interface_is_to_an_abstraction():
+    """A port often shares its file with the error it raises or the row it returns."""
+    m = defining(model(("pkg.payments", "pkg.gateway")), gateway=(1, 2))
+
+    assert [e.abstract for e in build_view(m, "pkg").edges] == [True]
+
+
+def test_a_module_that_defines_nothing_counts_as_a_module_but_not_towards_abstractness():
+    m = model(("pkg.core.a", "pkg.ports.store"), ("pkg.core.b", "pkg.ports.store"))
+    m = replace(
+        m,
+        nodes=tuple(
+            replace(n, file="pkg/ports/__init__.py") if n.id == "pkg.ports" else n for n in m.nodes
+        ),
+    )
+    m = defining(m, store=(1, 1))
+
+    ports = next(n for n in build_view(m, "pkg").nodes if n.name == "ports")
 
     assert (ports.abstractness, ports.distance, ports.zone) == (1.0, 0.0, "main_sequence")
-    assert ports.abstract  # every module that holds code is
+    assert ports.abstract  # everything it defines is
     assert ports.module_count == 2
+
+
+def test_a_box_that_defines_nothing_is_not_abstract():
+    view = build_view(model(("pkg.api", "pkg.settings")), "pkg")
+
+    assert [(n.abstractness, n.abstract) for n in view.nodes] == [(0.0, False), (0.0, False)]
+    assert [e.abstract for e in view.edges] == [False]
 
 
 def test_marks_edges_to_abstractions_and_edges_only_for_type_checkers():
     m = model(("pkg.api.routes", "pkg.domain.ports"), ("pkg.api.routes", "pkg.infra.db"))
     m = replace(
-        m,
-        nodes=tuple(replace(n, abstract=n.id == "pkg.domain.ports") for n in m.nodes),
+        defining(m, ports=(1, 1)),
         imports=tuple(replace(i, type_checking=i.imported == "pkg.infra.db") for i in m.imports),
     )
 

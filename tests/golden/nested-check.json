@@ -83,18 +83,18 @@
       "metrics": {
         "pricing": {
           "ca": 1,
-          "ce": 0,
-          "instability": 0.0,
+          "ce": 1,
+          "instability": 0.5,
           "abstractness": 0.0,
-          "distance": 1.0,
+          "distance": 0.5,
           "zone": "pain"
         },
         "print": {
-          "ca": 0,
-          "ce": 2,
-          "instability": 1.0,
+          "ca": 1,
+          "ce": 3,
+          "instability": 0.75,
           "abstractness": 0.0,
-          "distance": 0.0,
+          "distance": 0.25,
           "zone": "main_sequence"
         },
         "users": {

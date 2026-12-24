@@ -5,7 +5,7 @@ from dataclasses import replace
 from archview.model.view import View, ViewEdge, ViewNode, build_view
 from archview.render.dot import to_dot, to_layout_dot
 from archview.render.mermaid import to_mermaid
-from tests.builders import model
+from tests.builders import defining, model
 
 
 def test_puts_the_nodes_of_one_layer_on_the_same_rank():
@@ -159,8 +159,7 @@ def styled_view():
         ("pkg.infra.db", "pkg.domain.ports"),
     )
     m = replace(
-        m,
-        nodes=tuple(replace(n, abstract=n.id == "pkg.domain.ports") for n in m.nodes),
+        defining(m, ports=(1, 1)),
         imports=tuple(replace(i, type_checking=i.imported == "pkg.infra.db") for i in m.imports),
     )
     return build_view(m, "pkg")

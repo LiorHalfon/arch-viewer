@@ -1,5 +1,5 @@
 {
-  "schema": 5,
+  "schema": 6,
   "language": "python",
   "separator": ".",
   "project": "sample",
@@ -9,96 +9,96 @@
       "parent": null,
       "kind": "package",
       "file": "sample/__init__.py",
-      "abstract": false,
-      "bare": true
+      "definitions": 0,
+      "abstractions": 0
     },
     {
       "id": "sample.api",
       "parent": "sample",
       "kind": "package",
       "file": "sample/api/__init__.py",
-      "abstract": false,
-      "bare": true
+      "definitions": 0,
+      "abstractions": 0
     },
     {
       "id": "sample.api.routes",
       "parent": "sample.api",
       "kind": "module",
       "file": "sample/api/routes.py",
-      "abstract": false,
-      "bare": false
+      "definitions": 2,
+      "abstractions": 0
     },
     {
       "id": "sample.domain",
       "parent": "sample",
       "kind": "package",
       "file": "sample/domain/__init__.py",
-      "abstract": false,
-      "bare": true
+      "definitions": 0,
+      "abstractions": 0
     },
     {
       "id": "sample.domain.model",
       "parent": "sample.domain",
       "kind": "module",
       "file": "sample/domain/model.py",
-      "abstract": false,
-      "bare": false
+      "definitions": 1,
+      "abstractions": 0
     },
     {
       "id": "sample.domain.ports",
       "parent": "sample.domain",
       "kind": "module",
       "file": "sample/domain/ports.py",
-      "abstract": true,
-      "bare": false
+      "definitions": 1,
+      "abstractions": 1
     },
     {
       "id": "sample.infra",
       "parent": "sample",
       "kind": "package",
       "file": "sample/infra/__init__.py",
-      "abstract": false,
-      "bare": true
+      "definitions": 0,
+      "abstractions": 0
     },
     {
       "id": "sample.infra.cache",
       "parent": "sample.infra",
       "kind": "module",
       "file": "sample/infra/cache.py",
-      "abstract": false,
-      "bare": false
+      "definitions": 2,
+      "abstractions": 0
     },
     {
       "id": "sample.infra.db",
       "parent": "sample.infra",
       "kind": "module",
       "file": "sample/infra/db.py",
-      "abstract": false,
-      "bare": false
+      "definitions": 2,
+      "abstractions": 0
     },
     {
       "id": "sample.services",
       "parent": "sample",
       "kind": "package",
       "file": "sample/services/__init__.py",
-      "abstract": false,
-      "bare": true
+      "definitions": 0,
+      "abstractions": 0
     },
     {
       "id": "sample.services.pricing",
       "parent": "sample.services",
       "kind": "module",
       "file": "sample/services/pricing.py",
-      "abstract": false,
-      "bare": false
+      "definitions": 1,
+      "abstractions": 0
     },
     {
       "id": "grimp",
       "parent": null,
       "kind": "external",
       "file": null,
-      "abstract": false,
-      "bare": false
+      "definitions": 0,
+      "abstractions": 0
     }
   ],
   "imports": [

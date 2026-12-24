@@ -33,11 +33,17 @@ function zoneHtml({ zone }) {
   return zone === "pain" || zone === "useless" ? `<span class="zone zone-${zone}">${name}</span>` : name;
 }
 
+// The lines on screen are this view's, so the panel says what else instability counts.
+/** @param {ViewNode} node */
+function countedFrom({ instability, ca, ce }) {
+  return instability === null ? "" : ` <span class="hint">imports ${plural(ce, "module")}, imported by ${ca}, in the whole project</span>`;
+}
+
 /** @param {ViewNode} node */
 function metricsFacts(node) {
   if (node.kind === "external") return "";
   return `
-      <dt>Instability I</dt><dd>${num(node.instability)}</dd>
+      <dt>Instability I</dt><dd>${num(node.instability)}${countedFrom(node)}</dd>
       <dt>Abstractness A</dt><dd>${num(node.abstractness)}</dd>
       <dt>Distance D</dt><dd>${num(node.distance)}</dd>
       <dt>Zone</dt><dd>${zoneHtml(node)}</dd>
