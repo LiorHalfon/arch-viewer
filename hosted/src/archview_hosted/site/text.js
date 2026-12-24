@@ -28,6 +28,12 @@ export function stepsText(status) {
 // A map more than an hour past its last check should be checked again.
 export const needsCheck = (checked, now) => now - checked > HOUR;
 
+// What the page says when the server refuses its request (a 403): asking again cannot help.
+export const REFUSED = {
+  state: "none",
+  html: `<p>The server did not accept this page's request. <a href="/">Go to the home page</a> and open the repo from there.</p>`,
+};
+
 const TODO = { ready: "open", none: "show" };
 
 // What the page does with a status: no status at all (a 404) means ask again.

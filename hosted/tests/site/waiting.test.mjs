@@ -97,3 +97,16 @@ test("a none answer is shown, and its Retry button asks again", async () => {
   assert.deepEqual(gone, ["/a/b"]);
   assert.equal(message.textContent, "");
 });
+
+test("a refused request is said once, with no more asking", async () => {
+  const { document, root, calls, gone, env } = setup([
+    { status: 403, body: null },
+    json({ state: "ready", address: "/a/b" }),
+  ]);
+  await run(root, env);
+  assert.equal(calls.length, 1);
+  assert.deepEqual(gone, []);
+  const message = document.getElementById("waiting-message");
+  assert.match(message.textContent, /did not accept this page's request/);
+  assert.equal(message.querySelector("a").getAttribute("href"), "/");
+});

@@ -463,6 +463,20 @@ def test_an_hour_old_check_does_not_spend_the_visitors_count(tmp_path: Path):
     assert other.json()["state"] != "none"
 
 
+def test_every_spelling_of_the_package_joins_one_check_job(tmp_path: Path):
+    site = Site(tmp_path, clock=lambda: 10_000.0)
+    site.save(Repo("o", "b"))
+
+    for package in (None, "pkg", "Pkg", "PKG"):
+        params = {"check": "1"} | ({"package": package} if package else {})
+        answer = site.client.post("/-/maps/o/b", params=params)
+        assert answer.json()["state"] != "none", package
+
+    wait_until(lambda: "b" in site.drawer.calls)
+    time.sleep(0.05)
+    assert site.drawer.calls == ["b"]
+
+
 def test_no_map_makes_a_check_an_ordinary_limited_ask(tmp_path: Path):
     site = Site(tmp_path, per_hour=1, clock=lambda: 10_000.0)
 
@@ -613,6 +627,21 @@ def test_a_post_from_our_own_page_is_allowed(site: Site):
 
     assert response.status_code == 200
     wait_until(lambda: site.drawer.calls == ["a"])
+
+
+def test_our_own_page_on_a_second_domain_is_allowed(site: Site):
+    headers = {"Sec-Fetch-Site": "same-origin", "Origin": "https://maps.up.railway.app"}
+
+    response = site.client.post("/-/maps/o/a", headers=headers)
+
+    assert response.status_code == 200
+    wait_until(lambda: site.drawer.calls == ["a"])
+
+
+def test_a_post_from_a_sibling_domain_starts_no_job(site: Site):
+    headers = {"Sec-Fetch-Site": "same-site", "Origin": "https://other.example"}
+
+    assert site.client.post("/-/maps/o/a", headers=headers).status_code == 403
 
 
 def test_a_post_with_neither_header_is_allowed(site: Site):

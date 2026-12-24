@@ -161,9 +161,12 @@ class _Web:
     def _start(self, ask: Ask, visitor: str, check: bool) -> Status:
         """A check skips the visitor's limit, but only for a map that is saved and an hour old."""
         saved = self._store.find(ask) if check else None
-        if saved is not None and self._clock() - saved.checked <= _HOUR:
+        if saved is None:
+            return self._jobs.ask(ask, visitor)
+        if self._clock() - saved.checked <= _HOUR:
             return Status("ready", saved=saved)
-        return self._jobs.ask(ask, visitor, saved is not None)
+        # The map's own names: every spelling of the package joins one free job.
+        return self._jobs.ask(Ask(saved.repo, saved.package), visitor, check=True)
 
     def status(self, owner: str, name: str, package: str | None = Query(None)) -> Response:
         ask = _ask(owner, name, package)
@@ -222,9 +225,12 @@ class _Web:
 
 
 def _foreign(request: Request, own_host: str) -> bool:
-    """A browser says when a page of another site sent the request; curl says nothing."""
-    if request.headers.get("sec-fetch-site") == "cross-site":
-        return True
+    """A browser says when a page of another site sent the request; curl says nothing.
+
+    Sec-Fetch-Site is believed first: it is right on every domain the service answers on."""
+    site = request.headers.get("sec-fetch-site")
+    if site is not None:
+        return site not in ("same-origin", "none")
     origin = request.headers.get("origin")
     return origin is not None and _hostname(origin) != own_host.lower()
 

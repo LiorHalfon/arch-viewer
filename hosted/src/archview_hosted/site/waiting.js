@@ -1,15 +1,16 @@
 // The waiting page: ask for the map, poll once a second, then open it.
-import { mapPath, next, stepsText } from "./text.js";
+import { mapPath, next, REFUSED, stepsText } from "./text.js";
 
 const SECOND = 1000;
 const TROUBLE = Symbol("trouble");
 
-// One request. A 404 is `null` (no job, ask again); a network error or a 5xx is TROUBLE.
+// One request. A 404 is `null` (no job, ask again); a 403 is REFUSED; a network error or a 5xx is TROUBLE.
 async function send(root, env, method) {
   const { repo, package: pkg } = root.dataset;
   try {
     const reply = await env.fetch(mapPath(repo, pkg), { method });
     if (reply.status === 404) return null;
+    if (reply.status === 403) return REFUSED;
     return reply.status >= 500 ? TROUBLE : await reply.json();
   } catch {
     return TROUBLE;
