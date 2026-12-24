@@ -49,6 +49,12 @@ test("a file that could not be read has words of its own", () => {
   assert.equal(warningSummary([{ kind: "unreadable_file" }, { kind: "unreadable_file" }]), "2 unreadable files");
 });
 
+test("a language the page has never heard of gets the grammar its extension names", () => {
+  assert.equal(grammarName("cmd/main.go"), "go");
+  assert.equal(grammarName("src/lib.RS"), "rs");
+  assert.equal(grammarName("pkg/types.pyi"), "python");
+});
+
 test("the grammar follows the file's extension, Python by default", () => {
   assert.equal(grammarName("src/app.tsx"), "typescript");
   assert.equal(grammarName("lib/x.MJS"), "javascript");

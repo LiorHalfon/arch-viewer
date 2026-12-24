@@ -13,7 +13,6 @@ TypeScript's `/` ids, since `Model` carries a single `project` string and a sing
 
 from __future__ import annotations
 
-import json
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass, replace
@@ -171,23 +170,9 @@ def _open_package(path: Path) -> Package:
 
 
 def aliases(project: Project) -> frozenset[str]:
-    """How siblings may refer to `project`: its top-level name, plus, for
-    TypeScript, the name(s) its `package.json` gives it."""
-    names = {project.package}
-    if project.model.language == "typescript":
-        names |= _npm_names(project.repo)
-    return frozenset(names)
-
-
-def _npm_names(repo: Path) -> set[str]:
-    """The `package.json` `name`, with and without an `@scope/` prefix; a missing
-    or malformed file is ignored rather than failing the run."""
-    try:
-        data = json.loads((repo / "package.json").read_text())
-    except (OSError, ValueError):
-        return set()
-    name = data.get("name") if isinstance(data, dict) else None
-    return {name, name.split("/", 1)[-1]} if isinstance(name, str) and name else set()
+    """How siblings may refer to `project`: its top-level name, and what else its extractor
+    says it is known as, such as the name its `package.json` gives it."""
+    return project.known_as | {project.package}
 
 
 def _owner(outside: str, importer: Package, packages: tuple[Package, ...]) -> str | None:

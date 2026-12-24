@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
 from archview.model.graph import Model
-from archview.project import Project
+from archview.project import Project, open_project
 from archview.render.dot import to_dot
 from archview.render.mermaid import to_mermaid
 from archview.rules.baseline import baseline_of
@@ -79,9 +80,9 @@ def not_allowed(report):
     return [p.components for p in report.problems if p.kind == "not_allowed"]
 
 
-def _fake_project(repo: Path, package: str, language: str = "python") -> Project:
+def _fake_project(repo: Path, package: str) -> Project:
     """A `Project` with no real extraction behind it, for unit-testing `aliases`."""
-    model = Model(project=package, nodes=(), imports=(), language=language)
+    model = Model(project=package, nodes=(), imports=())
     return Project(
         repo=repo, package=package, source_root=repo, config=Config(), config_path=None, model=model
     )
@@ -120,30 +121,20 @@ def test_owner_attributes_an_outside_name_to_a_sibling():
     assert _owner("openai", by_name["plugin"], ws.packages) is None
 
 
-def test_aliases_includes_npm_name_with_and_without_scope(tmp_path):
-    pkg_dir = tmp_path / "core-ts"
-    pkg_dir.mkdir()
-    (pkg_dir / "package.json").write_text(json.dumps({"name": "@acme/core"}))
-    project = _fake_project(pkg_dir, "core-ts", language="typescript")
+def test_aliases_are_the_package_and_what_its_extractor_knows_it_as(tmp_path):
+    project = _fake_project(tmp_path, "core-ts")
+    assert aliases(project) == frozenset({"core-ts"})
 
-    assert aliases(project) == frozenset({"core-ts", "@acme/core", "core"})
-
-
-def test_aliases_ignores_missing_or_malformed_package_json(tmp_path):
-    pkg_dir = tmp_path / "widget"
-    pkg_dir.mkdir()
-    project = _fake_project(pkg_dir, "widget", language="typescript")
-    assert aliases(project) == frozenset({"widget"})
-
-    (pkg_dir / "package.json").write_text("{not valid json")
-    assert aliases(project) == frozenset({"widget"})
+    known = replace(project, known_as=frozenset({"@acme/core", "core"}))
+    assert aliases(known) == frozenset({"core-ts", "@acme/core", "core"})
 
 
-def test_aliases_of_a_python_package_ignores_a_stray_package_json(tmp_path):
+def test_a_python_package_ignores_a_stray_package_json(tmp_path):
     # package.json is only consulted for TypeScript packages.
     (tmp_path / "package.json").write_text(json.dumps({"name": "unrelated"}))
-    project = _fake_project(tmp_path, "core")
-    assert aliases(project) == frozenset({"core"})
+    (tmp_path / "core").mkdir()
+    (tmp_path / "core" / "__init__.py").write_text("")
+    assert aliases(open_project(tmp_path)) == frozenset({"core"})
 
 
 def test_owner_resolves_a_relative_typescript_import_to_a_sibling(tmp_path):

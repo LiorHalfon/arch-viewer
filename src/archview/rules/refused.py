@@ -14,9 +14,9 @@ from archview.rules.config import (
     Config,
     ConfigError,
     Forbidden,
-    checks_stdlib,
     grants,
     reject_stdlib,
+    stdlib_names,
 )
 from archview.rules.edges import component_map
 from archview.rules.qualified import Names, owner
@@ -40,13 +40,14 @@ def _reject_stdlib_targets(
 ) -> None:
     """The extractor drops stdlib imports, so a `to` that names a stdlib module would never
     fire, unless the project has a component of that name (ADR 0011)."""
-    if not checks_stdlib(config.language, config.tsconfig):
+    stdlib = stdlib_names(config.language, config.tsconfig)
+    if not stdlib:
         return
     own = _own_names(whole, model, config, components)
     prefix = f"{config.path}: " if config.scope else ""
     for f in config.forbidden:
         if f.target not in own and owner(f.target) not in own:
-            reject_stdlib(f.target, f"{config.table}.forbidden", prefix)
+            reject_stdlib(f.target, stdlib, f"{config.table}.forbidden", prefix)
 
 
 def _own_names(

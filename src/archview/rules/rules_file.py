@@ -13,6 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from archview.model.language import LANGUAGES
 from archview.rules.config import (
     ALL,
     EXCEPTION_KINDS,
@@ -22,15 +23,13 @@ from archview.rules.config import (
     Forbidden,
     MetricRules,
     WorkspaceRules,
-    checks_stdlib,
     reject_stdlib,
+    stdlib_names,
 )
 
 RULES_FILE = "archview.toml"
 
 ZONES = ("pain", "useless")
-
-LANGUAGES = ("python", "typescript")
 
 TOP_KEYS = {
     "package",
@@ -134,7 +133,7 @@ def parse_nested_config(
             f"{shown}: [{where}] {key} belongs in the root rules file; "
             f"a nested file holds rules between the children of {scope}"
         )
-    # The root's language and tsconfig decide whether stdlib names are checked.
+    # The root's language and tsconfig decide which stdlib names are refused.
     inherited = {"language": root.language, "tsconfig": root.tsconfig}
     merged = table | {k: v for k, v in inherited.items() if v is not None}
     try:
@@ -159,7 +158,7 @@ def parse_config(table: dict[str, Any], where: str = "archview", path: str | Non
     _known_keys(table, TOP_KEYS, where)
     language = _language(table, where)
     tsconfig = _optional_str(table, "tsconfig", where)
-    check_stdlib = checks_stdlib(language, tsconfig)
+    stdlib = stdlib_names(language, tsconfig)
     return Config(
         path=path,
         table=where,
@@ -171,7 +170,7 @@ def parse_config(table: dict[str, Any], where: str = "archview", path: str | Non
         fail_on_violations=_bool(table, "fail_on_violations", where),
         fail_on_cycles=_bool(table, "fail_on_cycles", where),
         allowed=_allowed(table.get("allowed"), f"{where}.allowed"),
-        externals=_externals(table.get("externals"), f"{where}.externals", check_stdlib),
+        externals=_externals(table.get("externals"), f"{where}.externals", stdlib),
         externals_undeclared=_choice(
             table, "externals_undeclared", ("allow", "error"), "allow", where
         ),
@@ -304,7 +303,7 @@ def _targets(value: dict[str, Any], where: str) -> dict[str, tuple[str, ...] | s
 
 
 def _externals(
-    value: Any, where: str, check_stdlib: bool
+    value: Any, where: str, stdlib: frozenset[str]
 ) -> dict[str, tuple[str, ...] | str] | None:
     """Like `allowed`, but the targets are packages outside the project."""
     if value is None:
@@ -314,11 +313,10 @@ def _externals(
             f"[{where}] must be a table: component = [packages outside the project it may import]"
         )
     table = _targets(value, where)
-    if check_stdlib:
-        for component, targets in table.items():
-            if targets != ALL:
-                for name in targets:
-                    reject_stdlib(name, f"{where}.{component}")
+    for component, targets in table.items():
+        if targets != ALL:
+            for name in targets:
+                reject_stdlib(name, stdlib, f"{where}.{component}")
     return table
 
 
