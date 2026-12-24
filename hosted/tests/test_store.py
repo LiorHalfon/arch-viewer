@@ -239,18 +239,45 @@ def _full(path: Path, data: bytes) -> None:
     raise OSError(28, "No space left on device")
 
 
-def test_a_full_disk_during_a_rename_leaves_no_folder_with_the_wrong_name(
-    store: Store, monkeypatch
+def _no_folder_moves(source: str, target: Path) -> None:
+    if Path(source).is_dir():
+        raise OSError(28, "No space left on device")
+    os.rename(source, target)
+
+
+@pytest.mark.parametrize(
+    ("step", "broken"), [("os.replace", _no_folder_moves), ("_write", _full)], ids=["move", "write"]
+)
+def test_a_rename_that_stops_halfway_leaves_each_folder_its_own_name(
+    tmp_path: Path, monkeypatch, step: str, broken: object
 ):
+    """A full disk, or a kill during a redeploy: never one repo's name on another's address."""
+    store = Store(tmp_path)
     store.put(saved(repo=OLD), b"x", default=True)
     with monkeypatch.context() as patch:
-        patch.setattr("archview_hosted.store._write", _full)
+        patch.setattr(f"archview_hosted.store.{step}", broken)
         with pytest.raises(OSError):
             store.rename(OLD, NEW)
 
+    found = {repo.key: store.find(Ask(repo, None)) for repo in (OLD, NEW)}
+    kept = [(key, map_) for key, map_ in found.items() if map_ is not None]
+    assert len(kept) == 1
+    assert kept[0][0] == kept[0][1].repo.key
+    assert store.path(kept[0][1]).read_bytes() == b"x"
+
+    store.rename(OLD, NEW)  # the next job finishes it
+    store.drop(NEW)
+    assert names(tmp_path) == []
+
+
+def test_the_folder_says_whose_a_record_is(tmp_path: Path, store: Store):
+    store.put(saved(repo=OLD), b"x", default=True)
+    file = tmp_path / "old" / "name" / "repo.json"
+    file.write_text(file.read_text().replace('"Old"', '"Other"'))
+
     found = store.find(Ask(OLD, None))
-    assert found is not None and found.repo == OLD
-    assert store.find(Ask(NEW, None)) is None
+
+    assert found is not None and found.repo.key == OLD.key
 
 
 def test_an_old_record_with_no_map_does_not_replace_a_map(store: Store):

@@ -128,9 +128,9 @@ class Store:
                 self._remove_folder(self._folder(old))  # nothing worth replacing the new one for
                 return
             info["owner"], info["name"] = new.owner, new.name
-            self._write_info(old, info)  # before the move: if the disk is full, nothing moved
             if old.key != new.key:
                 self._move(old, new)
+            self._write_info(new, info)  # stopped before this, the folder still has the right name
 
     def point(self, old: Repo, new: Repo) -> None:
         """Remember for a day that `old` leads to `new`. A disk that will not write only means
@@ -297,13 +297,19 @@ def _load(path: Path) -> Any:
 
 
 def _info(path: Path) -> dict[str, Any] | None:
-    """What repo.json holds, with the fields a repo that has no map may lack filled in."""
+    """What repo.json holds, with the fields a repo that has no map may lack filled in. The
+    folder says whose it is: a rename that stopped halfway leaves another name in the file."""
     data = _load(path)
     if not isinstance(data, dict):
         return None
     for key, value in _fresh(Repo("", "")).items():
         data.setdefault(key, value)
-    return data if _typed(data) else None
+    if not _typed(data):
+        return None
+    owner, name = path.parts[-3:-1]
+    if (data["owner"].lower(), data["name"].lower()) != (owner, name):
+        data["owner"], data["name"] = owner, name
+    return data
 
 
 def _typed(data: dict[str, Any]) -> bool:
