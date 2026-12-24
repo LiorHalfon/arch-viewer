@@ -23,8 +23,9 @@ a baseline records. The choices below are the ones the code relies on.
 - **Abstract module**: defines at least one class that subclasses `Protocol` or `ABC`
   (including `typing.Protocol[T]`), uses `metaclass=ABCMeta`, or has an
   `@abstractmethod`. A package is drawn abstract only if *all* its modules are;
-  its abstractness `A` is the ratio. Amendment (ADR 0032): an `__init__.py` that
-  defines no class or function is left out of both.
+  its abstractness `A` is the ratio. Amendment (ADR 0045): `A` is the share of its
+  public classes, interfaces and functions that are abstract, and it is drawn abstract
+  only if all of them are.
 - **Dynamic imports** (`importlib.import_module`, `import_module`, `__import__`) are
   model `warnings`, with the target when it is a string literal. Stdlib targets are
   dropped.
@@ -36,9 +37,11 @@ a baseline records. The choices below are the ones the code relies on.
 ### Metrics
 
 - `Ca`/`Ce` count **distinct modules** on the other side of the node's boundary,
-  not import statements (`fan_in`/`fan_out` stay import counts). In a view the
-  boundary is the siblings under the root; in `check`/`metrics` it is the
-  component. Imports of third-party packages do not count towards `Ce`.
+  not import statements (`fan_in`/`fan_out` stay import counts). In `check`/`metrics`
+  the node is the component. In a view it is a box. Since ADR 0046 the whole project
+  counts at every level, not only the other boxes of the view or, in a nested rules
+  file, the other components of its package. Imports of third-party packages do not
+  count towards `Ce`.
 - A node with no dependencies at all has `I` undefined and zone `isolated`,
   not "pain".
 - The viewer colours zones on packages only: almost every leaf module is "concrete

@@ -7,16 +7,19 @@ How archview is built. It follows Bob's advice (43:52): don't port his Clojure t
 ```
 archview/
   extract/
+    extractor.py     # what an extractor is: takes a Source, returns an Extraction (ADR 0047)
+    registry.py      # which extractor reads which language
     discover.py      # which top-level packages a Python repo has, and which one a folder is in (ADR 0034)
     import_graph.py  # the only caller of grimp: tells it where each package is, words its errors
     readable.py      # leaves out the files grimp cannot read, with a stand-in for their package (ADR 0034)
     python.py        # grimp -> the model: modules, package tree, imports with file:line
-    facts.py         # one `ast` pass per file: TYPE_CHECKING, lazy and dynamic imports, abstract flags
+    facts.py         # one `ast` pass per file: TYPE_CHECKING, lazy and dynamic imports, definition counts
     siblings.py      # imports between sibling packages in a workspace (ADR 0013)
     typescript.py    # the TypeScript compiler's report -> the same model (ADR 0010)
     errors.py        # ExtractionError: one sentence about code that cannot be read
   model/
     graph.py         # language-agnostic: a tree of nodes plus the imports between them
+    language.py      # what archview knows about each language, as plain data (ADR 0047)
     index.py         # where things are in a model, built once, so a view reads only its own package
     view.py          # aggregation for one root: boxes, counted edges, layers, cycles
     cycles.py        # SCCs, cycle listing
@@ -47,6 +50,7 @@ archview/
   cli.py             # archview serve | check | init | graph | metrics | why | deps | rdeps | cycles
   server/            # local FastAPI app: /api/view?root=..., /api/source?module=..., static UI
   ui/                # plain ES modules, no build step; Graphviz-WASM lays out, the UI draws the SVG
+    types.d.ts       # what the server sends; tsc checks the modules against it, strict (ADRs 0043, 0044)
     app.js           # starts the viewer and wires the modules below (ADR 0027)
     view.js, toolbar.js, files.js, report.js, panel.js, diagram.js, stage.js,
     navigation.js, options.js, api.js, state.js     # the page, one responsibility each
@@ -55,7 +59,7 @@ archview/
     draw.js, paint.js, layout.js, lines.js, colour.js, zoom.js, focus.js, keys.js, text.js, ...  # no DOM either
 ```
 
-Rules of the house: `extract` is the only language-aware package; `model` and `rules` know nothing about Python or TypeScript; `cli`/`server`/`ui` are presentation. The repo commits its own `archview.toml` and `archview check` runs in its CI — the tool must pass its own checker (requirement N8).
+Rules of the house: only `extract` reads code, one extractor per language; what else differs between languages is data in `model/language.py`, and the rest of the code asks it for a fact instead of asking which language it is (ADR 0047, which also has the steps for adding a language and the few places that still name one); `cli`/`server`/`ui` are presentation. The repo commits its own `archview.toml` and `archview check` runs in its CI — the tool must pass its own checker (requirement N8).
 
 ## 2. Key technical choices
 
@@ -72,9 +76,9 @@ Sketch (final schema to be written as a JSON Schema file in the repo):
   "schema": 1, "language": "python", "project": "shop", "generated_at": "...",
   "nodes": [
     {"id": "shop.services", "parent": "shop", "kind": "package", "file": null,
-     "abstract": false, "module_count": 14},
+     "definitions": 0, "abstractions": 0},
     {"id": "shop.services.pricing", "parent": "shop.services", "kind": "module",
-     "file": "src/shop/services/pricing.py", "abstract": false}
+     "file": "src/shop/services/pricing.py", "definitions": 4, "abstractions": 1}
   ],
   "imports": [
     {"importer": "shop.api.routes", "imported": "shop.services.pricing",

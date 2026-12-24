@@ -1,7 +1,8 @@
 from dataclasses import replace
 
 from archview.model.graph import Node
-from archview.rules.config import Config, Exemption, Forbidden
+from archview.model.view import build_view
+from archview.rules.config import Config, Exemption, Forbidden, MetricRules
 from archview.rules.report import Notice, Report
 from archview.rules.scopes import check_scope
 from tests.builders import model
@@ -163,6 +164,71 @@ def test_a_forbidden_target_that_is_a_child_is_not_a_dead_rule():
         M, "app.svc", Config(allowed=allowed, forbidden=(Forbidden("pricing", "users"),))
     )
     assert not [w for w in r.warnings if "not a child" in w.message]
+
+
+COUPLED = model(
+    ("app.api.routes", "app.svc.core.a"),
+    ("app.api.views", "app.svc.core.a"),
+    ("app.svc.print.flow", "app.svc.core.a"),
+    ("app.svc.core.a", "app.models.order"),
+)
+
+
+def coupling(report, component):
+    m = report.metrics[component]
+    return m.ca, m.ce
+
+
+def test_a_scope_measures_its_children_over_the_whole_project():
+    r = check_scope(COUPLED, "app.svc", Config())
+
+    assert coupling(r, "core") == (3, 1)
+    assert r.metrics["core"].instability == 0.25
+
+
+def test_a_scope_measures_its_children_as_the_viewer_does():
+    boxes = {n.name: (n.ca, n.ce, n.zone) for n in build_view(COUPLED, "app.svc").nodes}
+
+    r = check_scope(COUPLED, "app.svc", Config())
+
+    assert {name: (m.ca, m.ce, m.zone) for name, m in r.metrics.items()} == boxes
+
+
+def test_a_child_that_only_the_rest_of_the_project_leans_on_can_fail_a_zone():
+    m = model(("app.api.routes", "app.svc.core.a"), ("app.svc.print.flow", "app.models.order"))
+    config = Config(metrics=MetricRules(fail_on_zones=("pain",)))
+
+    assert [(p.kind, p.components) for p in check_scope(m, "app.svc", config).problems] == [
+        ("zone", ("core",))
+    ]
+
+
+def test_a_component_made_of_several_children_counts_the_rest_of_the_project_once():
+    m = model(
+        ("app.api.routes", "app.svc.print.flow"),
+        ("app.api.routes", "app.svc.pricing.price"),
+        ("app.svc.print.flow", "app.svc.pricing.price"),
+    )
+    config = Config(components={"billing": ("print", "pricing")}, scope="app.svc")
+
+    assert coupling(check_scope(m, "app.svc", config), "billing") == (1, 0)
+
+
+def test_a_scope_does_not_measure_by_an_ignored_child_or_a_third_party_package():
+    m = with_openai(
+        model(
+            ("app.api.routes", "app.svc.core.a"),
+            ("app.api.routes", "openai"),
+            ("app.svc.print.flow", "app.svc.core.a"),
+            ("app.svc.core.a", "app.models.order"),
+            ("app.svc.core.a", "openai"),
+        )
+    )
+
+    r = check_scope(m, "app.svc", Config(ignored=("print",)))
+
+    assert coupling(r, "core") == (1, 1)
+    assert "print" not in r.metrics
 
 
 def test_a_scope_without_allowed_points_at_init_root():

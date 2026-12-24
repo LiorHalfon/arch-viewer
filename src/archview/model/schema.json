@@ -16,7 +16,7 @@
   "additionalProperties": false,
   "properties": {
     "schema": {
-      "const": 5
+      "const": 6
     },
     "language": {
       "type": "string",
@@ -39,8 +39,8 @@
           "parent",
           "kind",
           "file",
-          "abstract",
-          "bare"
+          "definitions",
+          "abstractions"
         ],
         "additionalProperties": false,
         "properties": {
@@ -70,13 +70,15 @@
             ],
             "description": "source file, relative to the project root"
           },
-          "abstract": {
-            "type": "boolean",
-            "description": "defines an abstraction (Protocol, ABC, abstract methods)"
+          "definitions": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "the public classes, interfaces and functions the file defines"
           },
-          "bare": {
-            "type": "boolean",
-            "description": "an __init__.py that defines no class or function; abstractness leaves it out"
+          "abstractions": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "how many of the definitions are interfaces or abstract classes"
           }
         }
       }

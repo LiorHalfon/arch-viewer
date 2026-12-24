@@ -79,12 +79,12 @@ def test_a_syntax_error_costs_only_its_own_file(python_2):
     )
 
 
-def test_an_init_that_cannot_be_read_is_not_taken_for_an_empty_one(tmp_path):
-    """Nobody knows what it defines, so it still counts towards abstractness (ADR 0032)."""
+def test_an_unreadable_file_defines_nothing_anyone_knows_of(tmp_path):
+    """So abstractness leaves it out (ADR 0045); the warning is what says it was not read."""
     model = open_project(shop(tmp_path, __init__=b"print 'python 2'\n")).model
 
     assert [w.module for w in model.warnings] == ["shop"]
-    assert not any(n.bare for n in model.nodes)
+    assert next(n for n in model.nodes if n.id == "shop").definitions == 0
 
 
 def test_a_byte_that_is_not_utf_8_costs_only_its_own_file(latin, capfd):

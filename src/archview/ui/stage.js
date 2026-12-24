@@ -5,12 +5,14 @@
 
 import { modifier, shortcuts } from "./keys.js";
 import { placeKey } from "./navigation.js";
-import { $, centre, state } from "./state.js";
+import { $, centre, shownLayout, state } from "./state.js";
 import { esc } from "./text.js";
 import { hideCard } from "./widgets.js";
 import { boxesOnScreen, clampZoom, enablePan, fitZoom as fitting, homeAt as home, keepOneBox, panRoom, wheelFactor, wheelZooms, zoomAround } from "./zoom.js";
 
-const MAC = /mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform || navigator.platform || "");
+// `userAgentData` is in Chromium only, so the DOM types leave it out.
+const agent = /** @type {Navigator & { userAgentData?: { platform: string } }} */ (navigator);
+const MAC = /mac|iphone|ipad|ipod/i.test(agent.userAgentData?.platform || agent.platform || "");
 
 const stageSize = () => ({ w: $("stage").clientWidth, h: $("stage").clientHeight });
 
@@ -18,6 +20,10 @@ export const fitZoom = () => fitting(state.natural, stageSize());
 
 // Size the drawing for `zoom`, keeping the point under `anchor` (stage pixels, the
 // stage's middle by default) where it is.
+/**
+ * @param {number} zoom
+ * @param {{ x: number, y: number }} [anchor]
+ */
 export function setZoom(zoom, anchor) {
   const svg = $("graph").querySelector("svg");
   if (!svg) return frame();
@@ -40,10 +46,12 @@ export function drawingAt() {
 // Where a view opens and Fit puts it: centred across, near the top.
 export const homeAt = () => home($("stage").clientWidth, state.natural.w * state.zoom);
 
-const boxes = () => boxesOnScreen(state.layout.nodes, centre, state.box, state.zoom);
+/** @param {{ x: number, y: number }} box the drawing's viewBox */
+const boxes = (box) => boxesOnScreen(shownLayout().nodes, centre, box, state.zoom);
 
 // Give the drawing room to pan until one box is left on the stage (zoom.js), and put
 // its top-left corner at `at`; the scroll range is the limit. No drawing, no room.
+/** @param {{ x: number, y: number }} [at] */
 export function frame(at) {
   const stage = $("stage"), graph = $("graph");
   if (!at || !state.box || !graph.querySelector("svg")) {
@@ -53,7 +61,7 @@ export function frame(at) {
     stage.scrollTop = 0;
     return;
   }
-  const z = state.zoom, on = stageSize(), shown = boxes();
+  const z = state.zoom, on = stageSize(), shown = boxes(state.box);
   const room = panRoom(shown, { w: state.natural.w * z, h: state.natural.h * z }, on);
   state.room = room;
   graph.style.padding = `${room.top}px ${room.right}px ${room.bottom}px ${room.left}px`;
@@ -67,7 +75,7 @@ export function frame(at) {
 function keepABoxInView() {
   if (!state.room || !state.box) return;
   const stage = $("stage"), at = drawingAt();
-  const kept = keepOneBox(at, boxes(), stageSize());
+  const kept = keepOneBox(at, boxes(state.box), stageSize());
   if (Math.abs(kept.x - at.x) < 0.5 && Math.abs(kept.y - at.y) < 0.5) return;
   stage.scrollLeft = state.room.left - kept.x;
   stage.scrollTop = state.room.top - kept.y;
@@ -76,6 +84,7 @@ function keepABoxInView() {
 // Cmd or Ctrl with the wheel, and a pinch, zoom around the pointer rather than the
 // middle of the stage; the page itself does not zoom. The wheel alone scrolls the
 // stage, which pans.
+/** @param {WheelEvent} e */
 function zoomAtPointer(e) {
   if (!wheelZooms(e) || !$("graph").querySelector("svg")) return;
   e.preventDefault();
@@ -94,6 +103,7 @@ export function rememberPlace() {
 // Space held: every press on the stage pans, boxes included, under a hand cursor.
 export const handHeld = () => $("stage").classList.contains("hand");
 
+/** @param {boolean} on */
 export function hand(on) {
   $("stage").classList.toggle("hand", on);
 }
@@ -133,6 +143,7 @@ export function bindStage() {
   addEventListener("blur", () => hand(false));
   stage.addEventListener("scroll", keepABoxInView, { passive: true });
   // The panel, the drawer or the window changed the stage's size: the room follows.
+  /** @type {string | null} */
   let size = null;
   new ResizeObserver(() => {
     const now = `${stage.clientWidth}x${stage.clientHeight}`;

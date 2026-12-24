@@ -29,6 +29,8 @@ jobs:
         run: |
           npm ci
           npm run lint:js
+      - name: Type check JavaScript
+        run: npm run typecheck:js
       - name: Type check
         run: uv run mypy
       - name: Tests, with coverage (fails under 95%)

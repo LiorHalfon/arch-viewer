@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from archview.model.graph import Model
 from archview.model.index import index_of
+from archview.model.language import LANGUAGES
 from archview.model.names import within
 from archview.model.patterns import matches_name, matches_path
 
@@ -34,21 +35,6 @@ def _without(model: Model, dropped: Set[str]) -> Model:
     )
 
 
-TEST_NAMES = {
-    "python": ("**.tests", "**.test", "**.test_*", "**.*_test", "**.*_tests", "**.conftest"),
-    "typescript": (
-        "**/*.test.*",
-        "**/*.spec.*",
-        "**/*.e2e.*",
-        "**/__tests__",
-        "**/__mocks__",
-        "**/test",
-        "**/tests",
-        "**/e2e",
-    ),
-}
-
-
 def without_names(model: Model, patterns: Iterable[str]) -> Model:
     """Drop every node whose name matches a pattern (with its subtree)."""
     patterns = tuple(patterns)
@@ -60,7 +46,7 @@ def without_names(model: Model, patterns: Iterable[str]) -> Model:
 
 def without_tests(model: Model) -> Model:
     """Hide test packages and modules by their conventional names (V10)."""
-    return without_names(model, TEST_NAMES.get(model.language, ()))
+    return without_names(model, LANGUAGES[model.language].test_names)
 
 
 def scoped_model(model: Model, scope: str) -> Model:

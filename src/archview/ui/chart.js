@@ -1,18 +1,44 @@
 // The metrics panel's chart: every box of the view on Bob's instability /
 // abstractness plane, the zones shaded, the main sequence dashed.
 
+/** @import { View, ViewNode } from "./types" */
+
+/**
+ * @typedef {{ ids: string[], names: string[], I: number, A: number, x: number, y: number, text: string,
+ *   label: { x: number, y: number, anchor: string, leader: boolean } | null }} Dot
+ *   the boxes at one point of the chart, and where their label goes
+ * @typedef {{ x0: number, x1: number, y: number }} Room  the room a placed label takes
+ * @typedef {{ left: number, top: number, width: number, height: number, bottom: number, right: number }} Area
+ */
+
 import { esc } from "./text.js";
 
+/** @type {Area} */
 export const AREA = { left: 44, top: 12, width: 268, height: 232, bottom: 40, right: 18 };
 
 const OFFSETS = [0, -12, 12, -24, 24, -36, -48];
+/** @param {number} v */
 const n = (v) => Number(v.toFixed(2));
+/** @param {number} i */
 const X = (i) => AREA.left + i * AREA.width;
+/** @param {number} a */
 const Y = (a) => AREA.top + (1 - a) * AREA.height;
+/** @param {string} text */
 const labelWidth = (text) => text.length * 6.2 + 2;
 
+/**
+ * @param {ViewNode} b
+ * @returns {b is ViewNode & { instability: number }}
+ */
+const plottable = (b) => b.kind !== "external" && b.instability !== null && b.instability !== undefined;
+
+/**
+ * @param {View} view
+ * @returns {Dot[]}
+ */
 function groupDots(view) {
-  const plotted = view.nodes.filter((b) => b.kind !== "external" && b.instability !== null && b.instability !== undefined);
+  const plotted = view.nodes.filter(plottable);
+  /** @type {Map<string, (ViewNode & { instability: number })[]>} */
   const byPoint = new Map();
   for (const b of plotted) {
     const key = `${b.instability},${b.abstractness}`;
@@ -34,6 +60,15 @@ function groupDots(view) {
   });
 }
 
+/**
+ * @param {Dot} d
+ * @param {Dot[]} dots
+ * @param {Room[]} placed
+ * @param {number} x0
+ * @param {number} w
+ * @param {number} y
+ * @param {Area} area
+ */
 function fits(d, dots, placed, x0, w, y, area) {
   if (y < area.top + 9 || y > area.top + area.height + 4) return false;
   if (placed.some((p) => x0 < p.x1 && x0 + w > p.x0 && Math.abs(y - p.y) < 12)) return false;
@@ -42,6 +77,13 @@ function fits(d, dots, placed, x0, w, y, area) {
 
 // A dot's label on one side of it (`anchor`) and the room it takes, or null where it
 // does not fit.
+/**
+ * @param {Dot} d
+ * @param {string} anchor
+ * @param {Dot[]} dots
+ * @param {Room[]} placed
+ * @param {Area} area
+ */
 function labelBeside(d, anchor, dots, placed, area) {
   const w = labelWidth(d.text);
   const x0 = anchor === "start" ? d.x + 9 : d.x - 9 - w;
@@ -54,7 +96,12 @@ function labelBeside(d, anchor, dots, placed, area) {
 
 // Beside the dot, nudged up or down past earlier labels; a label that fits
 // nowhere stays null and the dot shows its name on hover only.
+/**
+ * @param {Dot[]} dots
+ * @param {Area} [area]
+ */
 export function placeLabels(dots, area = AREA) {
+  /** @type {Room[]} */
   const placed = [];
   for (const d of [...dots].sort((a, b) => a.y - b.y || a.x - b.x)) {
     const [side, other] = d.x > area.left + area.width * 0.62 ? ["end", "start"] : ["start", "end"];
@@ -66,7 +113,12 @@ export function placeLabels(dots, area = AREA) {
   return dots;
 }
 
+/**
+ * @param {Dot} d
+ * @param {number} i
+ */
 function dotSvg(d, i) {
+  /** @param {number} v */
   const two = (v) => Number(v).toFixed(2);
   const left = d.x > AREA.left + AREA.width * 0.62;
   const leader = d.label?.leader ? `<line x1="${n(d.x)}" y1="${n(d.y)}" x2="${n(d.label.x + (d.label.anchor === "start" ? -2 : 2))}" y2="${n(d.label.y - 4)}"/>` : "";
@@ -76,9 +128,14 @@ function dotSvg(d, i) {
     + `<text class="hov" x="${n(left ? d.x - 9 : d.x + 9)}" y="${n(d.y - 9)}" text-anchor="${left ? "end" : "start"}">${esc(d.names.join(", "))} · I ${two(d.I)}, A ${two(d.A)}</text></g>`;
 }
 
+/**
+ * @param {View} view
+ * @param {number} threshold
+ */
 export function chartSvg(view, threshold) {
   const dots = placeLabels(groupDots(view));
   const t = threshold;
+  /** @param {number[][]} pts */
   const poly = (pts) => pts.map(([i, a]) => `${n(X(i))},${n(Y(a))}`).join(" ");
   const { left, top, width, height, bottom, right } = AREA;
   const ticks = [0, 0.5, 1].map((v) => `<text class="ax" x="${n(X(v))}" y="${top + height + 15}" text-anchor="middle">${v}</text>`

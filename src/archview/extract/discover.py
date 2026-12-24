@@ -1,5 +1,6 @@
-"""Work out which top-level packages a Python repo contains, and from where; and which
-package a folder belongs to, when the path given is one inside a package (ADR 0034).
+"""Work out which top-level packages a Python repo contains, from where, and which one to
+analyse; and which package a folder belongs to, when the path given is one inside a
+package (ADR 0034).
 
 This is the only reason `archview` needs no configuration for the common case
 (requirement V13); the rules file's `source_roots` overrides it.
@@ -8,6 +9,9 @@ This is the only reason `archview` needs no configuration for the common case
 from __future__ import annotations
 
 from pathlib import Path
+
+from archview.extract.errors import ExtractionError, SeveralFound
+from archview.model.language import markers
 
 SKIP_DIRS = frozenset(
     {
@@ -59,6 +63,62 @@ def find_packages(repo: Path) -> dict[str, Path]:
     if not found:  # namespace packages have no __init__.py
         found = _first_wins(bases, _has_python)
     return found
+
+
+def packages_in(repo: Path, source_roots: tuple[str, ...]) -> dict[str, Path]:
+    """Each package below the `source_roots` with the folder it is imported from, the first
+    root with a name winning; without source roots, what `find_packages` finds."""
+    if not source_roots:
+        return find_packages(repo)
+    found: dict[str, Path] = {}
+    for root in source_roots:
+        base = repo / root
+        for child in sorted(base.iterdir()) if base.is_dir() else ():
+            if child.is_dir() and child.name not in found and _has_python(child):
+                found[child.name] = base
+    return found
+
+
+def choose_package(
+    repo: Path, source_roots: tuple[str, ...], asked: str | None
+) -> tuple[str, dict[str, Path]]:
+    """The package to analyse, and where each package found is imported from."""
+    packages = packages_in(repo, source_roots)
+    if not source_roots:
+        packages |= _not_searched_for(repo, asked, packages)
+    return _choose(packages, repo, asked), packages
+
+
+def _not_searched_for(repo: Path, asked: str | None, found: dict[str, Path]) -> dict[str, Path]:
+    """A package the search skips but `asked` names; or the repo's own folder, when it is
+    a package and nothing else answers."""
+    if asked in found or (asked is None and found):
+        return {}
+    if asked and (root := find_named(repo, asked)):
+        return {asked: root}
+    if asked in (None, repo.name) and _can_be_imported(repo):
+        return {repo.name: repo.parent}
+    return {}
+
+
+def _can_be_imported(folder: Path) -> bool:
+    return has_init(folder) and "." not in folder.name  # no import can name one with a dot
+
+
+def _choose(packages: dict[str, Path], repo: Path, asked: str | None) -> str:
+    names = ", ".join(sorted(packages)) or "none"
+    if asked is not None:
+        if asked not in packages:
+            raise ExtractionError(f"no package {asked!r} in {repo} (found: {names})")
+        return asked
+    if not packages:
+        others = " or ".join(markers().values())
+        raise ExtractionError(
+            f"no Python package (a folder with .py files) and no {others} in {repo}"
+        )
+    if len(packages) > 1:
+        raise SeveralFound(f"several packages in {repo} ({names}); pick one with --package")
+    return next(iter(packages))
 
 
 def find_named(repo: Path, name: str) -> Path | None:

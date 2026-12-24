@@ -14,13 +14,14 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from archview.extract import typescript
-from archview.extract.discover import find_named, find_packages, has_init, top_package
-from archview.extract.errors import ExtractionError
-from archview.extract.python import build_model
+from archview.extract.discover import packages_in, top_package
+from archview.extract.errors import ExtractionError, SeveralFound
+from archview.extract.extractor import Extraction, Source
+from archview.extract.registry import EXTRACTORS
 from archview.model.filter import scoped_model, without_files
 from archview.model.graph import Import, Model
 from archview.model.index import index_of
+from archview.model.language import DEFAULT, LANGUAGES, PYTHON, TYPESCRIPT, markers
 from archview.model.names import stripped_source_root, within
 from archview.model.query import Cycle, all_cycles, cycles_among
 from archview.rules.baseline import (
@@ -49,7 +50,7 @@ class ProjectError(Exception):
 
 
 class SeveralPackages(ProjectError):
-    """More than one top-level Python package, and none was named."""
+    """More than one top-level package, and none was named."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +63,8 @@ class Project:
     model: Model
     opened: str | None = None  # the package inside `package` that the path is (ADR 0034)
     planned: frozenset[Import] = frozenset()  # the imports in `model` that a plan added
+    known_as: frozenset[str] = frozenset()  # what else sibling packages may import it by
+    empty_roots: tuple[str, ...] | None = None  # as the extractor gave them (ADR 0047)
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,7 +107,7 @@ def locate(
     top = top_package(here)
     if (
         top is None
-        or _language(here, config, language, tsconfig) == "typescript"
+        or _language(here, config, language, tsconfig) != PYTHON.name
         or _holds_the_project(here, top, package or config.package, own)
     ):
         return Location(here, package, language)
@@ -115,7 +118,7 @@ def _inside(top: Path, here: Path) -> Location:
     """The project that holds the package `top`, opened at `here` in it."""
     root = top.parent
     repo = root.parent if root.name == "src" else root
-    return Location(repo, top.name, "python", ".".join(here.relative_to(root).parts))
+    return Location(repo, top.name, PYTHON.name, ".".join(here.relative_to(root).parts))
 
 
 def _holds_the_project(here: Path, top: Path, asked: str | None, rules: Path | None) -> bool:
@@ -142,34 +145,37 @@ def open_project(
     if config is None:
         config = config_at(path)
     tsconfig = tsconfig or config.tsconfig
-    if _language(at.repo, config, at.language, tsconfig) == "typescript":
-        return _open_typescript(at, config, path, tsconfig)
-    return _open_python(at, config, path)
+    language = _language(at.repo, config, at.language, tsconfig)
+    source = Source(at.repo, at.package or config.package, config.source_roots, tsconfig)
+    return _opened(at, config, path, _read(language, source))
 
 
-def _open_typescript(
-    at: Location, config: Config, path: Path | None, tsconfig: str | None
-) -> Project:
-    model = _typescript_model(at.repo, config, at.package or config.package, tsconfig)
-    kept = without_files(model, config.exclude)
-    return Project(at.repo, model.project, at.repo, config, path, kept)
-
-
-def _open_python(at: Location, config: Config, path: Path | None) -> Project:
-    name, packages = _python_packages(at, config)
-    extra = (
-        tuple(sorted((n, root) for n, root in packages.items() if n != name))
-        if config.source_roots
-        else ()
+def _opened(at: Location, config: Config, path: Path | None, found: Extraction) -> Project:
+    """The project `at`, with the rules at `path`, from what its extractor `found`."""
+    model = without_files(found.model, config.exclude)
+    name = model.project
+    inside = at.folder != name and at.folder in index_of(model).nodes
+    return Project(
+        repo=at.repo,
+        package=name,
+        source_root=found.source_root or at.repo,
+        config=config,
+        config_path=path,
+        model=model,
+        opened=at.folder if inside else None,
+        known_as=found.known_as,
+        empty_roots=found.empty_roots,
     )
+
+
+def _read(language: str, source: Source) -> Extraction:
+    """What the language's extractor makes of `source`, its errors as this module's."""
     try:
-        model = build_model(name, packages[name], relative_to=at.repo, extra=extra)
+        return EXTRACTORS[language](source)
+    except SeveralFound as error:
+        raise SeveralPackages(str(error)) from None
     except ExtractionError as error:
         raise ProjectError(str(error)) from None
-    model = without_files(model, config.exclude)
-    inside = at.folder != name and at.folder in index_of(model).nodes
-    opened = at.folder if inside else None
-    return Project(at.repo, name, packages[name], config, path, model, opened)
 
 
 def neighbours_rules(at: Location) -> Path | None:
@@ -181,91 +187,30 @@ def neighbours_rules(at: Location) -> Path | None:
     config = load_config(path)
     if (
         config.workspace is None
-        and _language(at.repo, config, None, config.tsconfig) == "python"
+        and _language(at.repo, config, None, config.tsconfig) == PYTHON.name
         and config.package in (None, at.package)
-        and at.package in _packages(at.repo, config)
+        and at.package in packages_in(at.repo, config.source_roots)
     ):
         return None
     return path
 
 
 def _language(repo: Path, config: Config, asked: str | None, tsconfig: str | None) -> str:
-    """`--language`, then the rules file; else a tsconfig means TypeScript."""
+    """`--language`, then the rules file; else a tsconfig means TypeScript, and so on for
+    each language with a file that marks its repos."""
     chosen = asked or config.language
     if chosen:
         return chosen
-    return "typescript" if tsconfig or (repo / "tsconfig.json").is_file() else "python"
-
-
-def _typescript_model(repo: Path, config: Config, name: str | None, tsconfig: str | None) -> Model:
-    if len(config.source_roots) > 1:
-        raise ProjectError(
-            "a TypeScript project has one source root; "
-            f"source_roots lists {len(config.source_roots)}"
-        )
-    root = config.source_roots[0] if config.source_roots else None
-    try:
-        return typescript.extract(repo, name, tsconfig, root)
-    except typescript.ExtractionError as error:
-        raise ProjectError(str(error)) from None
-
-
-def _packages(repo: Path, config: Config) -> dict[str, Path]:
-    if not config.source_roots:
-        return find_packages(repo)
-    found: dict[str, Path] = {}
-    for root in config.source_roots:
-        base = repo / root
-        for child in sorted(base.iterdir()) if base.is_dir() else ():
-            if child.is_dir() and child.name not in found and any(child.glob("*.py")):
-                found[child.name] = base
-    return found
-
-
-def _python_packages(at: Location, config: Config) -> tuple[str, dict[str, Path]]:
-    """The package to analyse, and where each package found is imported from."""
-    packages = _packages(at.repo, config)
-    asked = at.package or config.package
-    if not config.source_roots:
-        packages |= _not_searched_for(at.repo, asked, packages)
-    return _choose(packages, at.repo, asked), packages
-
-
-def _not_searched_for(repo: Path, asked: str | None, found: dict[str, Path]) -> dict[str, Path]:
-    """A package the search skips but `asked` names; or the repo's own folder, when it is
-    a package and nothing else answers."""
-    if asked in found or (asked is None and found):
-        return {}
-    if asked and (root := find_named(repo, asked)):
-        return {asked: root}
-    if asked in (None, repo.name) and _is_a_package(repo):
-        return {repo.name: repo.parent}
-    return {}
-
-
-def _is_a_package(folder: Path) -> bool:
-    return has_init(folder) and "." not in folder.name  # no import can name one with a dot
-
-
-def _choose(packages: dict[str, Path], repo: Path, asked: str | None) -> str:
-    names = ", ".join(sorted(packages)) or "none"
-    if asked is not None:
-        if asked not in packages:
-            raise ProjectError(f"no package {asked!r} in {repo} (found: {names})")
-        return asked
-    if not packages:
-        raise ProjectError(
-            f"no Python package (a folder with .py files) and no tsconfig.json in {repo}"
-        )
-    if len(packages) > 1:
-        raise SeveralPackages(f"several packages in {repo} ({names}); pick one with --package")
-    return next(iter(packages))
+    if tsconfig:
+        return TYPESCRIPT.name
+    marked = (name for name, marker in markers().items() if (repo / marker).is_file())
+    return next(marked, DEFAULT.name)
 
 
 def package_dir(project: Project) -> Path:
     """The directory the model's root id stands for; nested rules files live below it."""
-    if project.model.language != "typescript":
-        return project.source_root / project.package
+    if LANGUAGES[project.model.language].module_suffix:
+        return project.source_root.joinpath(*project.package.split(project.model.separator))
     roots = project.config.source_roots
     return project.repo / (roots[0] if roots else stripped_source_root(project.model) or "")
 
@@ -425,20 +370,13 @@ def _baselined(
 
 
 def _empty_source_root_warnings(project: Project) -> list[Notice]:
-    """A `source_roots` entry that did not contribute to the analysed package
-    (issue #10). Each language has its own truthful way to answer "did this root
-    contribute anything", so this asks that language's own question rather than
-    guessing from one shared rule - mirroring the existing `language`-gated seams for
-    this same `source_root` discrepancy (`workspace.py`'s `p.project.model.language
-    == "python"`, `server/state.py`'s branch on `"typescript"`)."""
-    roots = project.config.source_roots
-    if not roots:
-        return []
-    empty = (
-        _empty_typescript_roots(project, roots)
-        if project.model.language == "typescript"
-        else _empty_python_roots(project, roots)
-    )
+    """A `source_roots` entry that did not contribute to the analysed package (issue #10):
+    the ones the extractor names, or else those no file of the model lies under."""
+    empty = project.empty_roots
+    if empty is None:
+        files = [n.file for n in project.model.nodes if n.file]
+        roots = sorted(set(project.config.source_roots))
+        empty = tuple(root for root in roots if not any(_under(root, file) for file in files))
     return [
         Notice(
             "empty_source_root",
@@ -449,47 +387,8 @@ def _empty_source_root_warnings(project: Project) -> list[Notice]:
     ]
 
 
-def _empty_python_roots(project: Project, roots: tuple[str, ...]) -> list[str]:
-    """`_packages`/`_choose` pick exactly one winning root per package, and
-    `project.source_root` is it - so a naive version of this would compare each
-    configured root's *resolved* path against only the winner's. That over-reports:
-    `source_roots = ["src", "plugins"]` with `a` under `src/` and `b` under
-    `plugins/` is not a mistake - `package` exists for exactly this repo shape - so a
-    root that produced a *sibling* package the current `--package` run did not select
-    must not read as contributing nothing (Fix 4, review). This asks `_packages`
-    again - the same question `open_project` already asked to pick a winner - for
-    every root that produced *any* package, not just the chosen one, and only a root
-    absent from that whole set is reported. A single configured root is never empty
-    here: `_choose` raises `ProjectError` before `open_project` returns a `Project`
-    unless that lone root was the one that produced the package."""
-    if len(roots) <= 1:
-        return []
-    produced = {base.resolve() for base in _packages(project.repo, project.config).values()}
-    return sorted(root for root in set(roots) if (project.repo / root).resolve() not in produced)
-
-
-def _empty_typescript_roots(project: Project, roots: tuple[str, ...]) -> list[str]:
-    """Unlike the Python path, `typescript.build_model`'s own root filter (`_below`)
-    never validates that a configured root matched anything, so a bad single root -
-    the only multiplicity TypeScript allows, `_typescript_model` rejects more than
-    one - still lets `open_project` succeed, silently, with an almost-empty model.
-    Ask the model directly instead: a TypeScript `Node.file` carries the configured
-    root as a literal prefix by construction, so a root none of them start with
-    contributed nothing - exactly what the base commit's string check got right for
-    this language."""
-    files = [n.file for n in project.model.nodes if n.file]
-    return sorted(root for root in set(roots) if not any(_under_ts_root(f, root) for f in files))
-
-
-def _under_ts_root(file: str, root: str) -> bool:
-    prefix = _ts_root_prefix(root)
-    return not prefix or file == prefix or file.startswith(f"{prefix}/")
-
-
-def _ts_root_prefix(root: str) -> str:
-    """Normalise a configured root the way `posixpath.normpath` would resolve it -
-    handling `"./"`, a trailing slash and `"a/../a"` - without touching the
-    filesystem: `Node.file` here is a path string from the model, not a real path
-    relative to this process's cwd."""
-    normalized = posixpath.normpath(root)
-    return "" if normalized in (".", "") else normalized
+def _under(root: str, file: str) -> bool:
+    """Whether `file` lies under `root`, both paths from the repo. `normpath` reads `"./"`,
+    a trailing slash and `"a/../a"` without touching the disk."""
+    folder = posixpath.normpath(root)
+    return folder == "." or file == folder or file.startswith(f"{folder}/")

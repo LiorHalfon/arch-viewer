@@ -4,14 +4,23 @@
 // sets the hash, and the hash change shows the place; app.js says how to show one
 // (onPlace), so this module needs nothing above it. The breadcrumbs live here too.
 
+/** @import { Plan } from "./plan.js" */
+
+/** @typedef {{ root: string, package: string | null, plan: Plan | null }} Place  what a hash names */
+
 import { planFromParam, planParam } from "./plan.js";
 import { bakedPlace } from "./snapshot.js";
-import { $, sep, state } from "./state.js";
+import { $, projectSummary, sep, state } from "./state.js";
 import { esc } from "./text.js";
 
 // The key a place's zoom and scroll position are kept under.
+/** @type {(pkg: string | null, root: string | null) => string} */
 export const placeKey = (pkg, root) => `${pkg || ""}|${root}`;
 
+/**
+ * @param {string} root
+ * @param {string | null} pkg
+ */
 export function hrefFor(root, pkg, plan = state.linkPlan) {
   const query = [pkg && `package=${encodeURIComponent(pkg)}`, planParam(plan) && `plan=${encodeURIComponent(planParam(plan))}`];
   const tail = query.filter(Boolean).join("&");
@@ -19,6 +28,11 @@ export function hrefFor(root, pkg, plan = state.linkPlan) {
 }
 
 // The place a hash names, and the plan it carries; an empty hash is the project's top.
+/**
+ * @param {string} hash
+ * @param {string} project
+ * @returns {Place}
+ */
 export function placeFromHash(hash, project) {
   const [rootPart, ...rest] = hash.replace(/^#\/?/, "").split("?");
   const query = new URLSearchParams(rest.join("?"));
@@ -28,18 +42,22 @@ export function placeFromHash(hash, project) {
 
 // Where the hash points. A static snapshot answers no plan (ADR 0022), so it drops one,
 // and a place it has no answer for opens its top.
+/** @returns {Place} */
 export function here() {
-  const place = placeFromHash(location.hash, state.project.project);
+  const place = placeFromHash(location.hash, projectSummary().project);
   if (!state.snapshot) return place;
-  return bakedPlace({ ...place, plan: null }, state.snapshot.answers, state.project.project);
+  return bakedPlace({ ...place, plan: null }, state.snapshot.answers, projectSummary().project);
 }
 
+/** @type {(root: string, pkg: string | null) => void} */
 let showPlace = () => {};
 
+/** @param {(root: string, pkg: string | null) => void} show */
 export function onPlace(show) {
   showPlace = show;
 }
 
+/** @param {string} root */
 export function go(root, pkg = state.package) {
   const target = hrefFor(root, pkg);
   if (location.hash === target) showPlace(root, pkg);
@@ -48,19 +66,21 @@ export function go(root, pkg = state.package) {
 
 // At the workspace's own top level (no package drilled into yet), every node is a
 // sibling package: clicking one enters it rather than drilling within the same model.
+/** @param {string} id */
 export const enterOrOpen = (id) => go(id, state.isWorkspace && !state.package ? id : state.package);
 
+/** @param {string} root */
 export function crumbs(root) {
   const el = $("crumbs");
   el.innerHTML = "";
   if (state.isWorkspace) {
     if (!state.package) {
-      el.insertAdjacentHTML("beforeend", `<span class="here">${esc(state.project.project)}</span>`);
+      el.insertAdjacentHTML("beforeend", `<span class="here">${esc(projectSummary().project)}</span>`);
       return;
     }
     const a = document.createElement("a");
-    a.textContent = state.project.project;
-    a.href = hrefFor(state.project.project, null);
+    a.textContent = projectSummary().project;
+    a.href = hrefFor(projectSummary().project, null);
     el.append(a);
     el.insertAdjacentHTML("beforeend", '<span class="sep">/</span>');
   }
@@ -80,7 +100,7 @@ export function crumbs(root) {
 }
 
 export function bindHome() {
-  $("home").onclick = (e) => { e.preventDefault(); go(state.project.project, null); };
+  $("home").onclick = (e) => { e.preventDefault(); go(projectSummary().project, null); };
   $("up").onclick = () => {
     if (!state.view || !state.view.parent) return;
     // Up from a package's own root (ADR 0012) leaves the package, back to the workspace.

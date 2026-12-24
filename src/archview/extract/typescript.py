@@ -19,7 +19,9 @@ from pathlib import Path
 from typing import Any
 
 from archview.extract.errors import ExtractionError
+from archview.extract.extractor import Extraction, Source
 from archview.model.graph import ExtractionWarning, Import, Model, Node
+from archview.model.language import TYPESCRIPT
 from archview.model.names import ancestors, parent
 
 SEP = "/"
@@ -39,8 +41,9 @@ TIMEOUT = 120  # seconds; a wedged toolchain must not hang `check` in CI or the 
 def read_facts(repo: Path, tsconfig: Path) -> dict[str, Any]:
     """Run `typescript.mjs` on the project and return what it prints.
 
-    `{"files": [{"file", "abstract", "imports": [{"specifier", "resolved", "line", "text",
-    "type_only", "lazy", "dynamic", "builtin", "alias"}]}]}` - paths relative to `repo`;
+    `{"files": [{"file", "definitions", "abstractions", "imports": [{"specifier", "resolved",
+    "line", "text", "type_only", "lazy", "dynamic", "builtin", "alias"}]}]}` - paths relative
+    to `repo`; the first two count what the file exports (ADR 0045);
     `specifier` is None only for a dynamic import; `alias`: an unresolved specifier that
     matches a tsconfig `paths` pattern pointing inside the repo.
     """
@@ -153,7 +156,7 @@ def build_model(facts: dict[str, Any], project: str, source_root: str | None = N
         project=project,
         nodes=(*_tree(project, ids, files), *(Node(e, None, "external") for e in externals)),
         imports=tuple(sorted(imports, key=lambda i: (i.importer, i.imported, i.line))),
-        language="typescript",
+        language=TYPESCRIPT.name,
         warnings=tuple(sorted(warnings, key=lambda w: (w.module, w.line))),
         separator=SEP,
     )
@@ -184,8 +187,15 @@ def _tree(project: str, ids: dict[str, str], files: dict[str, Any]) -> list[Node
     for file, node_id in ids.items():
         for directory in ancestors(node_id, SEP)[1:-1]:
             nodes.setdefault(directory, Node(directory, parent(directory, SEP), "package"))
-        abstract = bool(files.get(file, {}).get("abstract"))
-        nodes[node_id] = Node(node_id, parent(node_id, SEP), "module", file, abstract)
+        found = files.get(file, {})  # empty for a file that is imported but not read
+        nodes[node_id] = Node(
+            id=node_id,
+            parent=parent(node_id, SEP),
+            kind="module",
+            file=file,
+            definitions=found.get("definitions", 0),
+            abstractions=found.get("abstractions", 0),
+        )
     return sorted(nodes.values(), key=lambda n: n.id)
 
 
@@ -236,14 +246,18 @@ def _imported(target: Target, ids: dict[str, str], project: str) -> str | None:
     return None
 
 
-def project_name(repo: Path) -> str:
-    """`package.json` name without its `@scope/`; else the directory name."""
+def npm_name(repo: Path) -> str | None:
+    """The `name` in `package.json`, `@scope/` and all; None when there is no usable one."""
     try:
         data = json.loads((repo / "package.json").read_text())
     except (OSError, ValueError):
-        data = None
+        return None
     name = data.get("name") if isinstance(data, dict) else None
-    return name.rpartition("/")[2] if isinstance(name, str) and name else repo.name
+    return name if isinstance(name, str) and name else None
+
+
+def unscoped(name: str) -> str:
+    return name.rpartition("/")[2]
 
 
 def find_tsconfigs(repo: Path, limit: int = 5) -> list[str]:
@@ -256,15 +270,28 @@ def find_tsconfigs(repo: Path, limit: int = 5) -> list[str]:
     return sorted(found)[:limit]
 
 
-def extract(
-    repo: Path, name: str | None = None, tsconfig: str | None = None, source_root: str | None = None
-) -> Model:
-    """The model of the TypeScript project at `repo`; `tsconfig` is relative to `repo`."""
-    repo = Path(repo).resolve()
-    wanted = tsconfig or "tsconfig.json"
+def read_typescript(source: Source) -> Extraction:
+    """The TypeScript project at the repo, named after its npm package or its folder. A
+    workspace's packages import each other by the npm name, with or without the scope."""
+    if len(source.source_roots) > 1:
+        raise ExtractionError(
+            "a TypeScript project has one source root; "
+            f"source_roots lists {len(source.source_roots)}"
+        )
+    repo = source.repo.resolve()
+    facts = read_facts(repo, _tsconfig(repo, source.tsconfig or "tsconfig.json"))
+    npm = npm_name(repo)
+    project = source.package or (unscoped(npm) if npm else repo.name)
+    root = source.source_roots[0] if source.source_roots else None
+    return Extraction(
+        build_model(facts, project, root),
+        known_as=frozenset({npm, unscoped(npm)}) if npm else frozenset(),
+    )
+
+
+def _tsconfig(repo: Path, wanted: str) -> Path:
     if not (repo / wanted).is_file():
         found = find_tsconfigs(repo)
         hint = f"; found {', '.join(found)} - pick one with --tsconfig" if found else ""
         raise ExtractionError(f"no {wanted} in {repo}{hint}")
-    facts = read_facts(repo, repo / wanted)
-    return build_model(facts, name or project_name(repo), source_root)
+    return repo / wanted

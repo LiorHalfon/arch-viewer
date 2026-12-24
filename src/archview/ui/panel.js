@@ -3,14 +3,17 @@
 // and the extraction warnings, as html-builders/source.js writes them. report.js fills
 // it with the rest.
 
+/** @import { Import, Source, ViewEdge } from "./types" */
+
 import { api, sourceText } from "./api.js";
 import { byLine, lineHtml, lineTitle, sourceHtml, sourceTitle, warningsHtml } from "./html-builders/source.js";
 import { edgeKey } from "./layout.js";
 import { saveOptions, sizePanel } from "./options.js";
 import { enableResize, PANEL_DEFAULT } from "./resize.js";
-import { $, short, state, toast } from "./state.js";
-import { esc, grammarName } from "./text.js";
+import { $, $$, projectSummary, short, state, toast } from "./state.js";
+import { esc, grammarName, messageOf } from "./text.js";
 
+/** @type {() => void} */
 let sourceChanged = () => {};
 
 // Counts every opening of the panel, so a file's text that arrives after the visitor
@@ -19,18 +22,24 @@ let opened = 0;
 
 // `changed()` runs when the file shown in the panel changes, so the file drawer can
 // mark it.
+/** @param {() => void} changed */
 export function onSourceChange(changed) {
   sourceChanged = changed;
 }
 
 // The highlight.js grammar for one file; an unknown one would throw, so fall back.
+/** @param {string} file */
 const grammarOf = (file) => {
   const name = grammarName(file);
-  return window.hljs && hljs.getLanguage(name) ? name : "plaintext";
+  return window.hljs?.getLanguage(name) ? name : "plaintext";
 };
 
 // Opens with nothing marked on the diagram: a panel about a line, a box or a file marks it
 // once this has run.
+/**
+ * @param {string} titleHtml
+ * @param {string} bodyHtml
+ */
 export function openPanel(titleHtml, bodyHtml, code = false) {
   opened += 1;
   unmark();
@@ -65,17 +74,23 @@ function unmark() {
 }
 
 // Marks what the open panel is about on the diagram.
+/** @param {string} selector */
 export function select(selector) {
   document.querySelectorAll(selector).forEach((g) => g.classList.add("selected"));
 }
 
+/**
+ * @param {HTMLElement} container
+ * @param {Import[]} imports
+ */
 function wireImports(container, imports) {
-  container.querySelectorAll(".imports li").forEach((li) => {
+  $$(".imports li", container).forEach((li) => {
     const imp = imports[Number(li.dataset.n)];
     li.onclick = () => openSource(imp.importer, imp.line);
   });
 }
 
+/** @param {ViewEdge} edge */
 export function openEdge(edge) {
   const body = openPanel(lineTitle(edge, short), lineHtml(edge, short));
   // A line drawn again while its panel is open keeps its mark, and stays drawn if quiet.
@@ -84,27 +99,44 @@ export function openEdge(edge) {
   wireImports(body, edge.imports);
 }
 
+/**
+ * @param {string} module
+ * @returns {Promise<Source>}
+ */
 function fetchSource(module) {
   const q = new URLSearchParams({ module });
   if (state.package) q.set("package", state.package);
-  return api(`/api/source?${q}`);
+  return /** @type {Promise<Source>} */ (api(`/api/source?${q}`));
 }
 
 // The file's text as HTML, coloured when highlight.js is on the page.
-const coloured = (text, grammar) => (window.hljs ? hljs.highlight(text, { language: grammar, ignoreIllegals: true }).value : esc(text));
+/**
+ * @param {string} text
+ * @param {string} grammar
+ */
+const coloured = (text, grammar) => (window.hljs ? window.hljs.highlight(text, { language: grammar, ignoreIllegals: true }).value : esc(text));
 
 // A third of the way down the panel, with the lines above it to read it by.
+/**
+ * @param {HTMLElement} body
+ * @param {number} line
+ */
 function scrollToLine(body, line) {
   const lineHeight = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--line")) || 18;
   body.scrollTop = Math.max(0, (line - 1) * lineHeight - body.clientHeight / 3);
 }
 
+/**
+ * @param {string} module
+ * @param {number | null} [line]
+ */
 export async function openSource(module, line = null) {
+  /** @type {Source} */
   let source;
   try {
     source = await fetchSource(module);
   } catch (error) {
-    toast(error.message);
+    toast(messageOf(error));
     return;
   }
   const mine = ++opened;
@@ -116,18 +148,24 @@ export async function openSource(module, line = null) {
     openMissing(module, source.file);
     return;
   }
-  source = { ...source, text };
   const grammar = grammarOf(source.file);
-  const body = openPanel(sourceTitle(source, short(module), line), sourceHtml(source, line, grammar, coloured(source.text, grammar)), true);
+  const body = openPanel(sourceTitle(source, short(module), line), sourceHtml({ ...source, text }, line, grammar, coloured(text, grammar)), true);
   select(`#graph g.node[data-id="${CSS.escape(module)}"]`);
   const imported = byLine(source.imports);
-  body.querySelectorAll(".gutter span.imp").forEach((span) => {
-    span.onclick = () => openSource(imported.get(Number(span.dataset.line))[0].imported);
+  $$(".gutter span.imp", body).forEach((span) => {
+    span.onclick = () => {
+      const [first] = imported.get(Number(span.dataset.line)) ?? [];
+      if (first) openSource(first.imported);
+    };
   });
   if (line) scrollToLine(body, line);
 }
 
 // A saved map names a file that GitHub no longer serves at the map's commit.
+/**
+ * @param {string} module
+ * @param {string} file
+ */
 function openMissing(module, file) {
   openPanel(`<h2>${esc(short(module))}</h2><div class="sub">${esc(file)}</div>`,
     '<p class="hint">GitHub no longer has this file at this commit.</p>', true);
@@ -135,12 +173,12 @@ function openMissing(module, file) {
 }
 
 export function openWarnings() {
-  const warnings = state.project.warnings;
+  const warnings = projectSummary().warnings;
   const body = openPanel(
     `<h2>Extraction warnings</h2><div class="sub">not resolved or followed by the analysis or the checker</div>`,
     warningsHtml(warnings),
   );
-  body.querySelectorAll(".imports li").forEach((li) => {
+  $$(".imports li", body).forEach((li) => {
     const w = warnings[Number(li.dataset.n)];
     li.onclick = () => openSource(w.module, w.line);
   });

@@ -31,7 +31,7 @@ const SAMPLE_DOT = `digraph "t" {
 
 export const node = (id, fields) => ({
   id, name: id.split(".").pop(), kind: "package", parent: null, module_count: 1, layer: 0,
-  fan_in: 0, fan_out: 0, in_cycle: false, abstract: false, instability: 0.5, abstractness: 0,
+  fan_in: 0, fan_out: 0, ca: 0, ce: 0, in_cycle: false, abstract: false, instability: 0.5, abstractness: 0,
   distance: 0.5, zone: "main_sequence", has_children: true, tangled: false, ...fields,
 });
 

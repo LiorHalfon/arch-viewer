@@ -8,18 +8,48 @@ what grimp does not report (`extract/facts.py`).
 
 from __future__ import annotations
 
-import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 import grimp
 
+from archview.extract.discover import choose_package
+from archview.extract.extractor import Extraction, Source
 from archview.extract.facts import FileFacts, scan
 from archview.extract.import_graph import import_graph
 from archview.extract.readable import Unread
 from archview.model.graph import UNREADABLE_FILE, ExtractionWarning, Import, Kind, Model, Node
+from archview.model.language import PYTHON
 
-STDLIB = frozenset(sys.stdlib_module_names) | {"__future__"}
 NOT_READ = FileFacts()  # for an outside package, or a file that cannot be read
+
+
+def read_python(source: Source) -> Extraction:
+    """The package asked for, or the only one. Those under other `source_roots` are read
+    with it (issue #10); without `source_roots` a sibling is an outside package."""
+    name, packages = choose_package(source.repo, source.source_roots, source.package)
+    extra = sorted((n, root) for n, root in packages.items() if n != name)
+    model = build_model(
+        name,
+        packages[name],
+        relative_to=source.repo,
+        extra=tuple(extra) if source.source_roots else (),
+    )
+    return Extraction(
+        model, source_root=packages[name], empty_roots=_empty_roots(source, packages.values())
+    )
+
+
+def _empty_roots(source: Source, produced: Iterable[Path]) -> tuple[str, ...]:
+    """The `source_roots` with no package in them. One that holds only a package that was
+    not asked for did give something: `source_roots = ["src", "plugins"]`, with `a` in one
+    and `b` in the other, is not a mistake."""
+    found = {root.resolve() for root in produced}
+    return tuple(
+        root
+        for root in sorted(set(source.source_roots))
+        if (source.repo / root).resolve() not in found
+    )
 
 
 def _source_file(module: str, source_root: Path, relative_to: Path) -> str | None:
@@ -42,7 +72,7 @@ def _is_internal(module: str, roots: frozenset[str]) -> bool:
 def _is_stdlib(module: str, roots: frozenset[str]) -> bool:
     """True if `module` is the standard library's. The analysed code comes first: a
     project may be a package called `statistics`, and then that name is its own."""
-    return module.split(".")[0] in STDLIB and not _is_internal(module, roots)
+    return module.split(".")[0] in PYTHON.stdlib and not _is_internal(module, roots)
 
 
 def _kind(module: str, roots: frozenset[str], graph: grimp.ImportGraph) -> Kind:
@@ -60,11 +90,6 @@ def _facts(
         if file is not None and module not in left_out:
             facts[module] = scan((base / file).read_text(errors="replace"))
     return facts
-
-
-def _is_bare(file: str | None, facts: FileFacts) -> bool:
-    """An `__init__.py` that only marks a package or re-exports names (ADR 0032)."""
-    return file is not None and Path(file).name == "__init__.py" and not facts.defines
 
 
 def build_model(
@@ -111,8 +136,8 @@ def _node(module: str, kind: Kind, file: str | None, facts: FileFacts) -> Node:
         parent=None if kind == "external" else module.rpartition(".")[0] or None,
         kind=kind,
         file=file,
-        abstract=facts.abstract,
-        bare=_is_bare(file, facts),
+        definitions=facts.definitions,
+        abstractions=facts.abstractions,
     )
 
 

@@ -32,6 +32,13 @@ test("a zone to look at is marked, and a third-party box has no metrics", () => 
   assert.match(boxTitle({ ...api, in_cycle: true }), /<h2>api .*abstract.*cycle.*<\/h2><div class="sub">core\.api</);
 });
 
+test("instability says what it was counted from, over the whole project", () => {
+  const panel = (fields) => boxHtml({ ...core, ...fields }, edges, short);
+  assert.match(panel({ instability: 0.524, ca: 10, ce: 11 }), /<dt>Instability I<\/dt><dd>0\.52 <span class="hint">imports 11 modules, imported by 10, in the whole project<\/span><\/dd>/);
+  assert.match(panel({ instability: 1, ca: 0, ce: 1 }), /imports 1 module, imported by 0,/);
+  assert.match(panel({ instability: null }), /<dt>Instability I<\/dt><dd>–<\/dd>/);
+});
+
 const order = (html) => [...html.matchAll(/<tr data-id="(.*?)"/g)].map((m) => m[1]);
 
 test("the table sorts by a column either way, then by name, and leaves third-party boxes out", () => {
@@ -42,4 +49,22 @@ test("the table sorts by a column either way, then by name, and leaves third-par
   assert.match(metricsTable(nodes, "distance", true), />D ▾<\/th>/);
   assert.match(metricsTable(nodes, "distance", false), />D ▴<\/th>/);
   assert.match(tableTitle("<shop>"), /&lt;shop&gt;/);
+});
+
+const heads = (html) => [...html.matchAll(/<th data-k="(.*?)">(.*?)<\/th>/g)].map((m) => `${m[1]}: ${m[2]}`);
+const cells = (html) => [...html.matchAll(/<td>(.*?)<\/td>/g)].map((m) => m[1]);
+const cart = { ...core, name: "cart", fan_in: 4, fan_out: 0, ca: 3, ce: 1, instability: 0.25 };
+
+test("the table counts what instability counts, modules over the whole project", () => {
+  const html = metricsTable([cart, { ...cart, id: "tax", name: "tax", ca: 9 }], "ca", true);
+  assert.deepEqual(heads(html).slice(0, 4), ["name: Box", "ca: Ca ▾", "ce: Ce", "instability: I"]);
+  assert.deepEqual(cells(html).slice(0, 4), ["tax", "9", "1", "0.25"]);
+  assert.match(html, /<\/table><p class="hint">I = Ce ÷ \(Ca \+ Ce\)\. Ca counts the modules that import a box, and Ce the modules it imports, in the whole project\.<\/p>$/);
+});
+
+test("between a workspace's packages, which have no instability, it counts the imports", () => {
+  const html = metricsTable([{ ...cart, instability: null }], "name", false, true);
+  assert.deepEqual(heads(html).slice(0, 4), ["name: Box ▴", "fan_in: In", "fan_out: Out", "instability: I"]);
+  assert.deepEqual(cells(html).slice(0, 4), ["cart", "4", "0", "–"]);
+  assert.match(html, /<\/table><p class="hint">In and Out count the imports from and to the other packages\.<\/p>$/);
 });

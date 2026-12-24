@@ -22,6 +22,7 @@ from typing import Any
 from archview.model.filter import without_tests
 from archview.model.graph import Model, Node
 from archview.model.index import index_of
+from archview.model.language import LANGUAGES
 from archview.model.metrics import DEFAULT_THRESHOLD
 from archview.model.names import last
 from archview.model.plan import (
@@ -66,11 +67,6 @@ from archview.workspace import Workspace, check_workspace, open_workspace, works
 
 POLL_SECONDS = 1.0
 LINK_PLANS = 8  # plans from the viewer's URL kept analysed, the most recent first
-
-SOURCE_SUFFIXES = {
-    "python": (".py",),
-    "typescript": (".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs", ".json"),
-}
 
 
 def source_files(root: Path, suffixes: tuple[str, ...]) -> list[Path]:
@@ -166,9 +162,10 @@ def _analyse(project: Project, applied: Applied | None = None) -> _Analysis:
 
 
 def _project_signature(project: Project) -> list[tuple[str, float]]:
-    language = project.model.language
-    root = project.repo if language == "typescript" else project.source_root / project.package
-    files = source_files(root, SOURCE_SUFFIXES.get(language, (".py",)))
+    language = LANGUAGES[project.model.language]
+    # ids that are paths start at the repo, where files such as package.json are too
+    root = package_dir(project) if language.module_suffix else project.repo
+    files = source_files(root, language.suffixes)
     extra = [p for p in (project.config_path, baseline_path(project)) if p and p.is_file()]
     return _stamps((*files, *extra, *_nested_files(project)))
 

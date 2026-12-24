@@ -9,7 +9,7 @@ from archview.rules.baseline import apply_baseline, baseline_of, load_baseline
 from archview.rules.check import check
 from archview.rules.config import Config, ConfigError, Exemption, MetricRules
 from archview.rules.rules_file import parse_config
-from tests.builders import model
+from tests.builders import defining, model
 
 
 def kinds(report, failing_only=False):
@@ -167,16 +167,17 @@ def test_reports_component_metrics_and_fails_on_configured_zones():
     assert check(m, ignored).problems == ()
 
 
-def test_component_metrics_leave_a_bare_init_out_of_abstractness():
-    m = model(("app.core.a", "app.ports.store"), ("app.core.b", "app.ports.store"))
-    nodes = tuple(
-        replace(n, file="app/ports/__init__.py", bare=True)
-        if n.id == "app.ports"
-        else replace(n, abstract=n.id == "app.ports.store")
-        for n in m.nodes
-    )
+def test_component_metrics_count_definitions_not_modules():
+    m = model(("app.core.a", "app.ports.store"), ("app.core.b", "app.ports.rows"))
+    m = defining(m, store=(1, 1), rows=(0, 3))
 
-    ports = check(replace(m, nodes=nodes), Config()).metrics["ports"]
+    assert check(m, Config()).metrics["ports"].abstractness == 0.25
+
+
+def test_a_component_whose_only_definition_is_an_interface_is_fully_abstract():
+    m = defining(model(("app.core.a", "app.ports.store")), store=(1, 1))
+
+    ports = check(m, Config()).metrics["ports"]
 
     assert (ports.abstractness, ports.zone) == (1.0, "main_sequence")
 

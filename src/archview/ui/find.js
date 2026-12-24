@@ -2,8 +2,21 @@
 // matches what was typed. Parents come from the tree's nesting, so Python's "." and
 // TypeScript's "/" ids need no separator logic.
 
+/** @import { Kind, TreeItem } from "./types" */
+
+/**
+ * @typedef {{ id: string, name: string, kind: Kind, parent: string | null, member: string | null,
+ *   depth: number, items: number }} Entry  a package or module quick find can pick
+ */
+
+/**
+ * @param {TreeItem} tree
+ * @param {string | null} [member]
+ */
 export function flatten(tree, member = null) {
+  /** @type {Entry[]} */
   const entries = [];
+  /** @type {(item: TreeItem, parent: string | null, depth: number) => void} */
   const walk = (item, parent, depth) => {
     const children = item.children || [];
     entries.push({ id: item.id, name: item.name, kind: item.kind, parent, member, depth, items: item.kind === "package" ? children.length : 0 });
@@ -13,6 +26,10 @@ export function flatten(tree, member = null) {
   return entries;
 }
 
+/**
+ * @param {Entry} entry
+ * @param {string} query
+ */
 function score(entry, query) {
   const name = entry.name.toLowerCase();
   if (name.startsWith(query)) return 0;
@@ -20,6 +37,10 @@ function score(entry, query) {
   return entry.id.toLowerCase().includes(query) ? 2 : -1;
 }
 
+/**
+ * @param {Entry[]} entries
+ * @param {string} query
+ */
 export function rank(entries, query, limit = 10) {
   const q = query.trim().toLowerCase();
   if (!q) return [];

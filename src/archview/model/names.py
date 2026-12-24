@@ -7,6 +7,7 @@ explicitly - from `Model.separator` - so no caller silently assumes one language
 from __future__ import annotations
 
 from archview.model.graph import Model
+from archview.model.language import LANGUAGES
 
 
 def within(name: str, ancestor: str, sep: str) -> bool:
@@ -40,13 +41,13 @@ def truncate(name: str, depth: int, sep: str) -> str:
 
 
 def stripped_source_root(model: Model) -> str | None:
-    """The directory the TypeScript extractor stripped from the ids, read back off the model.
+    """The directory the extractor stripped from ids that are paths, read back off the model.
 
-    Ids are the file path below the source root, prefixed by the project, so what the
+    Such an id is the file path below the source root, prefixed by the project, so what the
     extractor stripped is whatever each `file` has that its id does not. `""` means the ids
-    start at the repo; `None` means Python, or files that disagree.
+    start at the repo; `None` means ids that are not paths, as Python's, or files that disagree.
     """
-    if model.language != "typescript":
+    if LANGUAGES[model.language].module_suffix:
         return None
     sep, prefix = model.separator, model.project + model.separator
     roots = set()

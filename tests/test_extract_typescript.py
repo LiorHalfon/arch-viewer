@@ -1,8 +1,19 @@
 """The TypeScript extractor's Python half: compiler facts turned into the model (ADR 0010)."""
 
+import json
+
 import pytest
 
-from archview.extract.typescript import Target, build_model, classify, find_source_root
+from archview.extract import typescript
+from archview.extract.errors import ExtractionError
+from archview.extract.extractor import Source
+from archview.extract.typescript import (
+    Target,
+    build_model,
+    classify,
+    find_source_root,
+    read_typescript,
+)
 
 
 def fact(specifier, resolved=None, line=1, **flags):
@@ -21,11 +32,12 @@ def fact(specifier, resolved=None, line=1, **flags):
 
 
 def facts(*files):
-    """`files`: (path, imports) or (path, imports, abstract)."""
+    """`files`: (path, imports) or (path, imports, (abstract, all) definitions)."""
     return {
         "files": [
-            {"file": f[0], "imports": list(f[1]), "abstract": f[2] if len(f) > 2 else False}
+            {"file": f[0], "imports": list(f[1]), "abstractions": abstract, "definitions": total}
             for f in files
+            for abstract, total in [f[2] if len(f) > 2 else (0, 0)]
         ]
     }
 
@@ -204,10 +216,45 @@ def test_dynamic_and_unresolved_imports_become_warnings():
     assert m.imports == ()
 
 
-def test_abstract_comes_from_the_facts():
-    m = build_model(facts(("types.ts", [], True), ("order.ts", [])), "p")
+def test_the_definition_counts_come_from_the_facts():
+    m = build_model(facts(("types.ts", [], (1, 1)), ("order.ts", [], (1, 4))), "p")
 
-    assert {n.id: n.abstract for n in m.nodes if n.file} == {
-        "p/order.ts": False,
-        "p/types.ts": True,
+    assert {n.id: (n.abstractions, n.definitions) for n in m.nodes if n.file} == {
+        "p/order.ts": (1, 4),
+        "p/types.ts": (1, 1),
     }
+
+
+@pytest.fixture
+def widget(tmp_path, monkeypatch):
+    """A TypeScript project in the folder `widget`, its compiler's answer made up."""
+    monkeypatch.setattr(typescript, "read_facts", lambda repo, tsconfig: facts(("a.ts", [])))
+    repo = tmp_path / "widget"
+    repo.mkdir()
+    (repo / "tsconfig.json").write_text("{}")
+    return repo
+
+
+def test_a_project_is_known_by_its_npm_name_with_and_without_the_scope(widget):
+    (widget / "package.json").write_text(json.dumps({"name": "@acme/core"}))
+
+    found = read_typescript(Source(widget))
+    assert found.model.project == "core"
+    assert found.known_as == {"@acme/core", "core"}
+
+    asked = read_typescript(Source(widget, package="mine"))
+    assert (asked.model.project, asked.known_as) == ("mine", {"@acme/core", "core"})
+
+
+@pytest.mark.parametrize("text", [None, "{not valid json", "[]", '{"name": ""}'])
+def test_a_project_with_no_npm_name_is_named_after_its_folder(widget, text):
+    if text is not None:
+        (widget / "package.json").write_text(text)
+
+    found = read_typescript(Source(widget))
+    assert (found.model.project, found.known_as) == ("widget", frozenset())
+
+
+def test_a_typescript_project_has_one_source_root(widget):
+    with pytest.raises(ExtractionError, match="has one source root; source_roots lists 2"):
+        read_typescript(Source(widget, source_roots=("src", "lib")))

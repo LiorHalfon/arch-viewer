@@ -1,5 +1,7 @@
 """Small model builders shared by the unit tests."""
 
+from dataclasses import replace
+
 from archview.model.graph import Import, Model, Node
 from archview.model.names import ancestors, parent
 
@@ -52,3 +54,17 @@ def model_with_external() -> Model:
         Import("shop.llm", "openai", "shop/llm.py", 2, "import openai"),
     )
     return Model(project="shop", nodes=nodes, imports=imports)
+
+
+def defining(m: Model, **counts: tuple[int, int]) -> Model:
+    """`m` with (abstract, all) public definitions in some modules, each named by the
+    last part of its id; the other modules define nothing."""
+    return replace(
+        m,
+        nodes=tuple(
+            replace(n, abstractions=found[0], definitions=found[1])
+            if (found := counts.get(n.id.rsplit(m.separator, 1)[-1]))
+            else n
+            for n in m.nodes
+        ),
+    )

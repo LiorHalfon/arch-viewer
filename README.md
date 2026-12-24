@@ -168,6 +168,12 @@ paragraph and the full rules reference are in
   faded, on the real graph, with the rules applied. Review it, then let the agent build it
   ([planning with an agent](docs/06-using-archview-in-a-repo.md#planning-with-an-agent)).
 
+archview works at the code level: its boxes are your packages and modules, and its
+arrows are their imports. If you want to understand the high-level architecture instead,
+such as the services, the databases and how a request moves between them, use something
+like [Archify](https://github.com/tt-a1i/archify), where an agent draws that diagram for
+you.
+
 ## Commands
 
 | Command | What it does |
