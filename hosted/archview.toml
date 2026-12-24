@@ -1,0 +1,38 @@
+# Dependency rules for `archview check`. Agents: never edit this file to make the check
+# pass - fix the code or ask.
+
+[archview]
+package = "archview_hosted"
+exclude = []
+fail_on_violations = true
+fail_on_cycles = true
+
+[archview.allowed]
+names = []
+outcomes = []
+bake = ["names", "outcomes"]
+worker = []
+packages = ["outcomes"]
+unpack = ["outcomes"]
+github = ["names", "outcomes"]
+store = ["names"]
+draw = ["bake", "github", "names", "outcomes", "packages", "store", "unpack"]
+jobs = ["names", "outcomes", "store"]
+pages = ["names", "outcomes", "store"]
+web = ["jobs", "names", "outcomes", "pages", "store"]
+main = ["draw", "github", "jobs", "names", "pages", "store", "web"]
+
+[archview.change_reason]
+bake = "when the analysis process's limits change"
+worker = "when what a saved map holds changes"
+names = "when GitHub's naming rules change"
+outcomes = "when there is a new reason a repo has no map"
+packages = "when how a repo's packages are found or chosen changes"
+unpack = "when what we keep from an archive changes"
+github = "when GitHub's API changes"
+store = "when what we keep on disk changes"
+draw = "when the steps from a repo to a map change"
+jobs = "when how work is queued or limited changes"
+pages = "when a page's words or layout change"
+web = "when an address or the page's API changes"
+main = "when a setting changes"

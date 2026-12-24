@@ -1,0 +1,72 @@
+# archview-hosted
+
+A service that draws the architecture map of any public Python repo on GitHub. Swap
+`github.com` for the service's address in a repo's link and the viewer opens on it.
+
+It downloads the repo's archive, keeps the `.py` files, reads their imports with archview
+and saves the map on disk. It never runs the repo's code.
+
+## Run it
+
+```
+cd hosted
+uv sync
+uv run archview-hosted            # same as: uv run archview-hosted serve
+uv run archview-hosted stats      # the counts, as JSON
+```
+
+At the start it queues a map for each repo on the home page that has none.
+
+## Settings
+
+All come from the environment.
+
+| Name | Default | What it is |
+| --- | --- | --- |
+| `HOSTED_ADDRESS` | `http://localhost:<port>` | The service's public address, used in links and badges. |
+| `HOSTED_DATA` | `./data` | Where saved maps and counts are kept. |
+| `GITHUB_TOKEN` | none | A token for GitHub's API, to raise its rate limit. Never logged. |
+| `PORT` | `8000` | The port to listen on. |
+| `HOSTED_HOST` | `127.0.0.1` | The address to listen on. The Docker image sets `0.0.0.0`. |
+| `HOSTED_VISITOR_HEADER` | none | A header that holds the visitor's address, when a proxy sits in front. |
+| `HOSTED_MAPS_GB` | `4` | The most saved maps (`.json.gz`) to keep, in GB. Oldest-opened go first. Leave room on the disk for the counts and temporary files. |
+
+The service contacts `api.github.com` and `codeload.github.com` only. Those addresses are
+not settings.
+
+The access log is off: it would write visitors' addresses and every repo name they type.
+
+## Tests
+
+```
+uv run pytest --cov
+```
+
+`tests/test_browser.py` drives the real service in a real browser, against a local fake
+GitHub. It uses Playwright's own Chromium if it is installed, else the installed Chrome,
+else it skips. `HOSTED_REQUIRE_BROWSER=1` turns that skip into a failure; CI sets it.
+To install Chromium: `uv run playwright install chromium`.
+
+## The image
+
+`hosted/Dockerfile` builds the service. Build from the repo's top, since it installs
+archview from the folder above `hosted/`:
+
+```
+docker build -f hosted/Dockerfile .
+```
+
+`hosted/Dockerfile.dockerignore` keeps everything but the package's sources out of the
+build. The container starts as root only to give `/data` to the user `app`, then runs the
+service as `app`. `bash hosted/scripts/check_image.sh` builds the image and runs it with a
+root-owned volume and no network; CI runs it as the `image` job.
+
+On Railway, set the service's config path to `hosted/railway.toml` (Railway reads
+`railway.toml` from the repo's top by default), and mount the volume at `/data`. Set these
+variables:
+
+- `HOSTED_ADDRESS`: the public address. It goes into every saved map's About badge.
+- `HOSTED_VISITOR_HEADER=X-Real-IP`: without it every visitor looks like one visitor.
+- `GITHUB_TOKEN`: a token that can read public data only.
+- `HOSTED_DATA=/data`.
+- `HOSTED_MAPS_GB`: the default of `4` suits Railway's Hobby volume, which is capped at 5 GB.

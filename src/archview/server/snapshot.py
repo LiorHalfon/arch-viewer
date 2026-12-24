@@ -18,7 +18,6 @@ from archview.model.graph import Node
 from archview.server.app import UI
 from archview.server.state import NotFound, ViewerState
 
-META = '<meta name="archview-snapshot" content="snapshot.json">'
 TITLE = "<title>archview</title>"
 SETTINGS = [(False, False), (True, False), (False, True), (True, True)]  # externals, hide_tests
 
@@ -78,6 +77,19 @@ def _about_package(state: ViewerState, root: str) -> Iterator[Question]:
         yield key("tree", q), partial(state.tree, root, hide_tests)
 
 
+def page(head: str = TITLE, ui: str = "ui/", snapshot: str = "snapshot.json") -> str:
+    """The viewer's HTML: `head` in place of its `<title>` (HTML, so escaping what it
+    holds is the caller's), every address into the UI starting with `ui` instead of
+    `ui/`, and the meta tag that puts app.js in snapshot mode, naming `snapshot`."""
+    html = (UI / "index.html").read_text()
+    meta = f'<meta name="archview-snapshot" content="{snapshot}">'
+    for old, new in ((TITLE, head.strip()), ("</head>", f"  {meta}\n</head>")):
+        if old not in html:
+            raise ValueError(f"the viewer's index.html has no {old}")
+        html = html.replace(old, new, 1)
+    return html.replace('"ui/', f'"{ui}')
+
+
 def write_site(state: ViewerState, out: Path, about: str | None = None, head: str = TITLE) -> None:
     """The viewer as a static site in `out`, which must not exist yet: the page, with
     the tag that puts app.js in snapshot mode, the UI beside it, and `snapshot.json`
@@ -86,11 +98,6 @@ def write_site(state: ViewerState, out: Path, about: str | None = None, head: st
     tags go with it, such as a link preview's. Escaping what it holds is the caller's."""
     out.mkdir(parents=True)
     shutil.copytree(UI, out / "ui", ignore=shutil.ignore_patterns("index.html"))
-    page = (UI / "index.html").read_text()
-    for old, new in ((TITLE, head.strip()), ("</head>", f"  {META}\n</head>")):
-        if old not in page:
-            raise ValueError(f"the viewer's index.html has no {old}")
-        page = page.replace(old, new, 1)
-    (out / "index.html").write_text(page)
+    (out / "index.html").write_text(page(head))
     snapshot = {"about": about, "answers": answers(state)}
     (out / "snapshot.json").write_text(json.dumps(snapshot, separators=(",", ":")))

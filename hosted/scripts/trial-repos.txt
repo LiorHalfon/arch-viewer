@@ -1,0 +1,21 @@
+# One repo per line: owner/name, then "#" and why it is on the list.
+pallets/flask  # common and small
+psf/requests  # common and small
+encode/httpx  # common and small
+django/django  # large
+sqlalchemy/sqlalchemy  # large (its code is in lib/)
+pandas-dev/pandas  # large
+fastapi/fastapi  # measured before
+pydantic/pydantic  # measured before
+networkx/networkx  # measured before
+encode/uvicorn  # has changed owner, I think, so it tries a rename
+pytest-dev/pytest  # its code is in _pytest
+python/mypy  # several packages at the top
+psf/black  # several packages at the top
+langchain-ai/langchain  # many packages deep inside
+apache/airflow  # many packages deep inside
+googleapis/python-storage  # google/cloud/..., without __init__.py
+huggingface/transformers  # near or over the limits
+home-assistant/core  # near or over the limits
+yt-dlp/yt-dlp  # one package, hundreds of modules
+scrapy/scrapy  # one package, hundreds of modules

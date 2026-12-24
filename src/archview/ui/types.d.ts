@@ -158,9 +158,15 @@ export interface Source {
   module: string;
   file: string;
   abstract: boolean;
-  text: string;
+  /** null in a saved map that keeps no text; api.js's sourceText() then fetches it. */
+  text: string | null;
   imports: Import[];
   warnings: Warning[];
+}
+
+/** A source whose text is there: the answer had it, or sourceText() fetched it. */
+export interface ReadSource extends Source {
+  text: string;
 }
 
 /** model/metrics.py's Metrics. */
@@ -230,6 +236,11 @@ export interface WorkspaceReport {
 export interface Snapshot {
   about: string | null;
   answers: Record<string, unknown>;
+  /** The note's title, and whether it opens with the page; the demo leaves both out. */
+  about_title?: string;
+  about_open?: boolean;
+  /** Where a file's text is read from when an answer has none: a URL ending in "/". */
+  raw?: string;
 }
 
 /**

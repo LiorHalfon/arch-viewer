@@ -1,0 +1,65 @@
+[project]
+name = "archview-hosted"
+version = "0.0.0"
+description = "The hosted viewer: archview on any public Python repo on GitHub"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+    "arch-viewer",
+    "fastapi>=0.141.1",
+    "httpx2>=2.13.0",
+    "uvicorn>=0.53.0",
+]
+
+[project.scripts]
+archview-hosted = "archview_hosted.main:main"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4",
+    "playwright>=1.66.1",
+    "pytest>=8.3",
+    "pytest-cov>=6",
+    "radon>=6.0.1",
+]
+
+[tool.uv.sources]
+arch-viewer = { path = "..", editable = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/archview_hosted"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["src/archview_hosted"]
+warn_unused_ignores = true
+warn_redundant_casts = true
+# archview ships no py.typed, so mypy reads its source from the parent folder.
+mypy_path = "$MYPY_CONFIG_FILE_DIR/../src"
+
+# networkx ships no type information.
+[[tool.mypy.overrides]]
+module = ["networkx", "networkx.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.coverage.run]
+source = ["archview_hosted"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+skip_covered = true
+
+# The repo's limit (ADR 0038), read by ../scripts/crap.py after `pytest --cov` here.
+[tool.crap]
+max = 8
+javascript = ["src/archview_hosted"]

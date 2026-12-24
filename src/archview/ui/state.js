@@ -53,7 +53,7 @@ export const state = {
   trees: /** @type {Map<string, Tree>} */ (new Map()),  // "package|root|tests" -> tree payload
   expanded: /** @type {Set<string>} */ (new Set()),  // package ids opened in place in the file drawer
   source: /** @type {string | null} */ (null),  // module whose source is in the panel
-  snapshot: /** @type {Snapshot | null} */ (null),  // {about, answers} when the page is a static snapshot (ADR 0022)
+  snapshot: /** @type {Snapshot | null} */ (null),  // {about, answers, ...} when the page is a static snapshot (ADR 0022)
   aboutOpen: false,     // the snapshot's note is in the panel
   linkPlan: /** @type {Plan | null} */ (null),  // the plan made in the viewer, read from the URL hash (plan.js)
   planOpen: false,      // the plan is in the panel

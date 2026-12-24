@@ -42,6 +42,47 @@ jobs:
       - name: The tool passes its own rules
         run: uv run archview check
 
+  # The hosted viewer, a separate service in hosted/ with its own environment.
+  hosted:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hosted
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.1.0
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: The page scripts' Node tests need jsdom from the repo root
+        run: npm ci
+        working-directory: .
+      - name: Install
+        run: uv sync --locked
+      - name: Install the browser the browser test uses
+        run: uv run playwright install --with-deps chromium
+      - name: Type check
+        run: uv run mypy
+      - name: Tests, with coverage (fails under 95%)
+        run: uv run pytest --cov
+        env:
+          HOSTED_REQUIRE_NODE: "1"
+          HOSTED_REQUIRE_BROWSER: "1"
+      - name: No function over 8 CRAP (ADR 0038)
+        run: uv run python ../scripts/crap.py
+      - name: The service passes its own rules
+        run: uv run archview check
+
+  # The hosted viewer's image, run the way Railway runs it: a root-owned volume, no network.
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image and run it
+        run: bash hosted/scripts/check_image.sh
+
   # The one-step ways in, used as another repo would (ADR 0036). The plugin's hook is
   # covered by tests/test_one_step_setup.py.
   one-step:

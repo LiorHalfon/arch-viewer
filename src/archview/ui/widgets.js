@@ -88,13 +88,14 @@ const SCHEME_LABELS = { role: "Role", instability: "Instability", zone: "Zone", 
 /** @type {Record<string, string>} */
 const EXPLAIN = { instability: "What is instability?", zone: "What are the zones?" };
 
-const LINES = `<details class="lines"><summary>Lines</summary>
+/** @param {boolean} rules whether the project has any */
+const linesKey = (rules) => `<details class="lines"><summary>Lines</summary>
   <div><span class="ln"></span>imports (count)</div>
   <div><span class="ln ln-thick"></span>thicker: more imports</div>
   <div><span class="ln ln-abs"></span>to an abstraction</div>
   <div><span class="ln ln-typing"></span>type checking only</div>
   <div><span class="ln ln-against"></span>goes up, against the flow</div>
-  <div><span class="ln ln-violation"></span>breaks a rule</div>
+  ${rules ? '<div><span class="ln ln-violation"></span>breaks a rule</div>' : ""}
 </details>`;
 
 const PLAIN_BOXES = `<div class="keys">
@@ -124,14 +125,14 @@ function classRows(view, scheme, picked) {
 /**
  * @param {View} view
  * @param {string} scheme
- * @param {{ picked?: string | null, explain?: boolean }} [options]
+ * @param {{ picked?: string | null, explain?: boolean, rules?: boolean }} [options]
  */
-export function legendHtml(view, scheme, { picked = null, explain = false } = {}) {
+export function legendHtml(view, scheme, { picked = null, explain = false, rules = true } = {}) {
   const buttons = Object.entries(SCHEME_LABELS)
     .map(([key, label]) => `<button type="button" data-scheme="${key}" aria-pressed="${key === scheme}">${label}</button>`).join("");
   const body = scheme === "none" ? PLAIN_BOXES : classRows(view, scheme, picked);
   const about = explain && EXPLAIN[scheme] ? `<button type="button" class="about">${EXPLAIN[scheme]}</button>` : "";
-  return `<div class="lh">Colour by</div><div class="seg" role="group" aria-label="Colour by">${buttons}</div>${body}${about}${planKeys(view)}${LINES}`;
+  return `<div class="lh">Colour by</div><div class="seg" role="group" aria-label="Colour by">${buttons}</div>${body}${about}${planKeys(view)}${linesKey(rules)}`;
 }
 
 // While a view shows a plan (ADR 0025), what its purple and faded marks mean.
@@ -297,13 +298,13 @@ export function renderMetricsPanel(body, view, threshold, { onHoverBox, onClickB
  * @param {HTMLElement} el
  * @param {View} view
  * @param {string} scheme
- * @param {{ picked?: string | null, onScheme?: (scheme: string) => void,
+ * @param {{ picked?: string | null, rules?: boolean, onScheme?: (scheme: string) => void,
  *   onPick?: (row: LegendRow) => void, onExplain?: () => void }} [handlers]
  */
-export function renderLegend(el, view, scheme, { picked = null, onScheme, onPick, onExplain } = {}) {
+export function renderLegend(el, view, scheme, { picked = null, rules = true, onScheme, onPick, onExplain } = {}) {
   const lines = () => /** @type {HTMLDetailsElement | null} */ (el.querySelector("details.lines"));
   const open = lines()?.open;
-  el.innerHTML = legendHtml(view, scheme, { picked, explain: !!onExplain });
+  el.innerHTML = legendHtml(view, scheme, { picked, explain: !!onExplain, rules });
   const details = lines();
   if (open && details) details.open = true;
   /** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll("[data-scheme]")).forEach((b) => { b.onclick = () => onScheme?.(/** @type {string} */ (b.dataset.scheme)); });

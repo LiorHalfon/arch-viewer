@@ -5,7 +5,7 @@
 
 /** @import { Import, Source, ViewEdge } from "./types" */
 
-import { api } from "./api.js";
+import { api, sourceText } from "./api.js";
 import { byLine, lineHtml, lineTitle, sourceHtml, sourceTitle, warningsHtml } from "./html-builders/source.js";
 import { edgeKey } from "./layout.js";
 import { saveOptions, sizePanel } from "./options.js";
@@ -15,6 +15,10 @@ import { esc, grammarName, messageOf } from "./text.js";
 
 /** @type {() => void} */
 let sourceChanged = () => {};
+
+// Counts every opening of the panel, so a file's text that arrives after the visitor
+// opened something else is dropped instead of replacing it.
+let opened = 0;
 
 // `changed()` runs when the file shown in the panel changes, so the file drawer can
 // mark it.
@@ -37,6 +41,7 @@ const grammarOf = (file) => {
  * @param {string} bodyHtml
  */
 export function openPanel(titleHtml, bodyHtml, code = false) {
+  opened += 1;
   unmark();
   if (!code && state.source) { state.source = null; sourceChanged(); }
   state.metricsPanel = null;  // any panel replaces the metrics panel; openMetricsPanel sets it again
@@ -53,6 +58,7 @@ export function openPanel(titleHtml, bodyHtml, code = false) {
 }
 
 export function closePanel() {
+  opened += 1;
   state.metricsPanel = null;
   state.aboutOpen = false;
   state.planOpen = false;
@@ -133,10 +139,17 @@ export async function openSource(module, line = null) {
     toast(messageOf(error));
     return;
   }
+  const mine = ++opened;
+  const text = await sourceText(source).catch(() => null);
+  if (mine !== opened) return;
   state.source = module;
   sourceChanged();
+  if (text === null) {
+    openMissing(module, source.file);
+    return;
+  }
   const grammar = grammarOf(source.file);
-  const body = openPanel(sourceTitle(source, short(module), line), sourceHtml(source, line, grammar, coloured(source.text, grammar)), true);
+  const body = openPanel(sourceTitle(source, short(module), line), sourceHtml({ ...source, text }, line, grammar, coloured(text, grammar)), true);
   select(`#graph g.node[data-id="${CSS.escape(module)}"]`);
   const imported = byLine(source.imports);
   $$(".gutter span.imp", body).forEach((span) => {
@@ -146,6 +159,17 @@ export async function openSource(module, line = null) {
     };
   });
   if (line) scrollToLine(body, line);
+}
+
+// A saved map names a file that GitHub no longer serves at the map's commit.
+/**
+ * @param {string} module
+ * @param {string} file
+ */
+function openMissing(module, file) {
+  openPanel(`<h2>${esc(short(module))}</h2><div class="sub">${esc(file)}</div>`,
+    '<p class="hint">GitHub no longer has this file at this commit.</p>', true);
+  select(`#graph g.node[data-id="${CSS.escape(module)}"]`);
 }
 
 export function openWarnings() {

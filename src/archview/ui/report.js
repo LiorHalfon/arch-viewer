@@ -121,9 +121,9 @@ export function openMetricsTable() {
   render();
 }
 
-// A static demo's note (ADR 0022).
+// A saved map's note (ADR 0022): a demo's by default, or one titled by the snapshot.
 export function openAbout() {
-  openPanel("<h2>About this demo</h2>", state.snapshot?.about ?? "").classList.add("about");
+  openPanel(`<h2>${esc(state.snapshot?.about_title ?? "About this demo")}</h2>`, state.snapshot?.about ?? "").classList.add("about");
   state.aboutOpen = true;
   $("about").classList.remove("hint");
 }

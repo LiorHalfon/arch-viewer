@@ -1,0 +1,19 @@
+# Only what the build copies goes into the context. Everything else stays out, so no .git,
+# node_modules, trial runs, notes or video can end up in the image.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!src
+!hosted
+hosted/trial
+hosted/data
+hosted/tests
+hosted/.venv
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+hosted/scripts
+hosted/.coverage*
