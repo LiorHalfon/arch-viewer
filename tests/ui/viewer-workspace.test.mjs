@@ -67,6 +67,16 @@ test("the top's rules are those between packages, then each package's", async ()
   assert.equal(page.all("#panel .imports").length, 3);
 });
 
+test("the metrics table counts imports between packages, and modules inside one", async () => {
+  const heads = () => page.all("#panel th").map(page.text).slice(1, 3);
+  await page.visit("#/work");
+  page.click("#metrics-table");
+  assert.deepEqual(heads(), ["In", "Out"]);
+  await page.visit("#/shop?package=shop");
+  page.click("#metrics-table");
+  assert.deepEqual(heads(), ["Ca", "Ce"]);
+});
+
 test("inside a package the rules are its own", async () => {
   await page.visit("#/shop?package=shop");
   page.$("panel-title").innerHTML = "";

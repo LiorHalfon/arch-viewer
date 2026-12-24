@@ -36,8 +36,12 @@ Both counts are distinct modules across the whole project, so a component's numb
 not change with the level you are looking at in the viewer, or with the rules file that
 checks it
 ([ADR 0046](decisions/0046-instability-counts-the-whole-project.md)). The
-lines, "In" and "Out" are about the boxes on screen, so a box can have no lines and still
-have an instability.
+lines are about the boxes on screen, so a box can have no lines and still have an
+instability.
+
+The viewer's metrics table shows the same Ca and Ce. Between the packages of a workspace it
+shows "In" and "Out" instead, the imports from and to the other packages, because these
+metrics are not worked out there.
 
 ## Instability, I
 

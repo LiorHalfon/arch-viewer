@@ -106,8 +106,9 @@ export function openMetricsTable() {
   /** @type {Column} */
   let sortKey = "distance";
   let descending = true;
+  const betweenPackages = state.isWorkspace && !state.package;
   const render = () => {
-    const body = openPanel(tableTitle(shownRoot()), metricsTable(nodes, sortKey, descending));
+    const body = openPanel(tableTitle(shownRoot()), metricsTable(nodes, sortKey, descending, betweenPackages));
     /** @type {HTMLElement} */ ($("panel-title").querySelector("[data-explain]")).onclick = openMetricsPanel;
     body.querySelectorAll("th").forEach((th) => {
       th.onclick = () => { descending = th.dataset.k === sortKey ? !descending : true; sortKey = /** @type {Column} */ (th.dataset.k); render(); };
