@@ -11,7 +11,7 @@ archview/
     import_graph.py  # the only caller of grimp: tells it where each package is, words its errors
     readable.py      # leaves out the files grimp cannot read, with a stand-in for their package (ADR 0034)
     python.py        # grimp -> the model: modules, package tree, imports with file:line
-    facts.py         # one `ast` pass per file: TYPE_CHECKING, lazy and dynamic imports, abstract flags
+    facts.py         # one `ast` pass per file: TYPE_CHECKING, lazy and dynamic imports, definition counts
     siblings.py      # imports between sibling packages in a workspace (ADR 0013)
     typescript.py    # the TypeScript compiler's report -> the same model (ADR 0010)
     errors.py        # ExtractionError: one sentence about code that cannot be read
@@ -73,9 +73,9 @@ Sketch (final schema to be written as a JSON Schema file in the repo):
   "schema": 1, "language": "python", "project": "shop", "generated_at": "...",
   "nodes": [
     {"id": "shop.services", "parent": "shop", "kind": "package", "file": null,
-     "abstract": false, "module_count": 14},
+     "definitions": 0, "abstractions": 0},
     {"id": "shop.services.pricing", "parent": "shop.services", "kind": "module",
-     "file": "src/shop/services/pricing.py", "abstract": false}
+     "file": "src/shop/services/pricing.py", "definitions": 4, "abstractions": 1}
   ],
   "imports": [
     {"importer": "shop.api.routes", "imported": "shop.services.pricing",

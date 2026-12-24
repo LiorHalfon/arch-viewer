@@ -27,11 +27,11 @@ test("a package's details: its facts, its metrics and what it depends on", () =>
   assert.equal(page.text("#panel-title .sub"), "shop.orders");
   const { Kind, Layer, Zone, ...numbers } = facts();
   assert.deepEqual([Kind, Layer, Zone], [`package, ${node("shop.orders").module_count} modules`, String(node("shop.orders").layer), "zone of pain"]);
-  assert.equal(numbers["Instability I"], "0.00");
+  assert.equal(numbers["Instability I"], "0.00 imports 0 modules, imported by 9, in the whole project");
   assert.ok(page.find("#panel .zone.zone-pain"));
   assert.deepEqual(items("#panel .actions button"), ["Open", "Focus neighbours", "What it reaches", "What reaches it"]);
   assert.ok(page.box("shop.orders").classList.contains("selected"));
-  assert.equal(page.text("#panel .hint"), "none", "it depends on nothing at this level");
+  assert.equal(page.text("#panel p.hint"), "none", "it depends on nothing at this level");
 });
 
 test("a module's details offer its source, and a broken rule marks the line", async () => {

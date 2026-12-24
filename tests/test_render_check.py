@@ -96,7 +96,7 @@ def test_a_problem_with_direct_imports_has_no_chains_key():
 
 
 def test_a_zone_problem_names_the_zone():
-    measured = metrics(ca=5, ce=0, abstract=0, modules=1)
+    measured = metrics(ca=5, ce=0, abstractions=0, definitions=1)
     report = Report("proj", ("a",), (_problem("zone", ("a",)),), (), {"a": measured})
 
     assert "ZONE a is in the zone of pain" in report_to_text(report)

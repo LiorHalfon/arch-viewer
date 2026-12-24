@@ -62,11 +62,6 @@ def _facts(
     return facts
 
 
-def _is_bare(file: str | None, facts: FileFacts) -> bool:
-    """An `__init__.py` that only marks a package or re-exports names (ADR 0032)."""
-    return file is not None and Path(file).name == "__init__.py" and not facts.defines
-
-
 def build_model(
     package: str,
     source_root: Path,
@@ -111,8 +106,8 @@ def _node(module: str, kind: Kind, file: str | None, facts: FileFacts) -> Node:
         parent=None if kind == "external" else module.rpartition(".")[0] or None,
         kind=kind,
         file=file,
-        abstract=facts.abstract,
-        bare=_is_bare(file, facts),
+        definitions=facts.definitions,
+        abstractions=facts.abstractions,
     )
 
 

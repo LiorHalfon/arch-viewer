@@ -182,23 +182,56 @@ function fromCall(node, inFunction) {
 const importIn = (node, inFunction) =>
   fromStatement(node) ?? fromImportEquals(node, inFunction) ?? fromCall(node, inFunction);
 
-// "types" or "values", whichever a node exports from its file, or null.
-function exportIn(node, source) {
-  if (ts.isExportDeclaration(node)) return node.isTypeOnly ? "types" : "values";
-  if (ts.isExportAssignment(node)) return "values";
-  if (node.parent !== source || !hasModifier(node, ts.SyntaxKind.ExportKeyword)) return null;
-  return ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) ? "types" : "values";
+const DEFINITIONS = [
+  ts.isClassDeclaration, ts.isEnumDeclaration, ts.isFunctionDeclaration, ts.isInterfaceDeclaration,
+];
+const DEFAULT = "default"; // the name of an export that has none of its own
+
+const isAbstract = (node) =>
+  ts.isInterfaceDeclaration(node) || hasModifier(node, ts.SyntaxKind.AbstractKeyword);
+
+const isCode = (value) =>
+  Boolean(value) && (ts.isArrowFunction(value) || ts.isFunctionExpression(value) || ts.isClassExpression(value));
+
+// The classes, enums, interfaces and functions a top-level statement defines, by name.
+function definitionsIn(statement) {
+  if (ts.isVariableStatement(statement)) {
+    const named = statement.declarationList.declarations.filter((d) => isCode(d.initializer));
+    return named.map((d) => ({ name: d.name.text, abstract: false }));
+  }
+  if (ts.isExportAssignment(statement) && isCode(statement.expression)) return [{ name: DEFAULT, abstract: false }];
+  if (!DEFINITIONS.some((is) => is(statement))) return [];
+  return [{ name: statement.name?.text ?? DEFAULT, abstract: isAbstract(statement) }];
 }
 
-const isAbstractClass = (node) =>
-  ts.isClassDeclaration(node) && hasModifier(node, ts.SyntaxKind.AbstractKeyword);
+// The names of its own that a top-level statement exports; what it re-exports is not here.
+function exportedBy(statement) {
+  if (ts.isExportDeclaration(statement)) {
+    const own = !statement.moduleSpecifier && statement.exportClause;
+    return own ? own.elements.map((e) => (e.propertyName ?? e.name).text) : [];
+  }
+  if (ts.isExportAssignment(statement)) {
+    return [ts.isIdentifier(statement.expression) ? statement.expression.text : DEFAULT];
+  }
+  const exported = hasModifier(statement, ts.SyntaxKind.ExportKeyword);
+  return exported ? definitionsIn(statement).map((d) => d.name) : [];
+}
+
+// How many definitions a file exports, and how many are abstract (ADR 0045). A name that is
+// declared several times counts once, and is abstract only when every declaration is.
+function countDefinitions(source) {
+  const exported = new Set(source.statements.flatMap(exportedBy));
+  const found = new Map();
+  for (const { name, abstract } of source.statements.flatMap(definitionsIn)) {
+    if (exported.has(name)) found.set(name, abstract && (found.get(name) ?? true));
+  }
+  return { definitions: found.size, abstractions: [...found.values()].filter(Boolean).length };
+}
 
 function scan(file, options, resolve) {
   const text = fs.readFileSync(file, "utf8");
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const imports = [];
-  const exported = new Set(); // what each node exports: "types", "values" or null
-  let abstractClass = false;
 
   const add = (node, { literal, typeOnly, lazy }) => {
     const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
@@ -219,15 +252,12 @@ function scan(file, options, resolve) {
   const visit = (node, inFunction) => {
     const found = importIn(node, inFunction);
     if (found) add(node, found);
-    exported.add(exportIn(node, source));
-    abstractClass ||= isAbstractClass(node);
     const nested = inFunction || ts.isFunctionLike(node);
     ts.forEachChild(node, (child) => visit(child, nested));
   };
   ts.forEachChild(source, (child) => visit(child, false));
 
-  const onlyTypes = exported.has("types") && !exported.has("values");
-  return { file: rel(file), abstract: abstractClass || onlyTypes, imports };
+  return { file: rel(file), ...countDefinitions(source), imports };
 }
 
 const configPath = path.resolve(tsconfigArg);

@@ -8,8 +8,8 @@ view's boxes and explains them in short. This page is the longer version.
 The metrics come from Martin's *Agile Software Development: Principles, Patterns and
 Practices* (2002). Wikipedia's
 [Software package metrics](https://en.wikipedia.org/wiki/Software_package_metrics)
-page summarises them. archview uses the same formulas with one change of unit, described
-under [Modules, not classes](#modules-not-classes).
+page summarises them. archview uses the same formulas with a change of unit, described
+under [How this differs from Martin](#how-this-differs-from-martin).
 
 ## What `archview metrics` prints
 
@@ -18,10 +18,10 @@ On the demo in `examples/shop`:
 ```
 component  Ca  Ce  I     A     D     zone
 analytics  1   1   0.50  0.00  0.50  pain
-api        2   7   0.78  0.12  0.10  main_sequence
+api        2   7   0.78  0.05  0.17  main_sequence
 db         1   2   0.67  0.00  0.33  pain
 main       0   6   1.00  0.00  0.00  main_sequence
-orders     9   0   0.00  0.18  0.82  pain
+orders     9   0   0.00  0.11  0.89  pain
 payments   1   1   0.50  0.00  0.50  pain
 reports    1   1   0.50  0.00  0.50  pain
 ```
@@ -33,7 +33,11 @@ reports    1   1   0.50  0.00  0.50  pain
 - **I**, **A**, **D** and **zone**: below.
 
 Both counts are distinct modules across the whole project, so a component's numbers do
-not change with the level you are looking at in the viewer.
+not change with the level you are looking at in the viewer, or with the rules file that
+checks it
+([ADR 0046](decisions/0046-instability-counts-the-whole-project.md)). The
+lines, "In" and "Out" are about the boxes on screen, so a box can have no lines and still
+have an instability.
 
 ## Instability, I
 
@@ -51,19 +55,21 @@ the viewer shows as "no dependencies".
 
 ## Abstractness, A
 
-A is the share of a component's modules that are abstract.
+A is the share of a component's public classes, interfaces and functions that are
+abstract ([ADR 0045](decisions/0045-abstractness-counts-definitions.md)).
 
-- A Python module counts as abstract when it defines a class that subclasses `Protocol`
-  or `ABC`, uses `metaclass=ABCMeta`, or has an `@abstractmethod`.
-- A TypeScript file counts when it has an `abstract class`, or exports types and
-  interfaces and no values.
+| | Counted | Abstract |
+|---|---|---|
+| Python class whose name does not start with `_` | yes | when it subclasses `Protocol` or `ABC`, uses `metaclass=ABCMeta`, or has an `@abstractmethod` |
+| Python function whose name does not start with `_` | yes | no |
+| TypeScript: exported `interface` | yes | yes |
+| TypeScript: exported class | yes | when it is an `abstract class` |
+| TypeScript: exported function or enum | yes | no |
+| Private names, methods, nested definitions, constants, `type` aliases, re-exports | no | |
 
-An `__init__.py` that defines no class or function is left out of the count. It only
-marks a package or re-exports names, so it has nothing that could be abstract
-([ADR 0032](decisions/0032-a-bare-init-does-not-count-towards-abstractness.md)).
-
-A component with 2 such modules out of 5 has A = 0.40. One abstract class is enough for
-the whole module to count, even next to ten concrete classes.
+A component with one interface, two classes that implement it and a function has
+A = 1 ÷ 4 = 0.25. A file with nothing to count, such as an empty `__init__.py` or a
+`settings.py` of constants, does not affect A.
 
 ## Distance and the zones
 
@@ -94,9 +100,9 @@ can. If the code changes often, put an interface in front of the part that chang
 it rarely changes, such as settings, shared utilities or data models, leave it alone:
 an interface added only to improve the number is more code that protects nobody.
 
-In the shop, `orders` is in the zone of pain at D = 0.82: 9 modules import the
-business rules, they import nothing, and only 2 of the 11 modules that count are
-interfaces (A = 0.18). That is expected of business rules, which change rarely; the two
+In the shop, `orders` is in the zone of pain at D = 0.89: 9 modules import the
+business rules, they import nothing, and only 2 of their 18 public definitions are
+interfaces (A = 0.11). That is expected of business rules, which change rarely; the two
 interfaces are where the database and the payment provider plug in. `analytics`, `db`,
 `payments` and `reports` sit just inside the zone, at D = 0.33 to 0.50: each is imported
 once and offers no abstraction to import instead. `analytics` used to sit at D = 1.00,
@@ -105,20 +111,22 @@ interface and only `main` imports it. `api` and `main` are on the main sequence:
 and mostly concrete, the top of the app, where change belongs. Nothing here is in the
 zone of uselessness; that takes abstract code that nothing imports.
 
-## Modules, not classes
+## How this differs from Martin
 
-Martin and the Wikipedia page count classes: Ca and Ce count the classes in other
-packages that depend on, or are depended on by, the package's classes, and A is the
-share of a package's classes and interfaces that are abstract. archview counts modules
-instead, because the module is the unit its model holds (ADR 0008):
+Martin counts classes. archview counts what it can see in Python and TypeScript, where much
+of the code is functions:
 
-- Ca and Ce count modules outside the component, not classes.
-- A is the share of the component's modules that are abstract, where a module counts
-  as abstract when one class in it is.
+- **Ca and Ce count modules** outside the component, not classes, because the module is
+  the unit archview's model holds (ADR 0008).
+- **Ce counts the modules that are imported.** That is the reading on the Wikipedia page.
+  *Clean Architecture* words it the other way round: the classes inside the component that
+  depend on something outside.
+- **A counts functions as well as classes.** Martin's own
+  [dependency-checker](https://github.com/unclebob/dependency-checker) does too, for
+  Clojure. It also counts public constants, which archview leaves out: they would outnumber
+  everything else.
 
-I and D use Martin's formulas unchanged. The numbers read the same way, but they are
-coarser than a class-level tool's: a module with one `Protocol` and ten concrete classes
-counts as fully abstract.
+I and D are then worked out with Martin's formulas.
 
 ## Reading the chart in the viewer
 

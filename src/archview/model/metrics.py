@@ -3,8 +3,9 @@
 - Ca (afferent): distinct modules outside the node that import something inside it.
 - Ce (efferent): distinct modules outside the node that something inside it imports.
 - I = Ce / (Ca + Ce), instability; undefined when the node has no dependencies at all.
-- A = abstract modules / modules, abstractness. A bare `__init__.py` is not counted: it
-  holds no code that could be abstract (ADR 0032).
+- A = abstract definitions / definitions, abstractness: of the public classes, interfaces
+  and functions inside the node, the share that is an interface or an abstract class (ADR
+  0045). 0 when it defines none.
 - D = |A + I - 1|, distance from the main sequence.
 
 Zone: `main_sequence` when D <= threshold; otherwise `pain` (concrete and stable,
@@ -34,9 +35,9 @@ def _round(value: float) -> float:
 
 
 def metrics(
-    ca: int, ce: int, abstract: int, modules: int, threshold: float = DEFAULT_THRESHOLD
+    ca: int, ce: int, abstractions: int, definitions: int, threshold: float = DEFAULT_THRESHOLD
 ) -> Metrics:
-    a = abstract / modules if modules else 0.0
+    a = abstractions / definitions if definitions else 0.0
     if ca + ce == 0:
         return Metrics(ca, ce, None, _round(a), None, "isolated")
     i = ce / (ca + ce)

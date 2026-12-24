@@ -80,10 +80,10 @@ anything else outside it are invisible to archview. That is intentional (it is w
 `tsc` itself would compile), but it is easy to forget when a file "should" show up
 and does not.
 
-Abstractness (`A` in `archview metrics`) reads low across a React/TypeScript app: it
-counts abstract classes and type-only modules, and a UI-heavy codebase has almost
-none of either outside a `types/` directory, so most components land in the "zone of
-pain". That is expected for this kind of app, not a defect — the useful signal is the
+Abstractness (`A` in `archview metrics`) reads low across a React/TypeScript app: it is
+the share of exported classes, interfaces and functions that are interfaces or abstract
+classes, and a UI-heavy codebase has few of those outside a `types/` directory, so most
+components land in the "zone of pain". That is expected for this kind of app, not a defect — the useful signal is the
 direction of dependencies and the cycles, not the zone column.
 
 ## Adopt it
@@ -765,6 +765,8 @@ How it works:
   with qualified names: `plugin = ["core.ports", "core.types"]`.
 - A `forbidden` rule with `indirect = true` follows chains through the whole project, so
   one that leaves the scope and comes back is found.
+- The metrics of a nested file's components, and its `fail_on_zones`, count what imports
+  them from the whole project and what they import in it, as the viewer does.
 - An exception's pattern that matches no module below the scope is read in full. That is
   how to name a package outside the project (`openai`), or a step of a chain elsewhere in
   it (`shop.billing.invoice`).

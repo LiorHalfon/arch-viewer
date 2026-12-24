@@ -9,7 +9,7 @@ from itertools import chain
 
 from archview.model.cycles import components, find_cycles
 from archview.model.flow import Flow, find_flow
-from archview.model.graph import Import, Kind, Model, Node, Pair
+from archview.model.graph import Import, Kind, Model, Node, Pair, all_abstract
 from archview.model.index import index_of, own_modules
 from archview.model.layers import assign_layers
 from archview.model.metrics import DEFAULT_THRESHOLD, metrics
@@ -28,6 +28,11 @@ class ViewNode:
     in_cycle: bool
     fan_in: int
     fan_out: int
+    """The import statements between this box and the others in the view, each way."""
+    ca: int = 0
+    ce: int = 0
+    """The modules outside the box that import it, and the ones it imports, over the whole
+    project: what `instability` is worked out from (ADR 0046)."""
     abstract: bool = False
     abstractness: float = 0.0
     instability: float | None = None
@@ -41,7 +46,8 @@ class ViewNode:
 class ViewEdge:
     """All imports from one child of the root to another, counted.
 
-    `abstract`: every import lands on an abstract module (UML realisation arrow).
+    `abstract`: every import lands on a module that defines an abstraction, whatever else
+    it defines (UML realisation arrow).
     `type_checking`: every import is for type checkers only.
     `against`: it points up inside a tangle. `main`: it points down, and it is the only way
     down from its source to its target: no lines through other boxes lead there too.
@@ -178,7 +184,7 @@ def _edge(model: Model, pair: Pair, imports: list[Import], in_cycle: bool, flow:
         count=len(imports),
         in_cycle=in_cycle,
         imports=tuple(imports),
-        abstract=all(_is_abstract(model, i.imported) for i in imports),
+        abstract=all(_offers_abstraction(model, i.imported) for i in imports),
         type_checking=all(i.type_checking for i in imports),
         against=pair in flow.against,
         main=pair in flow.main,
@@ -197,9 +203,9 @@ def _ends(
     return incoming, outgoing
 
 
-def _is_abstract(model: Model, module: str) -> bool:
+def _offers_abstraction(model: Model, module: str) -> bool:
     node = index_of(model).nodes.get(module)
-    return node is not None and node.abstract
+    return node is not None and node.abstractions > 0
 
 
 def _node(
@@ -218,13 +224,14 @@ def _node(
             node.id, node.id, "external", 0, layer, in_cycle, len(incoming), 0, zone="external"
         )
     files = _files(model, node_id, root)
-    coded = [n for n in files if not n.bare]
-    abstract = sum(n.abstract for n in coded)
+    abstractions = sum(n.abstractions for n in files)
+    definitions = sum(n.definitions for n in files)
+    ca, ce = _coupling(model, node_id, root)
     m = metrics(
-        ca=len({i.importer for i in incoming}),
-        ce=len(_own_modules_reached(model, outgoing)),
-        abstract=abstract,
-        modules=len(coded),
+        ca=ca,
+        ce=ce,
+        abstractions=abstractions,
+        definitions=definitions,
         threshold=threshold,
     )
     name = last(root, model.separator) if node_id == root else node.id[len(root) + 1 :]
@@ -237,7 +244,9 @@ def _node(
         in_cycle=in_cycle,
         fan_in=len(incoming),
         fan_out=len(outgoing),
-        abstract=bool(coded) and abstract == len(coded),
+        ca=ca,
+        ce=ce,
+        abstract=all_abstract(abstractions, definitions),
         abstractness=m.abstractness,
         instability=m.instability,
         distance=m.distance,
@@ -245,21 +254,29 @@ def _node(
     )
 
 
-def _own_modules_reached(model: Model, outgoing: Sequence[Import]) -> set[str]:
-    """What the imports reach in the project itself, not in third-party packages."""
+def _coupling(model: Model, node_id: str, root: str) -> tuple[int, int]:
+    """How many of the project's modules outside a box import something in it, and how many
+    it imports. Third-party packages do not count."""
     index = index_of(model)
-    reached = {i.imported for i in outgoing} - index.external
-    return {name for name in reached if name in index.nodes}
+    inside = _inside(model, node_id, root)
+    importers = {i.importer for name in inside for i in index.reaching.get(name, ())}
+    imported = {i.imported for name in inside for i in index.made_by.get(name, ())}
+    reached = {name for name in imported - index.external if name in index.nodes}
+    return len(importers - inside), len(reached - inside)
+
+
+def _inside(model: Model, node_id: str, root: str) -> frozenset[str]:
+    """The names a box stands for: everything at or below it, or for a folded root, the
+    root itself and its own modules."""
+    if node_id == root:
+        return own_modules(model, root) | {root}
+    return frozenset(index_of(model).names[node_id])
 
 
 def _files(model: Model, node_id: str, root: str) -> tuple[Node, ...]:
-    """The nodes with a file that a box stands for: everything below it, or for a folded
-    root, its own file and its own modules."""
-    files = index_of(model).files.get(node_id, ())
-    if node_id != root:
-        return files
-    own = own_modules(model, root) | {root}
-    return tuple(n for n in files if n.id in own)
+    """The nodes with a file that a box stands for."""
+    inside = _inside(model, node_id, root)
+    return tuple(n for n in index_of(model).files.get(node_id, ()) if n.id in inside)
 
 
 def tangled_packages(model: Model) -> frozenset[str]:

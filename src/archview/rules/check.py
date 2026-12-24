@@ -42,7 +42,8 @@ def check(
     planned: Collection[Import] = (),
 ) -> Report:
     """`model` against `config`. A nested scope passes the `whole` project too, since a
-    chain between its children may run through the rest of it (ADR 0035). `planned` are
+    chain between its children may run through the rest of it (ADR 0035) and the metrics
+    count what leans on them from there (ADR 0046). `planned` are
     the imports a plan added: a cycle's hint prefers to name one that closes the loop."""
     whole = checked_imports(whole or model, config)
     model = checked_imports(model, config)
@@ -55,7 +56,7 @@ def check(
     read = replace(config, exceptions=in_full(config.exceptions, whole, config.scope))
     edges = component_edges(model, components, read)
     measured = component_metrics(
-        model, components, edges.internal, present, config.metrics.threshold
+        model, components, edges.internal, present, config.metrics.threshold, whole
     )
     chained = ends_of_chains(whole, config, components)
 
@@ -92,29 +93,47 @@ def component_metrics(
     edges: dict[Pair, list[Import]],
     present: tuple[str, ...],
     threshold: float,
+    whole: Model,
 ) -> dict[str, Metrics]:
-    abstract = _abstract_flags(model, components)
-    importers: dict[str, set[str]] = defaultdict(set)
-    imported: dict[str, set[str]] = defaultdict(set)
+    """Each component's numbers over the `whole` project: from the `edges` between the
+    components, and from what a nested scope's children share with the rest of it."""
+    counts = _definition_counts(model, components)
+    importers: dict[str | None, set[str]] = defaultdict(set)
+    imported: dict[str | None, set[str]] = defaultdict(set)
     for (source, target), imports in edges.items():
         importers[target].update(i.importer for i in imports)
         imported[source].update(i.imported for i in imports)
-    return {
-        c: metrics(
-            len(importers[c]), len(imported[c]), sum(abstract[c]), len(abstract[c]), threshold
-        )
-        for c in present
-    }
+    inwards, outwards = _crossing(model, whole)
+    for i in inwards:
+        importers[components.of(i.imported)].add(i.importer)
+    for i in outwards:
+        imported[components.of(i.importer)].add(i.imported)
+    return {c: metrics(len(importers[c]), len(imported[c]), *counts[c], threshold) for c in present}
 
 
-def _abstract_flags(model: Model, components: ComponentMap) -> dict[str, list[bool]]:
-    """For each component, whether each of its files that has code is abstract."""
-    flags: dict[str, list[bool]] = defaultdict(list)
+def _crossing(model: Model, whole: Model) -> tuple[list[Import], list[Import]]:
+    """The imports the rest of the project makes of a nested scope's `model`, and the ones
+    the scope makes of the rest. There are none when `model` is the whole project."""
+    index = index_of(whole)
+    own = index.nodes.keys() - index.external
+    inside = own & index_of(model).nodes.keys()
+    rest = own - inside
+    return (
+        [i for i in whole.imports if i.importer in rest and i.imported in inside],
+        [i for i in whole.imports if i.importer in inside and i.imported in rest],
+    )
+
+
+def _definition_counts(model: Model, components: ComponentMap) -> dict[str, tuple[int, int]]:
+    """For each component, how many of its public definitions are abstract, and how many
+    it has."""
+    counts: dict[str, tuple[int, int]] = defaultdict(lambda: (0, 0))
     for node in model.nodes:
-        owner = components.of(node.id) if node.file and not node.bare else None
+        owner = components.of(node.id) if node.file else None
         if owner is not None:
-            flags[owner].append(node.abstract)
-    return flags
+            abstractions, definitions = counts[owner]
+            counts[owner] = (abstractions + node.abstractions, definitions + node.definitions)
+    return counts
 
 
 def _zone_problems(measured: dict[str, Metrics], config: Config) -> list[Problem]:

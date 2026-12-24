@@ -4,7 +4,7 @@ Date: 2026-12-19
 
 ## Status
 
-Accepted. Amends the metrics of ADR 0008.
+Replaced by ADR 0045, which counts definitions, so a file without any has no say.
 
 ## Context
 

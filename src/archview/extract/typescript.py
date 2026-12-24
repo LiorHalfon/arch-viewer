@@ -39,8 +39,9 @@ TIMEOUT = 120  # seconds; a wedged toolchain must not hang `check` in CI or the 
 def read_facts(repo: Path, tsconfig: Path) -> dict[str, Any]:
     """Run `typescript.mjs` on the project and return what it prints.
 
-    `{"files": [{"file", "abstract", "imports": [{"specifier", "resolved", "line", "text",
-    "type_only", "lazy", "dynamic", "builtin", "alias"}]}]}` - paths relative to `repo`;
+    `{"files": [{"file", "definitions", "abstractions", "imports": [{"specifier", "resolved",
+    "line", "text", "type_only", "lazy", "dynamic", "builtin", "alias"}]}]}` - paths relative
+    to `repo`; the first two count what the file exports (ADR 0045);
     `specifier` is None only for a dynamic import; `alias`: an unresolved specifier that
     matches a tsconfig `paths` pattern pointing inside the repo.
     """
@@ -184,8 +185,15 @@ def _tree(project: str, ids: dict[str, str], files: dict[str, Any]) -> list[Node
     for file, node_id in ids.items():
         for directory in ancestors(node_id, SEP)[1:-1]:
             nodes.setdefault(directory, Node(directory, parent(directory, SEP), "package"))
-        abstract = bool(files.get(file, {}).get("abstract"))
-        nodes[node_id] = Node(node_id, parent(node_id, SEP), "module", file, abstract)
+        found = files.get(file, {})  # empty for a file that is imported but not read
+        nodes[node_id] = Node(
+            id=node_id,
+            parent=parent(node_id, SEP),
+            kind="module",
+            file=file,
+            definitions=found.get("definitions", 0),
+            abstractions=found.get("abstractions", 0),
+        )
     return sorted(nodes.values(), key=lambda n: n.id)
 
 

@@ -10,11 +10,13 @@
       "in_cycle": false,
       "fan_in": 0,
       "fan_out": 0,
+      "ca": 1,
+      "ce": 0,
       "abstract": false,
       "abstractness": 0.0,
-      "instability": null,
-      "distance": null,
-      "zone": "isolated",
+      "instability": 0.0,
+      "distance": 1.0,
+      "zone": "pain",
       "parent": null
     },
     {
@@ -26,11 +28,13 @@
       "in_cycle": false,
       "fan_in": 0,
       "fan_out": 0,
+      "ca": 1,
+      "ce": 2,
       "abstract": false,
       "abstractness": 0.0,
-      "instability": null,
-      "distance": null,
-      "zone": "isolated",
+      "instability": 0.667,
+      "distance": 0.333,
+      "zone": "pain",
       "parent": null
     }
   ],

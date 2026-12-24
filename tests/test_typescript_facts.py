@@ -199,24 +199,39 @@ def test_calls_are_lazy_when_they_run_later(read):
 
 @requires_typescript
 @pytest.mark.parametrize(
-    ("text", "abstract"),
+    ("text", "counts"),
     [
-        ("export interface A {}\n", True),
-        ("export type A = 1;\n", True),
-        ("type A = 1;\nexport type { A };\n", True),
-        ('export type { A } from "./lib";\n', True),
-        ("export interface A {}\nexport const b = 1;\n", False),
-        ("export interface A {}\nexport default 1;\n", False),
-        ("export interface A {}\nconst b = 1;\nexport { b };\n", False),
-        ('export interface A {}\nexport import b = require("./lib");\n', False),
-        ("namespace N { export const x = 1; }\nexport interface A {}\n", True),
-        ("function f() { abstract class A {} }\nexport const b = f;\n", True),
-        ("interface A {}\n", False),
-        ("", False),
+        ("export interface A {}\n", (1, 1)),
+        ("export abstract class A {}\n", (1, 1)),
+        ("export class A {}\nexport function f() {}\nexport enum E { X }\n", (0, 3)),
+        ("export interface A {}\nexport class B implements A {}\n", (1, 2)),
+        ("export const f = () => 1;\nexport const g = function () {};\n", (0, 2)),
+        ("export default function () {}\n", (0, 1)),
+        ("export default () => 1;\n", (0, 1)),
+        ("export default abstract class {}\n", (1, 1)),
+        # named or default exports of something declared above count like `export` on it
+        ("interface A {}\nclass B {}\nexport type { A };\nexport { B as C };\n", (1, 2)),
+        ("const f = () => 1;\nexport default f;\n", (0, 1)),
+        ("function f() {}\nexport { f };\nexport default f;\n", (0, 1)),
+        # overloads are one function; a class and an interface of one name are one, concrete
+        ("export function f(x: 1): 1;\nexport function f(x: any) { return x; }\n", (0, 1)),
+        ("export interface A {}\nexport class A {}\n", (0, 1)),
+        ("export interface A {}\nexport const A = 1;\n", (1, 1)),
+        # not exported, nested, a constant, a type alias or a re-export
+        ("interface A {}\nclass B {}\nfunction f() {}\n", (0, 0)),
+        ("export function f() { abstract class A {} }\n", (0, 1)),
+        ("namespace N { export abstract class A {} }\n", (0, 0)),
+        ("export const b = 1;\nexport default 1;\n", (0, 0)),
+        ("export type A = { b: 1 };\n", (0, 0)),
+        ('export { A } from "./lib";\nexport * from "./lib";\n', (0, 0)),
+        ('import { A } from "./lib";\nexport { A };\n', (0, 0)),
+        ("", (0, 0)),
     ],
 )
-def test_what_a_file_exports_makes_it_abstract(read, text, abstract):
-    assert read(text)["abstract"] is abstract
+def test_counts_the_exported_definitions_of_a_file(read, text, counts):
+    found = read(text)
+
+    assert (found["abstractions"], found["definitions"]) == counts
 
 
 @requires_typescript
@@ -279,13 +294,12 @@ def test_a_referenced_sibling_package_outside_the_repo_is_not_a_file_of_this_one
 
 
 @requires_typescript
-def test_abstract_means_an_abstract_class_or_only_type_exports(facts):
-    abstract = {f["file"]: f["abstract"] for f in facts["files"]}
+def test_counts_the_definitions_of_every_file_in_the_project(facts):
+    counts = {f["file"]: (f["abstractions"], f["definitions"]) for f in facts["files"]}
 
-    assert abstract["domain/types.ts"] is True
-    assert abstract["domain/Repository.ts"] is True
-    assert abstract["domain/order.ts"] is False
-    assert abstract["components/Button.tsx"] is False
+    assert counts["domain/types.ts"] == (1, 1)
+    assert counts["domain/Repository.ts"] == (1, 1)
+    assert counts["domain/order.ts"] == (0, 1)
 
 
 @requires_node

@@ -28,6 +28,8 @@ class Index:
     """The nodes directly in a package."""
     files: dict[str, tuple[Node, ...]]
     """The nodes that have a file, at a name or anywhere below it."""
+    names: dict[str, tuple[str, ...]]
+    """The project's own names at a name or anywhere below it."""
     between: dict[str, tuple[Import, ...]]
     """The imports from one child of a package to another, or to and from the package's own
     file. Each import is under one name only: the last package that holds both its ends."""
@@ -35,6 +37,8 @@ class Index:
     """The imports of third-party packages, made at a name or anywhere below it."""
     made_by: dict[str, tuple[Import, ...]]
     """The imports a module makes."""
+    reaching: dict[str, tuple[Import, ...]]
+    """The imports of a module."""
     warnings: dict[str, tuple[ExtractionWarning, ...]]
     """The warnings about a module."""
 
@@ -57,9 +61,11 @@ def _build(model: Model) -> Index:
         external=external,
         children=_under((n.parent, n) for n in model.nodes),
         files=_under(_files(model)),
+        names=_under(_names(model, external)),
         between=_under(_between(model, external)),
         outside=_under(_outside(model, external)),
         made_by=_under((i.importer, i) for i in model.imports),
+        reaching=_under((i.imported, i) for i in model.imports),
         warnings=_under((w.module, w) for w in model.warnings),
     )
 
@@ -68,6 +74,12 @@ def _files(model: Model) -> Iterator[tuple[str, Node]]:
     for node in model.nodes:
         if node.file is not None:
             yield from ((a, node) for a in ancestors(node.id, model.separator))
+
+
+def _names(model: Model, external: frozenset[str]) -> Iterator[tuple[str, str]]:
+    for node in model.nodes:
+        if node.id not in external:
+            yield from ((a, node.id) for a in ancestors(node.id, model.separator))
 
 
 def _between(model: Model, external: frozenset[str]) -> Iterator[tuple[str | None, Import]]:

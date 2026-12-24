@@ -2,9 +2,8 @@
 
 - the context of every import statement: under `if TYPE_CHECKING:` and/or inside a
   function (lazy), keyed by the statement's first line;
-- whether the module defines an abstraction (`Protocol`, `ABC`, `ABCMeta`,
-  `@abstractmethod`) - requirement A9;
-- whether it defines any class or function at all (ADR 0032);
+- how many public classes and functions the module defines, and how many of them are
+  abstractions (`Protocol`, `ABC`, `ABCMeta`, `@abstractmethod`) - requirement A9, ADR 0045;
 - dynamic imports (`importlib.import_module(...)`, `__import__(...)`) - requirement A5.
 
 The source is parsed, never executed (N2).
@@ -17,7 +16,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 ABSTRACT_BASES = frozenset({"Protocol", "ABC"})
-DEFINITIONS = (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+Definition = ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
+BLOCKS = (ast.stmt, ast.excepthandler, ast.match_case)  # what can hold a definition
 Context = frozenset[str]  # what a statement sits inside: "type_checking", "lazy"
 LAZY = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)  # what they hold runs later
 LEAVES = (ast.Name, ast.Constant, ast.expr_context, ast.operator)  # nothing below to read
@@ -33,8 +33,8 @@ class DynamicImport:
 @dataclass(slots=True)
 class FileFacts:
     contexts: dict[int, set[str]] = field(default_factory=dict)
-    abstract: bool = False
-    defines: bool = True
+    definitions: int = 0
+    abstractions: int = 0
     dynamic: tuple[DynamicImport, ...] = ()
 
     def flags(self, line: int) -> set[str]:
@@ -90,7 +90,8 @@ def scan(source: str) -> FileFacts:
         tree = ast.parse(source)
     except (SyntaxError, ValueError, RecursionError, MemoryError):
         return FileFacts()
-    facts = FileFacts(defines=False)
+    public = _public_definitions(tree)
+    facts = FileFacts(definitions=len(public), abstractions=sum(public.values()))
     dynamic: list[ast.Call] = []
     todo: list[tuple[ast.AST, Context]] = [(tree, frozenset())]
     while todo:
@@ -100,7 +101,6 @@ def scan(source: str) -> FileFacts:
             continue
         if isinstance(node, ast.Call) and _is_dynamic_import(node):
             dynamic.append(node)
-        _note_definition(node, facts)
         todo += _below(node, inside)
     facts.dynamic = tuple(
         DynamicImport(
@@ -111,11 +111,27 @@ def scan(source: str) -> FileFacts:
     return facts
 
 
-def _note_definition(node: ast.AST, facts: FileFacts) -> None:
-    if isinstance(node, DEFINITIONS):
-        facts.defines = True
-    if isinstance(node, ast.ClassDef) and _is_abstract_class(node):
-        facts.abstract = True
+def _public_definitions(tree: ast.Module) -> dict[str, bool]:
+    """The public classes and functions at the top of a module, and whether each is
+    abstract. One written several times, as overloads or under an `if`, is one, and it is
+    abstract only when every version is."""
+    found: dict[str, bool] = {}
+    for node in _top_definitions(tree):
+        if not node.name.startswith("_"):
+            abstract = isinstance(node, ast.ClassDef) and _is_abstract_class(node)
+            found[node.name] = abstract and found.get(node.name, True)
+    return found
+
+
+def _top_definitions(tree: ast.Module) -> Iterator[Definition]:
+    """The definitions outside any other one, also those under an `if`, `try` or `with`."""
+    todo: list[ast.AST] = [tree]
+    while todo:
+        for node in _children(todo.pop()):
+            if isinstance(node, Definition):
+                yield node
+            elif isinstance(node, BLOCKS):
+                todo.append(node)
 
 
 def _below(node: ast.AST, inside: Context) -> list[tuple[ast.AST, Context]]:
