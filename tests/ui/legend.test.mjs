@@ -84,6 +84,11 @@ test("a planned line that breaks a rule is keyed as orange, not purple", () => {
   assert.ok(legendHtml(view, "role", {}).includes("import will be added"));
 });
 
+test("the line about a broken rule is left out when there are no rules", () => {
+  assert.ok(!legendHtml(sampleView(), "role", { rules: false }).includes("breaks a rule"));
+  assert.ok(legendHtml(sampleView(), "role", {}).includes("breaks a rule"));
+});
+
 test("the legend names the lines that go up, and no longer calls every cycle line red", () => {
   const html = legendHtml(sampleView(), "role", {});
   assert.match(html, /<span class="ln ln-against"><\/span>goes up, against the flow/);

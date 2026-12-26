@@ -152,6 +152,27 @@ The viewer took a smaller step instead (ADR 0017). Graphviz still lays out every
 ### Agent integration
 `archview why A B` (direct imports, else the shortest chain, computed on the model rather than with grimp's `find_shortest_chains` so exclusions apply; ADR 0009), `archview deps M` / `archview rdeps M` (upstream/downstream), `archview cycles`, `archview check --format json`. A pre-commit hook, a GitHub Action and a Claude Code plugin whose Stop hook runs `archview check --stop-hook` (ADR 0036). A paragraph for the target repo's `CLAUDE.md`: "Before handing off, run `archview check`; if it fails, restore the dependency direction (invert / interface / split) — never edit `archview.toml` to make it pass without asking." Optional, not scheduled: a small MCP server (`archview mcp`) exposing `get_view`, `check`, `why`, `deps`, built only when an ADR 0005 trigger fires.
 
+### The hosted viewer (`hosted/`, ADR 0042)
+A separate service, `archview-hosted`, draws any public Python repo on GitHub when someone swaps `github.com` for the service's address. It downloads the repo's archive, keeps the `.py` files, reads one package with archview in a short-lived process and saves the map on disk. The normal viewer then runs on that saved map, as it does on the public demo. File text is not stored: the page loads it from GitHub. The service depends on archview; archview does not know it, and the installed tool never contacts it. It is not in the package on PyPI, and ships as one Docker image on Railway.
+
+Its modules, in `hosted/src/archview_hosted/`:
+
+- `names`: what a repo, a package path and an ask are, by GitHub's naming rules.
+- `outcomes`: the reasons there is no map.
+- `unpack`: archive to a folder of `.py` files, within the limits.
+- `packages`: find the packages and choose one.
+- `worker`: runs in its own process, reads one package with archview and shapes the saved map.
+- `bake`: starts the worker, enforces its time and memory limits and returns the map.
+- `github`: repo facts, newest commit and archive. The only part that knows GitHub.
+- `store`: saved maps and counts, on disk.
+- `draw`: one repo from GitHub to a saved map, using the parts above.
+- `jobs`: the queue, shared jobs and the per-visitor limit.
+- `pages`: every page's HTML and wording.
+- `web`: addresses and the small API.
+- `main`: settings and wiring.
+
+Limits: archive 150 MB; 10,000 `.py` files, 100 MB in total and 2 MB each; analysis 60 seconds and 1 GB; saved map 10 MB compressed; 2 jobs at once and 20 waiting; 10 new maps an hour per visitor; 5 GB of saved maps.
+
 ## 3. Risks and how to handle them
 
 - **grimp requires the package to be locatable** (it asks the import system where it is, without executing it). `extract/import_graph.py` answers for the packages being read, so no `PYTHONPATH` is needed and nothing else of the same name is found (ADR 0034).

@@ -1,0 +1,73 @@
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --border: #d9dee5;
+  --text: #1d232b;
+  --muted: #5f6b7a;
+  --accent: #2f6fb3;
+  --on-accent: #ffffff; /* on the accent: 5.2 to 1 */
+  --pkg-fill: #e3ecf6;
+  --danger: #c62828;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171b;
+    --surface: #1b1f24;
+    --border: #2e353d;
+    --text: #e3e7ec;
+    --muted: #97a2af;
+    --accent: #6ea8e8;
+    --on-accent: #14171b; /* on the accent: 7.2 to 1; white would be 2.5 to 1 */
+    --pkg-fill: #22303f;
+    --danger: #ff6b6b;
+  }
+}
+body.site, body.site * { box-sizing: border-box; }
+body.site {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.site-main { max-width: 640px; margin: 0 auto; padding: 48px 20px 64px; }
+.site-brand { font-weight: 600; font-size: 14px; color: var(--accent); text-decoration: none; }
+body.site h1 { font-size: 24px; line-height: 1.25; margin: 20px 0 8px; overflow-wrap: anywhere; }
+body.site p { margin: 8px 0; }
+body.site .muted, body.site .foot { color: var(--muted); }
+.foot { font-size: 13px; margin-top: 32px; }
+.site-footer { font-size: 13px; margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--border); }
+body.site a { color: var(--accent); }
+body.site code, body.site pre { font-family: var(--mono); font-size: 13px; }
+body.site code { background: var(--pkg-fill); padding: 1px 5px; border-radius: 4px; }
+body.site pre {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  padding: 10px 12px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.search { display: flex; gap: 8px; margin: 20px 0; }
+.search input {
+  flex: 1; min-width: 0; padding: 9px 12px; font: inherit; color: var(--text);
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+}
+body.site button, .site-bar button {
+  padding: 9px 14px; font: inherit; color: var(--on-accent); background: var(--accent);
+  border: 0; border-radius: 6px; cursor: pointer;
+}
+body.site :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.message { color: var(--danger); }
+.said { font-size: 17px; }
+.next { margin: 16px 0; }
+/* An answer that gives the install line itself does not need the footer's too. */
+.site-main:has(.next .install) .site-footer .install { display: none; }
+.repos { list-style: none; padding: 0; margin: 20px 0; display: grid; gap: 8px; }
+.repos li { background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+.repos a { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; text-decoration: none; }
+.repos .name { font-family: var(--mono); font-size: 13px; }
+.steps { list-style: none; padding: 0; margin: 20px 0; }
+.steps li { padding: 4px 0; color: var(--muted); }
+.steps li.done { color: var(--text); }
+.steps li.done::before { content: "\2713  "; color: var(--accent); }
+.packages { padding-left: 20px; font-family: var(--mono); font-size: 13px; }
+.site-bar {
+  display: flex; align-items: center; gap: 12px; padding: 6px 12px; font-size: 13px;
+  background: var(--surface); border-bottom: 1px solid var(--border); color: var(--muted);
+}
+.site-bar a, .site-bar button { color: var(--accent); background: none; padding: 2px 6px; }

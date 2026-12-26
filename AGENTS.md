@@ -34,6 +34,9 @@ a declared dependency structure.
 - `cli.py` has `graph`, `check`, `init`, `metrics`, `serve`, `why`, `deps`, `rdeps` and
   `cycles`. Every command reads components the way `check` does (ADR 0019).
 
+`hosted/` is a separate service that draws any public Python repo from its GitHub address
+(`archview_hosted`, ADR 0042). It depends on archview, never the other way round.
+
 Other repos add the check in one step (ADR 0036): `.pre-commit-hooks.yaml`, the GitHub
 Action in `action.yml`, and the Claude Code plugin in `plugins/archview/`, listed by
 `.claude-plugin/marketplace.json`.
@@ -82,6 +85,7 @@ Read in this order:
 
 - Work in vertical slices (extract → model → CLI → UI), one feature at a time. Dogfood on `examples/shop` and on any real repo you have.
 - Never edit a rules file to make `archview check` pass; fix the code or ask.
+- A viewer change that needs a new field in the hosted viewer's saved answers must raise `FORMAT` in `hosted/src/archview_hosted/store.py`, or saved maps break.
 - Update `docs/02-requirements.md` when a requirement changes; record decisions in `docs/decisions/` (ADR style, one file each). Specs and plans are working notes in `docs/superpowers/`, which git ignores.
 - A pull request that changes what the viewer shows has before and after screenshots in its description, not in git.
 - The README's video is made in code in `video/` (ADR 0024). When a change alters what it shows (the shop's views, how the viewer draws them, the check's output), run `npm run assets` in `video/` and commit `src/generated/archview.ts`; CI fails until you do. The same command captures the real viewer for the video's longest scene, so a change to the viewer's page can move what its mouse points at: look at the stills. The README's GIF is on the `media` branch, so `main`'s history does not grow with it. When the change is visible in the video and is on `main`, run `npm run render`, look at `video/out/demo.gif`, then `npm run publish-gif`; the README shows it within minutes. Never replace or delete `docs/images/demo.gif`: the README pages already on PyPI link to it.
@@ -102,6 +106,8 @@ uv run archview metrics                           # Ca, Ce, I, A, D, zone per co
 uv run archview check [--format json] [--update-baseline]   # exit 0 pass, 1 problems, 2 could not run
 uv run archview check examples/shop               # exit 1: the demo's planted cycle and broken rule
 uv run archview serve examples/shop --plan examples/shop/plan.example.toml  # a plan (ADR 0025)
+(cd hosted && uv run archview-hosted)             # the hosted viewer, on localhost (ADR 0042)
+bash hosted/scripts/check_image.sh                 # build the hosted image and check it answers
 uv run archview why cli networkx                   # also: deps X, rdeps X, cycles [--root X]
 uv run archview init <repo> --config /tmp/rules.toml   # rules kept outside that repo
 uv run archview graph tests/fixtures/ts-sample     # TypeScript (needs node + npm ci there)
@@ -120,7 +126,10 @@ UPDATE_GOLDEN=1 uv run pytest                      # accept new golden files, th
 uv run scripts/build_pages.py _site                # the public demo as a static site (ADR 0022)
 ```
 
-Releasing: bump `version` in `pyproject.toml`, commit, wait for CI, then
+Releasing: bump `version` in `pyproject.toml`, run `uv lock` in `hosted/` (its `uv.lock`
+records arch-viewer's version and dependencies, and the hosted CI job's `uv sync --locked`
+fails without it; run it after any change to the root's dependencies too, not only a bump),
+commit both, wait for CI, then
 `git tag -a vX.Y.Z -m "..." && git push origin vX.Y.Z`. The Release workflow checks that
 the tag matches the version, reruns CI, builds, creates the GitHub release, publishes the
 same tag to PyPI as `arch-viewer` with trusted publishing (ADR 0029; no token), then moves

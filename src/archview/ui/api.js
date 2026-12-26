@@ -1,7 +1,7 @@
 // Data loading: every request to the local server, or to the snapshot that answers
 // for it on a static site (ADR 0022), and the caches of views and package trees.
 
-/** @import { Snapshot, Tree, View } from "./types" */
+/** @import { Snapshot, Source, Tree, View } from "./types" */
 /** @import { Plan } from "./plan.js" */
 
 import { placeKey } from "./navigation.js";
@@ -36,6 +36,20 @@ export async function loadSnapshot() {
   const response = await fetch(meta.content);
   if (!response.ok) throw new Error(`${meta.content}: ${response.statusText}`);
   return response.json();
+}
+
+// A source answer's text. A saved map may leave it out (`text` is null) and name the
+// address its files can be read from instead, so none of a repo's text is stored.
+/**
+ * @param {Source} source
+ * @returns {Promise<string>}
+ */
+export async function sourceText(source) {
+  if (source.text !== null) return source.text;
+  const url = (state.snapshot?.raw ?? "") + source.file.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.statusText}`);
+  return response.text();
 }
 
 // The query a view is asked for with, and cached under: the root, the workspace member,

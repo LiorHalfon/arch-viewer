@@ -2,7 +2,7 @@
 // imports with the rules it breaks, a file with its import lines marked, and the
 // extraction warnings.
 
-/** @import { Import, LineRule, ModelImport, Source, ViewEdge, Warning } from "../types" */
+/** @import { Import, LineRule, ModelImport, ReadSource, Source, ViewEdge, Warning } from "../types" */
 
 /** @typedef {ModelImport & { violation?: boolean }} Listed  an import in a list: a line's, or a problem's */
 
@@ -125,7 +125,7 @@ export function sourceTitle(source, name, line) {
 // `code` is the file's text as HTML, coloured by `grammar`; `line` the one it was opened
 // at, or null.
 /**
- * @param {Source} source
+ * @param {ReadSource} source
  * @param {number | null} line
  * @param {string} grammar
  * @param {string} code
