@@ -2,6 +2,7 @@ import asyncio
 import gzip
 import json
 import os
+import re
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -10,11 +11,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from archview_hosted.jobs import Jobs
-from archview_hosted.names import Ask, Repo
+from archview_hosted.names import Ask, Repo, parse_repo
 from archview_hosted.outcomes import NoMap, Say
 from archview_hosted.pages import HomeRepo, Pages
 from archview_hosted.store import Saved, Store
-from archview_hosted.web import POLICY, create_app
+from archview_hosted.web import HEALTH, POLICY, create_app
 
 COMMIT = "3f2c1ab" + "0" * 33
 OWN = "maps.example"
@@ -434,7 +435,8 @@ def test_different_real_ips_are_one_visitor(tmp_path: Path):
     second = site.client.post("/-/maps/o/b", headers={"X-Real-IP": "2.2.2.2"})
 
     assert second.json()["state"] == "none"
-    assert second.json()["html"] == site.pages.no_map(Repo("o", "b"), NoMap("busy"))
+    refusal = NoMap("hourly", minutes=60)
+    assert second.json()["html"] == site.pages.no_map(Repo("o", "b"), refusal)
 
 
 def test_the_visitor_header_tells_visitors_apart(tmp_path: Path):
@@ -524,7 +526,7 @@ def test_the_policy_and_headers_are_on_every_response(site: Site):
         "/encode",
         "/encode/uvicorn",
         "/encode/uvicorn/x",
-        "/-/health",
+        "/_health",
         "/-/map/encode/uvicorn",
         "/-/maps/encode/uvicorn",
         "/-/site/site.css",
@@ -549,10 +551,15 @@ def test_the_policy_text():
 
 
 def test_health_says_ok_and_is_not_counted(site: Site):
-    response = site.client.get("/-/health")
+    response = site.client.get("/_health")
 
-    assert response.text == "ok"
+    assert (response.status_code, response.text) == (200, "ok")
     assert site.store.summary()["opened"] == 0
+
+
+def test_the_health_address_is_one_railway_takes_and_no_github_owner_can_have():
+    assert re.fullmatch(r"[A-Za-z0-9/_]+", HEALTH)
+    assert parse_repo(HEALTH.strip("/"), "x") is None
 
 
 def test_static_files(site: Site):
@@ -688,7 +695,7 @@ def test_a_slash_after_the_owner_answers_like_the_owner_without_a_redirect(site:
 
 def test_no_redirect_takes_its_address_from_the_host_header(site: Site):
     site.save(UVICORN)
-    for address in ("/encode/uvicorn/", "/encode/uvicorn/x/", "/-/health/", "/nope/"):
+    for address in ("/encode/uvicorn/", "/encode/uvicorn/x/", "/_health/", "/nope/"):
         response = site.client.get(
             address, headers={"Host": "evil.example"}, follow_redirects=False
         )

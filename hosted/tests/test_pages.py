@@ -218,6 +218,16 @@ SENTENCES = [
         '<button type="button" class="retry">Retry</button>',
     ),
     (
+        NoMap("hourly", minutes=24),
+        "Your network has reached the hourly limit for new maps. Try again in 24 minutes.",
+        '<button type="button" class="retry">Retry</button>',
+    ),
+    (
+        NoMap("hourly", minutes=1),
+        "Your network has reached the hourly limit for new maps. Try again in 1 minute.",
+        '<button type="button" class="retry">Retry</button>',
+    ),
+    (
         NoMap("github"),
         "GitHub is not answering right now.",
         '<button type="button" class="retry">Retry</button>',

@@ -98,7 +98,7 @@ def test_two_asks_for_one_repo_draw_once_and_cost_one(fake: Fake, clock: Clock) 
     assert fake.calls == ["r"]
     refused = jobs.ask(ask_for("other"), "a")
     assert refused.state == "none" and refused.problem is not None
-    assert refused.problem.case == "busy"
+    assert refused.problem.case == "hourly"
 
 
 def test_letter_case_does_not_make_a_second_job(fake: Fake, clock: Clock) -> None:
@@ -136,17 +136,46 @@ def test_two_run_the_third_waits_and_the_23rd_is_busy(fake: Fake, clock: Clock) 
     assert finished(jobs, ask_for("r22")).saved is not None
 
 
-def test_a_visitors_11th_map_in_an_hour_is_busy(fake: Fake, clock: Clock) -> None:
+def test_a_visitors_11th_map_in_an_hour_is_refused(fake: Fake, clock: Clock) -> None:
     jobs = jobs_for(fake, clock, per_hour=10)
     for n in range(10):
         assert jobs.ask(ask_for(f"r{n}"), "a").problem is None
     refused = jobs.ask(ask_for("r10"), "a")
-    assert refused.problem is not None and refused.problem.case == "busy"
+    assert refused.problem is not None and refused.problem.case == "hourly"
     assert jobs.status(ask_for("r10")) is None
     assert jobs.ask(ask_for("r10"), "b").problem is None  # another visitor
     assert jobs.ask(ask_for("r11"), "a", check=True).problem is None  # never refused for this
     clock.now += 3601
     assert jobs.ask(ask_for("r12"), "a").problem is None
+
+
+@pytest.mark.parametrize(
+    ("passed", "minutes"),
+    [(0, 60), (1, 60), (36 * 60, 24), (36 * 60 + 1, 24), (3540, 1), (3599.5, 1)],
+)
+def test_the_hourly_refusal_says_how_many_minutes_are_left(
+    fake: Fake, clock: Clock, passed: float, minutes: int
+) -> None:
+    jobs = jobs_for(fake, clock, per_hour=2)
+    jobs.ask(ask_for("first"), "a")
+    clock.now += passed
+    jobs.ask(ask_for("second"), "a")
+    refused = jobs.ask(ask_for("third"), "a")  # free again when the first is an hour old
+    assert refused.problem is not None and refused.problem.minutes == minutes
+    clock.now += minutes * 60
+    assert jobs.ask(ask_for("third"), "a").problem is None
+
+
+def test_a_full_queue_is_busy_and_names_no_wait(fake: Fake, clock: Clock) -> None:
+    fake.hold = {"r0", "r1"}
+    jobs = jobs_for(fake, clock, workers=1, waiting=1)
+    jobs.ask(ask_for("r0"), "a")
+    wait_until(lambda: state_of(jobs, ask_for("r0")) == "working")
+    jobs.ask(ask_for("r1"), "a")
+    refused = jobs.ask(ask_for("r2"), "a")
+    fake.release.set()
+    assert refused.problem is not None
+    assert (refused.problem.case, refused.problem.minutes) == ("busy", None)
 
 
 def test_asking_for_a_remembered_map_costs_nothing(fake: Fake, clock: Clock) -> None:
@@ -255,11 +284,11 @@ def test_a_gone_map_is_forgotten_even_when_the_new_job_is_refused(fake: Fake, cl
     assert jobs.status(ask_for("r")) is None  # no ready for a deleted map
     refused = jobs.ask(ask_for("r"), "a")  # a's one map this hour is used
     assert refused.state == "none" and refused.problem is not None
-    assert refused.problem.case == "busy"
+    assert refused.problem.case == "hourly"
     assert jobs.status(ask_for("r")) is None
 
 
-def test_a_busy_result_would_not_be_kept(fake: Fake, clock: Clock) -> None:
+def test_an_hourly_refusal_is_not_kept(fake: Fake, clock: Clock) -> None:
     jobs = jobs_for(fake, clock, per_hour=1)
     jobs.ask(ask_for("a"), "v")
     assert jobs.ask(ask_for("b"), "v").state == "none"
