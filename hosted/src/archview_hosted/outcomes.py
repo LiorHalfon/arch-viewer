@@ -15,6 +15,7 @@ Case = Literal[
     "too_large",
     "failed",
     "busy",
+    "hourly",
     "github",
     "blocked",
     "choose",
@@ -38,6 +39,7 @@ class NoMap(Exception):
         packages: tuple[str, ...] = (),
         commit: str | None = None,
         limit: Limit | None = None,
+        minutes: int | None = None,
     ):
         # Only the case is the message: text from a repo must not reach a log by accident.
         super().__init__(case)
@@ -47,6 +49,7 @@ class NoMap(Exception):
         self.packages = packages
         self.commit = commit
         self.limit = limit
+        self.minutes = minutes  # until an "hourly" visitor may draw again
 
     def __str__(self) -> str:
         return self.case

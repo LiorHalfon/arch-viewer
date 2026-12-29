@@ -142,6 +142,13 @@ def _failed(repo: Repo, problem: NoMap) -> tuple[str, str]:
     return "archview could not read this repo.", f"<p>{_link(href, 'Report it')}</p>"
 
 
+def _hourly(repo: Repo, problem: NoMap) -> tuple[str, str]:
+    # The count is by address, so a whole office can share it: "your network", not "you".
+    wait = "1 minute" if problem.minutes == 1 else f"{problem.minutes} minutes"
+    said = f"Your network has reached the hourly limit for new maps. Try again in {wait}."
+    return said, RETRY
+
+
 def _fixed(said: str, step: str) -> Callable[[Repo, NoMap], tuple[str, str]]:
     return lambda repo, problem: (said, step)
 
@@ -155,6 +162,7 @@ _CASES: dict[str, Callable[[Repo, NoMap], tuple[str, str]]] = {
     "too_large": _too_large,
     "failed": _failed,
     "busy": _fixed("Many repos are being read right now. Try again in a minute.", RETRY),
+    "hourly": _hourly,
     "github": _fixed("GitHub is not answering right now.", RETRY),
     "blocked": _fixed("This repo's owner asked for it not to be shown.", ""),
     "choose": _choose,

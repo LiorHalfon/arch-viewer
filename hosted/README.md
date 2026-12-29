@@ -34,7 +34,11 @@ All come from the environment.
 The service contacts `api.github.com` and `codeload.github.com` only. Those addresses are
 not settings.
 
-The access log is off: it would write visitors' addresses and every repo name they type.
+The access log is off: it would write visitors' addresses and every repo name they type. A
+host in front can still keep one. Railway does, for 7 days on its Hobby plan: the visitor's
+address and the path of each request.
+
+`/_health` answers `ok` while the service runs.
 
 ## Tests
 
@@ -61,9 +65,25 @@ build. The container starts as root only to give `/data` to the user `app`, then
 service as `app`. `bash hosted/scripts/check_image.sh` builds the image and runs it with a
 root-owned volume and no network; CI runs it as the `image` job.
 
-On Railway, set the service's config path to `hosted/railway.toml` (Railway reads
-`railway.toml` from the repo's top by default), and mount the volume at `/data`. Set these
-variables:
+### On Railway
+
+`railway.toml` is closed to new services, so set these on the service:
+
+| Setting | Value |
+| --- | --- |
+| Source | this repo, branch `main`, root directory left empty |
+| Wait for CI | on, so a push deploys only after its checks pass |
+| Dockerfile path | `hosted/Dockerfile` |
+| Watch paths | `/src/**`, `/hosted/**`, `/pyproject.toml` |
+| Healthcheck path | `/_health` |
+| Replica limits | 1 vCPU and 3 GB: two analyses of 1 GB each, and the server |
+| Volume | mounted at `/data` |
+
+The replica limits are the cap on cost, and they cover processor and memory but not traffic.
+Railway's hard spending limit covers the whole workspace, and reaching it takes every service
+in the workspace offline. Set it only where nothing else runs.
+
+Then set these variables:
 
 - `HOSTED_ADDRESS`: the public address. It goes into every saved map's About badge.
 - `HOSTED_VISITOR_HEADER=X-Real-IP`: without it every visitor looks like one visitor.

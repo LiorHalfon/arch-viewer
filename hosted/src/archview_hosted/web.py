@@ -27,6 +27,9 @@ _HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
+# Not under /-/: Railway's health check takes only letters, digits, "/" and "_". No GitHub
+# owner starts with "_", so it hides no repo.
+HEALTH = "/_health"
 _REVALIDATED = ("/-/ui/", "/-/site/")
 _SITE = Path(__file__).parent / "site"
 _HOUR = 3600.0
@@ -70,7 +73,7 @@ async def _with_headers(
 
 
 def _routes(app: FastAPI, web: "_Web") -> None:
-    app.get("/-/health")(web.health)
+    app.get(HEALTH)(web.health)
     app.get("/-/go")(web.go)
     app.mount("/-/ui", StaticFiles(directory=UI), name="ui")
     app.mount("/-/site", StaticFiles(directory=_SITE), name="site")
