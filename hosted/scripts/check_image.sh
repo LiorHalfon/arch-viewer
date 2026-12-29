@@ -36,14 +36,14 @@ wait_for_health() {
   for _ in $(seq 1 60); do
     if inside <<PY >/dev/null 2>&1
 import urllib.request
-urllib.request.urlopen("http://127.0.0.1:$port/-/health", timeout=2)
+urllib.request.urlopen("http://127.0.0.1:$port/_health", timeout=2)
 PY
     then
       return 0
     fi
     sleep 1
   done
-  fail "/-/health did not answer within 60 seconds"
+  fail "/_health did not answer within 60 seconds"
 }
 
 # Prints the status code of a GET, and the body's first line of text if asked for.
