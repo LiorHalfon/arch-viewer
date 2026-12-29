@@ -4,7 +4,7 @@ Date: 2026-12-21
 
 ## Status
 
-Accepted. Amends N3 (local and offline) and adds V25.
+Accepted. Amends N3 (local and offline) and adds V25. Host and Privacy corrected on 2026-12-29, after the first deploy.
 
 ## Context
 
@@ -26,11 +26,11 @@ N3 said "no hosted viewer". The tool stays local. The service is a separate prog
 
 - **The analysis runs in its own short-lived process.** It starts with an empty environment, so it is handed no GitHub token. It runs as the same user as the server, so it could still read the server's `/proc/<pid>/environ`; no repo code runs in it, because the reader only parses. It runs in its own temporary folder, with 60 seconds and 1 GB, and is killed beyond that. A repo that is slow or huge costs one process and not the service.
 
-- **Limits.** Archive 150 MB. 10,000 `.py` files, 100 MB in total, 2 MB each. Saved map 10 MB compressed, and 4 GB of saved maps (`HOSTED_MAPS_GB`; Railway's Hobby volume holds 5 GB, and the counts and temporary files come on top), oldest-opened first. 2 jobs at once, 20 waiting. 10 new maps an hour per visitor, counted in memory by address and never stored. A repo over a limit gets a plain sentence that names the limit.
+- **Limits.** Archive 150 MB. 10,000 `.py` files, 100 MB in total, 2 MB each. Saved map 10 MB compressed, and 4 GB of saved maps (`HOSTED_MAPS_GB`; Railway's Hobby volume holds 5 GB, and the counts and temporary files come on top), oldest-opened first. 2 jobs at once, 20 waiting. 10 new maps an hour per visitor, counted in memory by address and never stored. A repo over a limit gets a plain sentence that names the limit, and a visitor over the hourly limit is told how many minutes are left.
 
-- **Host: Railway.** One Docker image, built from the top of the repo (`hosted/Dockerfile`), one service, one disk, a hard spending limit. No database and no queue: the jobs are threads in the one process, and only the bake runs in a process of its own. The address is a setting, `HOSTED_ADDRESS`.
+- **Host: Railway.** One Docker image, built from the top of the repo (`hosted/Dockerfile`), one service, one disk. The service has its own cap, 1 vCPU and 3 GB, which bounds processor and memory but not traffic. It has no hard spending limit: Railway's covers a whole workspace, and reaching it takes every other service there offline. No database and no queue: the jobs are threads in the one process, and only the bake runs in a process of its own. The address is a setting, `HOSTED_ADDRESS`.
 
-- **Privacy.** No cookies, accounts or third-party analytics. Per repo it stores the number of opens, the last open and the last outcome. When GitHub has renamed a repo, the old name leads to the new one for a day, and then GitHub is asked again. A repo's owner can ask for it to be hidden: the names on `blocked.txt` show a "not shown" page. A repo that turns private or is deleted loses its maps at the next check.
+- **Privacy.** No cookies, accounts or third-party analytics. The service keeps no access log, but Railway's own request log holds each visitor's address and the path they opened for 7 days, and nothing in our code can turn that off. Per repo the service stores the number of opens, the last open and the last outcome. When GitHub has renamed a repo, the old name leads to the new one for a day, and then GitHub is asked again. A repo's owner can ask for it to be hidden: the names on `blocked.txt` show a "not shown" page. A repo that turns private or is deleted loses its maps at the next check.
 
 - **Captions say what a map shows.** They never score or rank a repo.
 
@@ -58,5 +58,6 @@ Private repos and sign-in. Rules, `check` results and plans. Branches, tags and 
 - N3 is true of the tool and no longer of the project. The installed tool never contacts the service, and no local code leaves anyone's machine because of it.
 - The site runs archview as it is on `main`, which can be newer than PyPI.
 - A new release bumps the version that `hosted/uv.lock` records, so the release steps lock `hosted/` too.
-- Someone answers for a public service: the host, the token, takedown requests and the spending limit.
-- A service with a disk is down briefly at each deploy.
+- Someone answers for a public service: the host, the token, takedown requests and the bill.
+- A service with a disk is down briefly at each deploy: a few seconds in the first ones. A page that is waiting for a map asks again by itself.
+- Railway's settings live on the service, not in the repo: `railway.toml` is closed to new services and stops working on 2027-01-01. `hosted/README.md` lists them.
