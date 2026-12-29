@@ -66,9 +66,9 @@
       "ca": 4,
       "ce": 0,
       "instability": 0.0,
-      "abstractness": 0.5,
-      "distance": 0.5,
-      "zone": "pain"
+      "abstractness": 1.0,
+      "distance": 0.0,
+      "zone": "main_sequence"
     },
     "infra": {
       "ca": 2,
@@ -82,9 +82,9 @@
       "ca": 0,
       "ce": 1,
       "instability": 1.0,
-      "abstractness": 0.0,
-      "distance": 0.0,
-      "zone": "main_sequence"
+      "abstractness": null,
+      "distance": null,
+      "zone": "unmeasured"
     },
     "services": {
       "ca": 2,

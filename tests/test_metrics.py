@@ -28,5 +28,14 @@ def test_abstractness_is_the_share_of_definitions_that_are_abstract():
     assert metrics(ca=1, ce=1, abstractions=1, definitions=4).abstractness == 0.25
 
 
-def test_nothing_defined_is_nothing_abstract():
-    assert metrics(ca=1, ce=0, abstractions=0, definitions=0).abstractness == 0.0
+def test_nothing_to_count_has_no_abstractness_and_no_zone():
+    """Only data, exceptions, constants or re-exports (ADR 0048)."""
+    m = metrics(ca=6, ce=0, abstractions=0, definitions=0)
+
+    assert (m.instability, m.abstractness, m.distance, m.zone) == (0.0, None, None, "unmeasured")
+
+
+def test_no_dependencies_says_more_than_nothing_to_count():
+    m = metrics(ca=0, ce=0, abstractions=0, definitions=0)
+
+    assert (m.instability, m.abstractness, m.zone) == (None, None, "isolated")

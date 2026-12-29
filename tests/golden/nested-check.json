@@ -18,9 +18,9 @@
       "ca": 0,
       "ce": 1,
       "instability": 1.0,
-      "abstractness": 0.0,
-      "distance": 0.0,
-      "zone": "main_sequence"
+      "abstractness": null,
+      "distance": null,
+      "zone": "unmeasured"
     },
     "models": {
       "ca": 2,
@@ -34,9 +34,9 @@
       "ca": 1,
       "ce": 1,
       "instability": 0.5,
-      "abstractness": 0.0,
-      "distance": 0.5,
-      "zone": "pain"
+      "abstractness": null,
+      "distance": null,
+      "zone": "unmeasured"
     }
   },
   "unused_allowances": [],
@@ -85,25 +85,25 @@
           "ca": 1,
           "ce": 1,
           "instability": 0.5,
-          "abstractness": 0.0,
-          "distance": 0.5,
-          "zone": "pain"
+          "abstractness": null,
+          "distance": null,
+          "zone": "unmeasured"
         },
         "print": {
           "ca": 1,
           "ce": 3,
           "instability": 0.75,
-          "abstractness": 0.0,
-          "distance": 0.25,
-          "zone": "main_sequence"
+          "abstractness": null,
+          "distance": null,
+          "zone": "unmeasured"
         },
         "users": {
           "ca": 1,
           "ce": 0,
           "instability": 0.0,
-          "abstractness": 0.0,
-          "distance": 1.0,
-          "zone": "pain"
+          "abstractness": null,
+          "distance": null,
+          "zone": "unmeasured"
         }
       },
       "unused_allowances": [],

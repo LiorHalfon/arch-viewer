@@ -12,7 +12,8 @@ a declared dependency structure.
 
 - `extract/` reads the imports: grimp plus an `ast` pass for Python, the TypeScript
   compiler API for TypeScript (ADR 0010). A path inside a package opens that package, and
-  a file that cannot be read is left out and named (0034).
+  a file that cannot be read is left out and named (0034). `definitions.py` says which
+  definitions count towards abstractness: not data, not exceptions (0048).
 - `model/` builds views, cycles, layers along a tangle's main direction (ADR 0040), metrics
   and the agent queries (ADRs 0008, 0009), and applies a plan of components and imports not
   built yet (ADR 0025).

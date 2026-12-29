@@ -57,7 +57,7 @@ The viewer's own help text and `docs/metrics.md` both said that the whole projec
 ## For the notes of the next release
 
 This repo has no changelog, and the generated notes only list pull requests. Paste this above
-them. It covers ADR 0045 too.
+them. It covers ADRs 0045 and 0048 too.
 
 > ### The metrics are counted differently
 >
@@ -66,6 +66,9 @@ them. It covers ADR 0045 too.
 > - Abstractness is now the share of a component's public classes, interfaces and functions
 >   that are abstract. One interface used to make its whole file count as abstract, so most
 >   components get a lower number.
+> - Exceptions and plain data do not count, such as a dataclass with no public method or a
+>   TypeScript interface with no function in it. A component with nothing else in it has no
+>   abstractness, no distance and no zone. The zone reads `unmeasured`.
 > - Instability now counts the whole project at every level. Inside a package, the viewer
 >   used to count only the boxes on screen, and a nested rules file only its own components.
 >   The viewer's metrics table shows the two counts it comes from, Ca and Ce, in place of "In"
@@ -78,4 +81,4 @@ them. It covers ADR 0045 too.
 >
 > If you read archview's JSON: the model is schema 6, where `definitions` and `abstractions`
 > on each node replace `abstract` and `bare`. The boxes of a view have two new fields, `ca`
-> and `ce`.
+> and `ce`. `abstractness` can now be `null`, and `zone` can be `unmeasured`.

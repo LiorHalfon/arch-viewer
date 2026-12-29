@@ -13,7 +13,8 @@ archview/
     import_graph.py  # the only caller of grimp: tells it where each package is, words its errors
     readable.py      # leaves out the files grimp cannot read, with a stand-in for their package (ADR 0034)
     python.py        # grimp -> the model: modules, package tree, imports with file:line
-    facts.py         # one `ast` pass per file: TYPE_CHECKING, lazy and dynamic imports, definition counts
+    facts.py         # one `ast` pass per file: TYPE_CHECKING, lazy and dynamic imports, definitions
+    definitions.py   # which definitions count towards abstractness, in either language (ADR 0048)
     siblings.py      # imports between sibling packages in a workspace (ADR 0013)
     typescript.py    # the TypeScript compiler's report -> the same model (ADR 0010)
     errors.py        # ExtractionError: one sentence about code that cannot be read
@@ -64,7 +65,7 @@ Rules of the house: only `extract` reads code, one extractor per language; what 
 ## 2. Key technical choices
 
 ### Extraction: grimp
-`grimp.build_graph(package, include_external_packages=False, exclude_type_checking_imports=<config>, cache_dir=<.archview_cache>)`. Walk `graph.modules`, `find_children`, `find_modules_directly_imported_by`, and `get_import_details` to build our own RawGraph. Abstractness needs a small extra pass over each module's AST (`typing.Protocol`, `abc.ABC`, `ABCMeta`, `@abstractmethod`) — Python's `ast` is enough since we already have file paths. Dynamic imports: a second cheap `ast` pass that flags `importlib.import_module(...)` / `__import__(...)` calls as warnings (or shell out to `ruff analyze graph --detect-string-imports` in a later version).
+`grimp.build_graph(package, include_external_packages=False, exclude_type_checking_imports=<config>, cache_dir=<.archview_cache>)`. Walk `graph.modules`, `find_children`, `find_modules_directly_imported_by`, and `get_import_details` to build our own RawGraph. Abstractness needs a small extra pass over each module's AST (`typing.Protocol`, `abc.ABC`, `ABCMeta`, `@abstractmethod`, and what is data or an exception, ADR 0048) — Python's `ast` is enough since we already have file paths. Dynamic imports: a second cheap `ast` pass that flags `importlib.import_module(...)` / `__import__(...)` calls as warnings (or shell out to `ruff analyze graph --detect-string-imports` in a later version).
 
 Requirement to satisfy before trusting it: the fixture package in `tests/fixtures/` covers relative imports, re-exports, function-level imports, `TYPE_CHECKING`, a dynamic import and a cycle, with golden JSON output.
 

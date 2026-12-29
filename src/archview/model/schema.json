@@ -73,7 +73,7 @@
           "definitions": {
             "type": "integer",
             "minimum": 0,
-            "description": "the public classes, interfaces and functions the file defines"
+            "description": "the public classes, interfaces and functions the file defines, without exceptions and plain data"
           },
           "abstractions": {
             "type": "integer",

@@ -100,6 +100,30 @@ def test_does_not_leave_the_analysed_project_on_the_import_path(sample):
     assert str(FIXTURES) not in sys.path
 
 
+def test_data_and_errors_are_known_through_the_files_they_inherit_from(tmp_path):
+    """Including a package that only passes a name on, by name or by star (ADR 0048)."""
+    sources = {
+        "__init__.py": "",
+        "errors.py": "class ShopProblem(Exception): ...\nclass Late(ShopProblem): ...\n",
+        "models/__init__.py": "from .base import *\nfrom .money import Money as Price\n",
+        "models/base.py": "from pydantic import BaseModel\nclass Out(BaseModel): ...\n",
+        "models/money.py": "class Money:\n    def add(self): ...\n",
+        "a.py": "from shop.models import Out, Price\nclass A(Out): ...\nclass B(Price): ...\n",
+        "b.py": "import shop.models.base\nclass C(shop.models.base.Out): ...\n",
+        "c.py": "from shop import errors as e\nclass Lost(e.ShopProblem): ...\n",
+        "d.py": "from shop.a import A\nclass D(A):\n    def total(self): ...\n",
+    }
+    for file, source in sources.items():
+        path = tmp_path / "shop" / file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source)
+
+    counted = {n.id: n.definitions for n in build_model("shop", tmp_path).nodes if n.definitions}
+
+    # B, whose base does something; D, which does something itself; and Money.
+    assert counted == {"shop.a": 1, "shop.d": 1, "shop.models.money": 1}
+
+
 def test_counts_the_public_definitions_of_each_module(tmp_path):
     files = {
         "app/__init__.py": "",

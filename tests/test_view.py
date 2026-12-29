@@ -144,7 +144,7 @@ def test_computes_instability_abstractness_distance_and_zone_per_node():
         ("pkg.api.views", "pkg.domain.ports"),
         ("pkg.infra.db", "pkg.domain.ports"),
     )
-    m = defining(m, ports=(1, 1), order=(0, 1))
+    m = defining(m, ports=(1, 1), order=(0, 1), routes=(0, 1), db=(0, 2))
 
     view = build_view(m, "pkg")
 
@@ -176,6 +176,7 @@ def test_instability_counts_the_whole_project_not_only_the_boxes_in_view():
 
 def test_a_box_that_only_code_outside_the_view_imports_is_not_isolated():
     m = model(("pkg.api.routes", "pkg.core.a"), ("pkg.api.routes", "pkg.core.b"))
+    m = defining(m, a=(0, 1))
 
     a = box(build_view(m, "pkg.core"), "a")
 
@@ -260,7 +261,10 @@ def test_a_module_that_defines_nothing_counts_as_a_module_but_not_towards_abstra
 def test_a_box_that_defines_nothing_is_not_abstract():
     view = build_view(model(("pkg.api", "pkg.settings")), "pkg")
 
-    assert [(n.abstractness, n.abstract) for n in view.nodes] == [(0.0, False), (0.0, False)]
+    assert [(n.abstractness, n.zone, n.abstract) for n in view.nodes] == [
+        (None, "unmeasured", False),
+        (None, "unmeasured", False),
+    ]
     assert [e.abstract for e in view.edges] == [False]
 
 

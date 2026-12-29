@@ -46,6 +46,14 @@ test("legend rows count the boxes in each class", () => {
   assert.equal(legendRows(rolesView(), "zone").find((r) => r.key === "pain").count, 0);
 });
 
+test("a box with nothing to measure has its own row in the zone legend, and no zone's colour", () => {
+  const view = rolesView();
+  view.nodes[0].zone = "unmeasured";
+  const row = legendRows(view, "zone").find((r) => r.key === "unmeasured");
+  assert.deepEqual([row.name, row.count], ["nothing to measure", 1]);
+  assert.equal(fillToken(view.nodes[0], "zone", "unmeasured"), "--isolated");
+});
+
 test("an old zones option becomes the Zone scheme", () => {
   assert.equal(schemeFromOptions({ zones: true }), "zone");
   assert.equal(schemeFromOptions({ colour: "instability", zones: true }), "instability");

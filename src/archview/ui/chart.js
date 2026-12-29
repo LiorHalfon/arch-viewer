@@ -26,11 +26,13 @@ const Y = (a) => AREA.top + (1 - a) * AREA.height;
 /** @param {string} text */
 const labelWidth = (text) => text.length * 6.2 + 2;
 
+/** @typedef {ViewNode & { instability: number, abstractness: number }} Plotted */
+
 /**
  * @param {ViewNode} b
- * @returns {b is ViewNode & { instability: number }}
+ * @returns {b is Plotted}
  */
-const plottable = (b) => b.kind !== "external" && b.instability !== null && b.instability !== undefined;
+const plottable = (b) => b.kind !== "external" && Number.isFinite(b.instability) && Number.isFinite(b.abstractness);
 
 /**
  * @param {View} view
@@ -38,7 +40,7 @@ const plottable = (b) => b.kind !== "external" && b.instability !== null && b.in
  */
 function groupDots(view) {
   const plotted = view.nodes.filter(plottable);
-  /** @type {Map<string, (ViewNode & { instability: number })[]>} */
+  /** @type {Map<string, Plotted[]>} */
   const byPoint = new Map();
   for (const b of plotted) {
     const key = `${b.instability},${b.abstractness}`;
@@ -140,7 +142,7 @@ export function chartSvg(view, threshold) {
   const { left, top, width, height, bottom, right } = AREA;
   const ticks = [0, 0.5, 1].map((v) => `<text class="ax" x="${n(X(v))}" y="${top + height + 15}" text-anchor="middle">${v}</text>`
     + `<text class="ax" x="${left - 7}" y="${n(Y(v) + 4)}" text-anchor="end">${v}</text>`).join("");
-  const empty = dots.length ? "" : `<text class="empty" x="${left + width / 2}" y="${top + height / 2}" text-anchor="middle">No box in this view has an instability to plot.</text>`;
+  const empty = dots.length ? "" : `<text class="empty" x="${left + width / 2}" y="${top + height / 2}" text-anchor="middle">No box in this view has both numbers to plot.</text>`;
   const svg = `<svg class="metrics-chart" viewBox="0 0 ${left + width + right} ${top + height + bottom}" role="img" aria-label="Boxes in this view by instability and abstractness">`
     + `<polygon class="pain" points="${poly([[0, 0], [1 - t, 0], [0, 1 - t]])}"/>`
     + `<polygon class="useless" points="${poly([[1, 1], [t, 1], [1, t]])}"/>`

@@ -81,8 +81,8 @@ anything else outside it are invisible to archview. That is intentional (it is w
 and does not.
 
 Abstractness (`A` in `archview metrics`) reads low across a React/TypeScript app: it is
-the share of exported classes, interfaces and functions that are interfaces or abstract
-classes, and a UI-heavy codebase has few of those outside a `types/` directory, so most
+the share of exported classes, interfaces and functions that are abstract classes or
+interfaces with a function in them, and a UI-heavy codebase has few of those, so most
 components land in the "zone of pain". That is expected for this kind of app, not a defect — the useful signal is the
 direction of dependencies and the cycles, not the zone column.
 

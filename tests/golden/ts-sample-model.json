@@ -137,8 +137,8 @@
       "parent": "ts-sample/domain",
       "kind": "module",
       "file": "domain/types.ts",
-      "definitions": 1,
-      "abstractions": 1
+      "definitions": 0,
+      "abstractions": 0
     },
     {
       "id": "ts-sample/services",

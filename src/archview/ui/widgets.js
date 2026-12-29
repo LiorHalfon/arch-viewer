@@ -254,12 +254,13 @@ export function metricsText(view, threshold) {
       <ul><li><b>0</b>: other code imports it and it imports nothing. A change to it can break everything that depends on it.</li>
       <li><b>1</b>: it imports other code and nothing imports it. Nothing breaks when it changes.</li></ul></section>
     <section><h3>Abstractness, A (up)</h3>
-      <p>The share of a box's public classes, interfaces and functions that are abstract. In Python that is a class that subclasses <code>Protocol</code> or <code>ABC</code>, uses <code>metaclass=ABCMeta</code>, or has an <code>@abstractmethod</code>. In TypeScript it is an exported <code>interface</code> or <code>abstract class</code>. Private names, methods and constants are not counted.</p></section>
+      <p>The share of a box's public classes, interfaces and functions that are abstract. In Python that is a class that subclasses <code>Protocol</code> or <code>ABC</code>, uses <code>metaclass=ABCMeta</code>, or has an <code>@abstractmethod</code>. In TypeScript it is an exported <code>interface</code> or <code>abstract class</code>.</p>
+      <p>Only code that does something is counted. Exceptions, constants and plain data, such as a dataclass or an enum with no public method, are left out, and so are private names. A box with nothing left has no abstractness and no zone.</p></section>
     <section><h3>Zones</h3>
       <p>Code that much else depends on should be abstract, so a change lands behind an interface. Code nothing depends on can be concrete. Healthy boxes sit near the dashed line, the main sequence. D = |A + I − 1| is the distance from it, and a box more than ${threshold} away is in a zone:</p>
-      <ul><li><b>Zone of pain</b>, bottom left. Stable and concrete: much imports it and it offers no interface, so every change spreads. Being here is a question, not a fault: does this code change often? If it does, put an interface in front of the part that changes. If it rarely changes, such as config or data models, leave it alone.</li>
+      <ul><li><b>Zone of pain</b>, bottom left. Stable and concrete: much imports it and it offers no interface, so every change spreads. Being here is a question, not a fault: does this code change often? If it does, put an interface in front of the part that changes. If it rarely changes, such as shared utilities or business rules, leave it alone.</li>
       <li><b>Zone of uselessness</b>, top right. Abstract and unstable: interfaces that little or nothing uses.</li></ul></section>
-    <p class="more">The longer version, with examples, is <code>docs/metrics.md</code> in the archview repository. Wikipedia's <a href="https://en.wikipedia.org/wiki/Software_package_metrics" target="_blank" rel="noopener noreferrer">Software package metrics</a> page summarises Martin's definitions, which count classes where archview counts modules, and functions too for A.</p>`;
+    <p class="more">The longer version, with examples, is <code>docs/metrics.md</code> in the archview repository. Wikipedia's <a href="https://en.wikipedia.org/wiki/Software_package_metrics" target="_blank" rel="noopener noreferrer">Software package metrics</a> page summarises Martin's definitions. They count every class; archview counts modules for Ca and Ce, and for A it counts functions too but not data or exceptions.</p>`;
 }
 
 /**

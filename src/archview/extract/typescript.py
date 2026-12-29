@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from archview.extract.definitions import Counts, Definition, Known, Names, count
 from archview.extract.errors import ExtractionError
 from archview.extract.extractor import Extraction, Source
 from archview.model.graph import ExtractionWarning, Import, Model, Node
@@ -35,15 +36,18 @@ NON_CODE = re.compile(
 ROOT_CONFIG = re.compile(r"^[^/]*\.config\.[^/]+$")  # vite.config.ts, next.config.mjs
 OUTSIDE = "../"  # a `references` sibling package: an external, never a module of this repo
 SCRIPT = Path(__file__).with_name("typescript.mjs")
+# An interface from elsewhere may have methods, so one that extends it counts (ADR 0048).
+KNOWN = Known(unknown_behaves=True)
+NOT_READ = Counts()  # for a file that is imported but not listed in the tsconfig
 TIMEOUT = 120  # seconds; a wedged toolchain must not hang `check` in CI or the watcher
 
 
 def read_facts(repo: Path, tsconfig: Path) -> dict[str, Any]:
     """Run `typescript.mjs` on the project and return what it prints.
 
-    `{"files": [{"file", "definitions", "abstractions", "imports": [{"specifier", "resolved",
-    "line", "text", "type_only", "lazy", "dynamic", "builtin", "alias"}]}]}` - paths relative
-    to `repo`; the first two count what the file exports (ADR 0045);
+    `{"files": [{"file", "names": {"definitions", "imported"}, "imports": [{"specifier",
+    "resolved", "line", "text", "type_only", "lazy", "dynamic", "builtin", "alias"}]}]}` -
+    paths relative to `repo`; `names` has the fields of `Names` (ADR 0048);
     `specifier` is None only for a dynamic import; `alias`: an unresolved specifier that
     matches a tsconfig `paths` pattern pointing inside the repo.
     """
@@ -154,11 +158,27 @@ def build_model(facts: dict[str, Any], project: str, source_root: str | None = N
     externals = sorted({i.imported for i in imports} - set(ids.values()))
     return Model(
         project=project,
-        nodes=(*_tree(project, ids, files), *(Node(e, None, "external") for e in externals)),
+        nodes=(
+            *_tree(project, ids, _counts(files, ids, imports)),
+            *(Node(e, None, "external") for e in externals),
+        ),
         imports=tuple(sorted(imports, key=lambda i: (i.importer, i.imported, i.line))),
         language=TYPESCRIPT.name,
         warnings=tuple(sorted(warnings, key=lambda w: (w.module, w.line))),
         separator=SEP,
+    )
+
+
+def _counts(files: dict[str, Any], ids: dict[str, str], imports: list[Import]) -> dict[str, Counts]:
+    """How many definitions count in each file, by its id."""
+    names = {ids[file]: _names(found["names"]) for file, found in files.items() if file in ids}
+    return count(names, imports, KNOWN)
+
+
+def _names(found: dict[str, Any]) -> Names:
+    return Names(
+        tuple(Definition(**{**d, "bases": tuple(d["bases"])}) for d in found["definitions"]),
+        {here: tuple(map(tuple, there)) for here, there in found.get("imported", {}).items()},
     )
 
 
@@ -181,20 +201,20 @@ def _ids(files: Iterable[str], project: str, root: str) -> dict[str, str]:
     }
 
 
-def _tree(project: str, ids: dict[str, str], files: dict[str, Any]) -> list[Node]:
+def _tree(project: str, ids: dict[str, str], counts: dict[str, Counts]) -> list[Node]:
     """The project, every directory on the way to a file, and the files."""
     nodes = {project: Node(project, None, "package")}
     for file, node_id in ids.items():
         for directory in ancestors(node_id, SEP)[1:-1]:
             nodes.setdefault(directory, Node(directory, parent(directory, SEP), "package"))
-        found = files.get(file, {})  # empty for a file that is imported but not read
+        found = counts.get(node_id, NOT_READ)
         nodes[node_id] = Node(
             id=node_id,
             parent=parent(node_id, SEP),
             kind="module",
             file=file,
-            definitions=found.get("definitions", 0),
-            abstractions=found.get("abstractions", 0),
+            definitions=found.definitions,
+            abstractions=found.abstractions,
         )
     return sorted(nodes.values(), key=lambda n: n.id)
 

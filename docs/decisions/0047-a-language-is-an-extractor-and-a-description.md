@@ -71,8 +71,9 @@ Three of its files did before.
 4. **Choose the ids.** Either they are paths that keep the extension, split by `/`, or they
    have dots and drop it, and then `module_suffix` says what was dropped. In the second
    case, add the language to `fileSuffix` in `src/archview/ui/state.js`.
-5. **Count definitions.** Decide which are public and which are abstract (ADR 0045). Say so
-   in `docs/metrics.md` and in the viewer's help, in `src/archview/ui/widgets.js`.
+5. **Count definitions.** Decide which are public, which are abstract (ADR 0045) and which
+   are data or exceptions (ADR 0048). Note them as `Definition`s and let
+   `extract/definitions.py` count them. Say what you chose in `docs/metrics.md` and in the viewer's help, in `src/archview/ui/widgets.js`.
 6. **Prove it.** Add a small project under `tests/fixtures/` with a cycle, a type-only
    import if the language has them, and an import that cannot be resolved. Add its golden
    files, as `tests/test_golden.py` does for `ts-sample`.

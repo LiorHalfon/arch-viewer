@@ -156,6 +156,7 @@ def test_independent_components_may_not_import_each_other():
 
 def test_reports_component_metrics_and_fails_on_configured_zones():
     m = model(("app.api.a", "app.domain.x"), ("app.api.b", "app.domain.y"))
+    m = defining(m, x=(0, 1))
     config = Config(metrics=MetricRules(fail_on_zones=("pain",)))
 
     report = check(m, config)
@@ -165,6 +166,15 @@ def test_reports_component_metrics_and_fails_on_configured_zones():
     assert "concrete and depended upon" in report.problems[0].hint
     ignored = Config(metrics=MetricRules(fail_on_zones=("pain",), ignore=("domain",)))
     assert check(m, ignored).problems == ()
+
+
+def test_a_component_with_nothing_to_count_is_in_no_zone_that_fails():
+    m = model(("app.api.a", "app.domain.x"), ("app.api.b", "app.domain.y"))
+
+    report = check(m, Config(metrics=MetricRules(fail_on_zones=("pain", "useless"))))
+
+    assert report.metrics["domain"].zone == "unmeasured"
+    assert report.problems == ()
 
 
 def test_component_metrics_count_definitions_not_modules():
@@ -184,6 +194,7 @@ def test_a_component_whose_only_definition_is_an_interface_is_fully_abstract():
 
 def test_the_zone_of_pain_hint_asks_whether_the_code_changes_often():
     m = model(("app.api.a", "app.domain.x"), ("app.api.b", "app.domain.y"))
+    m = defining(m, x=(0, 1))
 
     (problem,) = check(m, Config(metrics=MetricRules(fail_on_zones=("pain",)))).problems
 

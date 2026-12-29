@@ -13,15 +13,16 @@ from pathlib import Path
 
 import grimp
 
+from archview.extract.definitions import Counts, count
 from archview.extract.discover import choose_package
 from archview.extract.extractor import Extraction, Source
-from archview.extract.facts import FileFacts, scan
+from archview.extract.facts import KNOWN, FileFacts, scan
 from archview.extract.import_graph import import_graph
 from archview.extract.readable import Unread
 from archview.model.graph import UNREADABLE_FILE, ExtractionWarning, Import, Kind, Model, Node
 from archview.model.language import PYTHON
 
-NOT_READ = FileFacts()  # for an outside package, or a file that cannot be read
+NOT_READ = Counts()  # for an outside package, or a file that cannot be read
 
 
 def read_python(source: Source) -> Extraction:
@@ -118,26 +119,33 @@ def build_model(
         for m in modules
     }
     facts = _facts(files, unread, base)
+    imports = _imports(graph, names, files, facts)
+    counts = _counts(facts, imports)
 
     nodes = tuple(
-        _node(m, _kind(m, names, graph), files[m], facts.get(m, NOT_READ)) for m in modules
+        _node(m, _kind(m, names, graph), files[m], counts.get(m, NOT_READ)) for m in modules
     )
     return Model(
         project=package,
         nodes=nodes,
-        imports=_imports(graph, names, files, facts),
+        imports=imports,
         warnings=_warnings(names, files, facts, unread, base),
     )
 
 
-def _node(module: str, kind: Kind, file: str | None, facts: FileFacts) -> Node:
+def _counts(facts: dict[str, FileFacts], imports: tuple[Import, ...]) -> dict[str, Counts]:
+    """How many definitions count in each module that was read."""
+    return count({module: found.names for module, found in facts.items()}, imports, KNOWN)
+
+
+def _node(module: str, kind: Kind, file: str | None, counts: Counts) -> Node:
     return Node(
         id=module,
         parent=None if kind == "external" else module.rpartition(".")[0] or None,
         kind=kind,
         file=file,
-        definitions=facts.definitions,
-        abstractions=facts.abstractions,
+        definitions=counts.definitions,
+        abstractions=counts.abstractions,
     )
 
 

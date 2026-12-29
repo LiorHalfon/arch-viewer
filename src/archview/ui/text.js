@@ -95,7 +95,7 @@ export function warningSummary(warnings) {
 }
 
 /** @type {Record<Zone, string>} */
-export const ZONE_NAMES = { main_sequence: "main sequence", pain: "zone of pain", useless: "zone of uselessness", isolated: "no dependencies", external: "third-party" };
+export const ZONE_NAMES = { main_sequence: "main sequence", pain: "zone of pain", useless: "zone of uselessness", unmeasured: "nothing to measure", isolated: "no dependencies", external: "third-party" };
 
 /** @type {Record<string, string>} */
 const GRAMMARS = { py: "python", pyi: "python", ts: "typescript", tsx: "typescript", mts: "typescript", cts: "typescript", js: "javascript", jsx: "javascript", mjs: "javascript", cjs: "javascript" };

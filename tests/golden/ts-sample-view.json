@@ -49,9 +49,9 @@
       "ca": 2,
       "ce": 1,
       "abstract": false,
-      "abstractness": 0.667,
+      "abstractness": 0.5,
       "instability": 0.333,
-      "distance": 0.0,
+      "distance": 0.167,
       "zone": "main_sequence",
       "parent": null
     },

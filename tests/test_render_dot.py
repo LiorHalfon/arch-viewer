@@ -131,7 +131,7 @@ def test_is_valid_input_for_graphviz():
 
 
 def test_draws_packages_as_uml_components_and_modules_as_plain_boxes():
-    view = build_view(model(("pkg.api.routes", "pkg.main")), "pkg")
+    view = build_view(defining(model(("pkg.api.routes", "pkg.main")), main=(0, 1)), "pkg")
 
     dot = to_dot(view)
 

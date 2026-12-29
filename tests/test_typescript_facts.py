@@ -6,7 +6,7 @@ import subprocess
 import pytest
 
 from archview.extract import typescript
-from archview.extract.typescript import ExtractionError, read_facts
+from archview.extract.typescript import ExtractionError, build_model, read_facts
 from tests.typescript_support import TS_SAMPLE, requires_node, requires_typescript
 
 
@@ -201,22 +201,22 @@ def test_calls_are_lazy_when_they_run_later(read):
 @pytest.mark.parametrize(
     ("text", "counts"),
     [
-        ("export interface A {}\n", (1, 1)),
+        ("export interface A { f(): void }\n", (1, 1)),
         ("export abstract class A {}\n", (1, 1)),
-        ("export class A {}\nexport function f() {}\nexport enum E { X }\n", (0, 3)),
-        ("export interface A {}\nexport class B implements A {}\n", (1, 2)),
+        ("export class A {}\nexport function f() {}\n", (0, 2)),
+        ("export interface A { f(): void }\nexport class B implements A {}\n", (1, 2)),
         ("export const f = () => 1;\nexport const g = function () {};\n", (0, 2)),
         ("export default function () {}\n", (0, 1)),
         ("export default () => 1;\n", (0, 1)),
         ("export default abstract class {}\n", (1, 1)),
         # named or default exports of something declared above count like `export` on it
-        ("interface A {}\nclass B {}\nexport type { A };\nexport { B as C };\n", (1, 2)),
+        ("interface A { f(): 1 }\nclass B {}\nexport type { A };\nexport { B as C };\n", (1, 2)),
         ("const f = () => 1;\nexport default f;\n", (0, 1)),
         ("function f() {}\nexport { f };\nexport default f;\n", (0, 1)),
         # overloads are one function; a class and an interface of one name are one, concrete
         ("export function f(x: 1): 1;\nexport function f(x: any) { return x; }\n", (0, 1)),
-        ("export interface A {}\nexport class A {}\n", (0, 1)),
-        ("export interface A {}\nexport const A = 1;\n", (1, 1)),
+        ("export interface A { f(): 1 }\nexport class A {}\n", (0, 1)),
+        ("export interface A { f(): 1 }\nexport const A = 1;\n", (1, 1)),
         # not exported, nested, a constant, a type alias or a re-export
         ("interface A {}\nclass B {}\nfunction f() {}\n", (0, 0)),
         ("export function f() { abstract class A {} }\n", (0, 1)),
@@ -226,12 +226,65 @@ def test_calls_are_lazy_when_they_run_later(read):
         ('export { A } from "./lib";\nexport * from "./lib";\n', (0, 0)),
         ('import { A } from "./lib";\nexport { A };\n', (0, 0)),
         ("", (0, 0)),
+        # an enum, and an interface with no function in it, only hold values (ADR 0048)
+        ("export enum E { X }\n", (0, 0)),
+        ("export interface A {}\n", (0, 0)),
+        ("export interface A { a: string; b?: number[]; [key: string]: unknown }\n", (0, 0)),
+        # a function in it, however it is written, is something to implement
+        ("export interface A { f: () => void }\n", (1, 1)),
+        ("export interface A { a: string; f?: ((x: 1) => void) | null }\n", (1, 1)),
+        ("export interface A { on: { change(): void } }\n", (1, 1)),
+        ("export interface A { (x: 1): 2 }\n", (1, 1)),
+        ("export interface A { new (x: 1): Date }\n", (1, 1)),
+        # what an interface extends may hold one; unknown, it is given the benefit of the doubt
+        ("interface B { f(): 1 }\nexport interface A extends B { a: 1 }\n", (1, 1)),
+        ("interface B { b: 1 }\nexport interface A extends B { a: 1 }\n", (0, 0)),
+        ('import { B } from "react";\nexport interface A extends B {}\n', (1, 1)),
+        # errors, whatever they can do
+        ("export class A extends Error { hint() {} }\n", (0, 0)),
+        ("class B extends TypeError {}\nexport class A extends B {}\n", (0, 0)),
+        ("export class A extends axios.AxiosError {}\n", (0, 0)),
+        ("export const A = class extends Error {};\n", (0, 0)),
+        # a class is a class, also with nothing but fields
+        ("export class A { a = 1; }\nexport class B extends Unknown {}\n", (0, 2)),
     ],
 )
 def test_counts_the_exported_definitions_of_a_file(read, text, counts):
-    found = read(text)
+    assert counted({"files": [read(text)]})["app/a.ts"] == counts
 
-    assert (found["abstractions"], found["definitions"]) == counts
+
+def counted(facts):
+    """For each file, how many of its definitions are abstract, and how many count."""
+    nodes = build_model(facts, "app", "").nodes
+    return {n.id: (n.abstractions, n.definitions) for n in nodes if n.file}
+
+
+@requires_typescript
+def test_a_base_is_followed_to_the_file_that_defines_it(tmp_path):
+    """Through a barrel, a rename, a namespace and a default import (ADR 0048)."""
+    (tmp_path / "node_modules").symlink_to(TS_SAMPLE / "node_modules")
+    (tmp_path / "tsconfig.json").write_text(json.dumps({"include": ["*.ts"]}))
+    sources = {
+        "base.ts": "export interface Row { id: string }\nexport interface Port { f(): 1 }\n",
+        "problem.ts": "export default class Problem extends Error {}\n",
+        "barrel.ts": 'export * from "./base";\nexport { Port as Socket } from "./base";\n',
+        "a.ts": 'import { Row } from "./barrel";\nexport interface A extends Row {}\n',
+        "b.ts": 'import type { Socket as S } from "./barrel";\nexport interface B extends S {}\n',
+        "c.ts": 'import * as all from "./barrel";\nexport interface C extends all.Row {}\n',
+        "d.ts": 'import Problem from "./problem";\nexport class D extends Problem {}\n',
+    }
+    for file, source in sources.items():
+        (tmp_path / file).write_text(source)
+
+    assert counted(read_facts(tmp_path, tmp_path / "tsconfig.json")) == {
+        "app/a.ts": (0, 0),
+        "app/b.ts": (1, 1),
+        "app/barrel.ts": (0, 0),
+        "app/base.ts": (1, 1),
+        "app/c.ts": (0, 0),
+        "app/d.ts": (0, 0),
+        "app/problem.ts": (0, 0),
+    }
 
 
 @requires_typescript
@@ -295,11 +348,11 @@ def test_a_referenced_sibling_package_outside_the_repo_is_not_a_file_of_this_one
 
 @requires_typescript
 def test_counts_the_definitions_of_every_file_in_the_project(facts):
-    counts = {f["file"]: (f["abstractions"], f["definitions"]) for f in facts["files"]}
+    counts = counted(facts)
 
-    assert counts["domain/types.ts"] == (1, 1)
-    assert counts["domain/Repository.ts"] == (1, 1)
-    assert counts["domain/order.ts"] == (0, 1)
+    assert counts["app/domain/types.ts"] == (0, 0)  # an interface with two values in it
+    assert counts["app/domain/Repository.ts"] == (1, 1)
+    assert counts["app/domain/order.ts"] == (0, 1)
 
 
 @requires_node

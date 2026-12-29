@@ -30,11 +30,11 @@
       "fan_out": 0,
       "ca": 4,
       "ce": 0,
-      "abstract": false,
-      "abstractness": 0.5,
+      "abstract": true,
+      "abstractness": 1.0,
       "instability": 0.0,
-      "distance": 0.5,
-      "zone": "pain",
+      "distance": 0.0,
+      "zone": "main_sequence",
       "parent": null
     },
     {
