@@ -34,7 +34,7 @@ class ViewNode:
     """The modules outside the box that import it, and the ones it imports, over the whole
     project: what `instability` is worked out from (ADR 0046)."""
     abstract: bool = False
-    abstractness: float = 0.0
+    abstractness: float | None = None
     instability: float | None = None
     distance: float | None = None
     zone: str = "isolated"

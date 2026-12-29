@@ -325,10 +325,10 @@ def test_the_view_marks_what_the_plan_adds_and_removes(shop_copy, monkeypatch):
     assert edges["receipt", "loyalty"]["planned"] and edges["receipt", "loyalty"]["violation"]
     assert edges["receipt", "cart"]["removing"] and not edges["receipt", "cart"]["violation"]
     assert "planned" not in edges["payment", "tax"] and "removing" not in edges["payment", "tax"]
-    assert 'class="module zone-pain planned"' in view["dot"]
+    assert 'class="module planned"' in view["dot"]  # nothing in it to measure yet
     assert "removing" not in view["dot"] and "violation" not in view["dot"]
     export = state.export(CHECKOUT, "dot", False, False)
-    assert 'class="module zone-pain planned"' in export
+    assert 'class="module planned"' in export
     assert 'constraint=false class="removing"' in export
     assert 'class="violation planned"' in export
 

@@ -4,7 +4,8 @@ Date: 2026-12-23
 
 ## Status
 
-Accepted. Replaces ADR 0032 and amends the metrics of ADR 0008.
+Accepted. Replaces ADR 0032 and amends the metrics of ADR 0008. Amended by ADR 0048: data and
+exceptions do not count, and a component with nothing to count has no A.
 
 ## Context
 

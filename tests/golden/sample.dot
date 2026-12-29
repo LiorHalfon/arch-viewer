@@ -7,7 +7,7 @@ digraph "sample" {
   { rank=same; "sample.infra" }
   { rank=same; "sample.domain" }
   "sample.api" [label="api\n(2 modules)" shape=component style="filled" class="package"];
-  "sample.domain" [label="domain\n(3 modules)" shape=component style="filled" class="package zone-pain"];
+  "sample.domain" [label="domain\n(3 modules)" shape=component style="filled" fillcolor="#dcefd9" class="package abstract"];
   "sample.infra" [label="infra\n(3 modules)" fontcolor="red" shape=component style="filled" class="package cycle zone-pain"];
   "sample.services" [label="services\n(2 modules)" fontcolor="red" shape=component style="filled" class="package cycle zone-pain"];
   "sample.api" -> "sample.domain" [label="1"];

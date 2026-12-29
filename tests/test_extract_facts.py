@@ -2,7 +2,10 @@
 
 from textwrap import dedent
 
-from archview.extract.facts import scan
+import pytest
+
+from archview.extract.definitions import Names, count
+from archview.extract.facts import KNOWN, scan
 
 
 def facts(source: str):
@@ -58,9 +61,9 @@ def test_a_multi_line_import_is_found_by_its_first_line():
 
 
 def counts(source: str) -> tuple[int, int]:
-    """How many public definitions are abstract, and how many there are."""
-    f = facts(source)
-    return f.abstractions, f.definitions
+    """How many of a file's definitions are abstract, and how many count."""
+    found = count({"m": facts(source).names}, [], KNOWN)["m"]
+    return found.abstractions, found.definitions
 
 
 def test_a_protocol_or_an_abc_is_an_abstract_definition():
@@ -158,6 +161,104 @@ def test_a_name_is_abstract_only_when_all_its_definitions_are():
     """) == (0, 1)
 
 
+def test_an_exception_next_to_an_interface_does_not_make_it_concrete():
+    """The shop's gateway.py."""
+    assert counts("""
+        from typing import Protocol
+        class PaymentDeclined(Exception):
+            def __init__(self, card): ...
+            def advice(self): ...
+        class CardExpired(PaymentDeclined): ...
+        class Stopped(KeyboardInterrupt): ...
+        class NotFound(web.HTTPError): ...
+        class PaymentGateway(Protocol):
+            def charge(self): ...
+    """) == (1, 1)
+
+
+@pytest.mark.parametrize(
+    "written",
+    [
+        "@dataclass\nclass X:\n    a: int\n",
+        "@dataclasses.dataclass(frozen=True)\nclass X(Generic[T]):\n    a: T\n",
+        "@define\nclass X:\n    a: int\n",
+        "class X(BaseModel):\n    a: int\n",
+        "class X(pydantic.BaseModel):\n    a: int\n",
+        "from pydantic import BaseModel as Model\nclass X(Model):\n    a: int\n",
+        "class X(NamedTuple):\n    a: int\n",
+        "class X(TypedDict, total=False):\n    a: int\n",
+        "class X(StrEnum):\n    A = 'a'\n",
+        "class X(str, enum.Enum):\n    A = 'a'\n",
+    ],
+)
+def test_data_does_not_count(written):
+    assert counts(written) == (0, 0)
+
+
+def test_data_with_a_public_method_or_property_counts():
+    for method in (
+        "def total(self): ...",
+        "async def load(self): ...",
+        "@property\n    def total(self): ...",
+        "@classmethod\n    def of(cls): ...",
+    ):
+        assert counts(f"@dataclass\nclass X:\n    a: int\n    {method}\n") == (0, 1), method
+
+
+def test_a_validator_or_a_private_method_leaves_data_data():
+    for method in (
+        "def _round(self): ...",
+        "def __post_init__(self): ...",
+        "@field_validator('a')\n    def check(cls, v): ...",
+        "@pydantic.model_validator(mode='after')\n    def check(self): ...",
+        "@field_serializer('a')\n    def show(self, v): ...",
+    ):
+        assert counts(f"class X(BaseModel):\n    a: int\n    {method}\n") == (0, 0), method
+
+
+def test_a_plain_class_counts_even_with_nothing_in_it():
+    assert counts("class X:\n    a = 1\nclass Y(Unknown): ...\n") == (0, 2)
+
+
+def test_a_dataclass_that_implements_an_interface_counts():
+    assert counts("""
+        class Port(Protocol):
+            def get(self): ...
+        @dataclass
+        class Adapter(Port):
+            url: str
+    """) == (1, 2)
+
+
+def test_an_interface_that_only_holds_values_is_still_an_interface():
+    assert counts("class Named(Protocol):\n    name: str\n") == (1, 1)
+    assert counts("@dataclass\nclass Shape(ABC):\n    name: str\n") == (1, 1)
+
+
+def test_notes_where_each_imported_name_comes_from():
+    names = facts("""
+        import a.b
+        import a.c as c
+        from d import E, F as G
+        try:
+            from fast import H
+        except ImportError:
+            from slow import H
+        from i import *
+        def load():
+            from later import J
+    """).names
+
+    assert names.imported == {
+        "a": (("a.b", 2),),
+        "c": (("a.c", 3),),
+        "E": (("E", 4),),
+        "G": (("F", 4),),
+        "H": (("H", 6), ("H", 8)),
+        "*": (("*", 9),),
+    }
+
+
 def test_reports_dynamic_imports_with_their_literal_target():
     f = facts("""
         import importlib
@@ -179,7 +280,7 @@ def test_reports_dynamic_imports_with_their_literal_target():
 def test_unparseable_source_yields_no_facts():
     f = scan("def broken(:\n")
 
-    assert (f.definitions, f.abstractions, f.dynamic, f.flags(1)) == (0, 0, (), set())
+    assert (f.names, f.dynamic, f.flags(1)) == (Names(), (), set())
 
 
 def test_a_very_long_expression_is_read():

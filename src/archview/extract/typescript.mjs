@@ -187,21 +187,45 @@ const DEFINITIONS = [
 ];
 const DEFAULT = "default"; // the name of an export that has none of its own
 
-const isAbstract = (node) =>
-  ts.isInterfaceDeclaration(node) || hasModifier(node, ts.SyntaxKind.AbstractKeyword);
-
 const isCode = (value) =>
   Boolean(value) && (ts.isArrowFunction(value) || ts.isFunctionExpression(value) || ts.isClassExpression(value));
 
-// The classes, enums, interfaces and functions a top-level statement defines, by name.
+const FUNCTIONS = new Set([
+  ts.SyntaxKind.MethodSignature, ts.SyntaxKind.MethodDeclaration, ts.SyntaxKind.CallSignature,
+  ts.SyntaxKind.ConstructSignature, ts.SyntaxKind.FunctionType, ts.SyntaxKind.ConstructorType,
+]);
+
+// Whether a member is a function, or a value with one somewhere in its type.
+const holdsFunction = (node) => FUNCTIONS.has(node.kind) || Boolean(ts.forEachChild(node, holdsFunction));
+
+const extended = (node) =>
+  (node.heritageClauses ?? [])
+    .filter((clause) => clause.token === ts.SyntaxKind.ExtendsKeyword)
+    .flatMap((clause) => clause.types.map((type) => type.expression.getText()));
+
+// What a definition says about itself, which definitions.py needs to tell whether it counts
+// (ADR 0048). An enum, and an interface with no function in it, only hold values.
+function definition(name, node) {
+  const isInterface = ts.isInterfaceDeclaration(node);
+  const behaves = (node.members ?? []).some(holdsFunction);
+  return {
+    name,
+    abstract: isInterface || hasModifier(node, ts.SyntaxKind.AbstractKeyword),
+    data: ts.isEnumDeclaration(node) || (isInterface && !behaves),
+    behaves,
+    bases: extended(node),
+  };
+}
+
+// The classes, enums, interfaces and functions a top-level statement defines.
 function definitionsIn(statement) {
   if (ts.isVariableStatement(statement)) {
     const named = statement.declarationList.declarations.filter((d) => isCode(d.initializer));
-    return named.map((d) => ({ name: d.name.text, abstract: false }));
+    return named.map((d) => definition(d.name.text, d.initializer));
   }
-  if (ts.isExportAssignment(statement) && isCode(statement.expression)) return [{ name: DEFAULT, abstract: false }];
+  if (ts.isExportAssignment(statement) && isCode(statement.expression)) return [definition(DEFAULT, statement.expression)];
   if (!DEFINITIONS.some((is) => is(statement))) return [];
-  return [{ name: statement.name?.text ?? DEFAULT, abstract: isAbstract(statement) }];
+  return [definition(statement.name?.text ?? DEFAULT, statement)];
 }
 
 // The names of its own that a top-level statement exports; what it re-exports is not here.
@@ -217,15 +241,43 @@ function exportedBy(statement) {
   return exported ? definitionsIn(statement).map((d) => d.name) : [];
 }
 
-// How many definitions a file exports, and how many are abstract (ADR 0045). A name that is
-// declared several times counts once, and is abstract only when every declaration is.
-function countDefinitions(source) {
+// The names in `{ a, b as c }`, or the one in `* as all`: each with its name where it is
+// defined.
+function bound(clause) {
+  if (!clause) return [];
+  if (!clause.elements) return [[clause.name.text, clause.name.text]];
+  return clause.elements.map((e) => [e.name.text, (e.propertyName ?? e.name).text]);
+}
+
+// What a default import is called here is taken to be its name there too.
+const boundByImport = (clause) =>
+  clause ? [...(clause.name ? bound(clause) : []), ...bound(clause.namedBindings)] : [];
+
+const boundByExport = (statement) => {
+  if (!statement.moduleSpecifier) return [];
+  return statement.exportClause ? bound(statement.exportClause) : [["*", "*"]];
+};
+
+// The names a top-level statement brings from another file, `*` for all of them.
+function broughtBy(statement) {
+  if (ts.isImportDeclaration(statement)) return boundByImport(statement.importClause);
+  if (ts.isExportDeclaration(statement)) return boundByExport(statement);
+  return ts.isImportEqualsDeclaration(statement) ? bound(statement) : [];
+}
+
+const lineOf = (node, source) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+
+// What the names at the top of a file stand for: its definitions, and what it imports.
+function namesIn(source) {
   const exported = new Set(source.statements.flatMap(exportedBy));
-  const found = new Map();
-  for (const { name, abstract } of source.statements.flatMap(definitionsIn)) {
-    if (exported.has(name)) found.set(name, abstract && (found.get(name) ?? true));
+  const definitions = source.statements.flatMap(definitionsIn).map((d) => ({ ...d, public: exported.has(d.name) }));
+  const imported = new Map();
+  for (const statement of source.statements) {
+    for (const [here, there] of broughtBy(statement)) {
+      imported.set(here, [...(imported.get(here) ?? []), [there, lineOf(statement, source)]]);
+    }
   }
-  return { definitions: found.size, abstractions: [...found.values()].filter(Boolean).length };
+  return { definitions, imported: Object.fromEntries(imported) };
 }
 
 function scan(file, options, resolve) {
@@ -234,8 +286,7 @@ function scan(file, options, resolve) {
   const imports = [];
 
   const add = (node, { literal, typeOnly, lazy }) => {
-    const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
-    const common = { line, text: statementText(node, source), type_only: typeOnly, lazy };
+    const common = { line: lineOf(node, source), text: statementText(node, source), type_only: typeOnly, lazy };
     if (!literal) {
       imports.push({ specifier: null, resolved: null, ...common, dynamic: true, builtin: false, alias: false });
       return;
@@ -257,7 +308,7 @@ function scan(file, options, resolve) {
   };
   ts.forEachChild(source, (child) => visit(child, false));
 
-  return { file: rel(file), ...countDefinitions(source), imports };
+  return { file: rel(file), names: namesIn(source), imports };
 }
 
 const configPath = path.resolve(tsconfigArg);

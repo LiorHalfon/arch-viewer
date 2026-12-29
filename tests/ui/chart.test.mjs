@@ -48,15 +48,15 @@ test("a crowded label shows on hover only", () => {
   assert.ok(dots.some((d) => d.label === null));
 });
 
-test("third-party boxes and undefined I are left out", () => {
-  const nodes = [box("a", 0.5, 0.5), box("lonely", null, 0, { zone: "isolated" }), box("requests", null, 0, { kind: "external", zone: "external" })];
+test("third-party boxes and undefined I or A are left out", () => {
+  const nodes = [box("a", 0.5, 0.5), box("order", 0, null, { zone: "unmeasured" }), box("lonely", null, 0, { zone: "isolated" }), box("requests", null, 0, { kind: "external", zone: "external" })];
   assert.deepEqual(chartSvg(view(nodes), 0.3).dots.map((d) => d.ids), [["p.a"]]);
 });
 
 test("an empty chart says so", () => {
   const { svg, dots } = chartSvg(view([box("lonely", null, 0, { zone: "isolated" })]), 0.3);
   assert.equal(dots.length, 0);
-  assert.ok(svg.includes("No box in this view has an instability to plot."));
+  assert.ok(svg.includes("No box in this view has both numbers to plot."));
 });
 
 test("the zones follow the threshold", () => {

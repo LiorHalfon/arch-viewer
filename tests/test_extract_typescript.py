@@ -35,11 +35,20 @@ def facts(*files):
     """`files`: (path, imports) or (path, imports, (abstract, all) definitions)."""
     return {
         "files": [
-            {"file": f[0], "imports": list(f[1]), "abstractions": abstract, "definitions": total}
+            {"file": f[0], "imports": list(f[1]), "names": {"definitions": defined(*f[2:])}}
             for f in files
-            for abstract, total in [f[2] if len(f) > 2 else (0, 0)]
         ]
     }
+
+
+def defined(counts=(0, 0)):
+    abstract, total = counts
+    return [definition(f"D{i}", abstract=i < abstract) for i in range(total)]
+
+
+def definition(name, *bases, **flags):
+    says = {"public": True, "abstract": False, "data": False, "behaves": False}
+    return {"name": name, "bases": list(bases), **says, **flags}
 
 
 def test_ids_keep_the_extension_and_directories_become_packages():

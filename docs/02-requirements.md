@@ -33,7 +33,7 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 - **Dependency direction** — edges point from the importer to the imported. Bob's rule: low-level (near IO) depends on high-level (far from IO), never the reverse (swarm-forge architect prompt).
 - **Layer** — the vertical rank a box gets from the topological order of the dependency graph (AV). Not to be confused with a *declared* layer in a rules file.
 - **Cycle** — a strongly connected set of two or more nodes at the current level.
-- **Abstract module** — a module that defines an abstraction (`typing.Protocol`, `abc.ABC`/`ABCMeta`, `@abstractmethod`) (AV/DC: `defprotocol`, `defmulti`).
+- **Abstract module** — a module that defines an abstraction (`typing.Protocol`, `abc.ABC`/`ABCMeta`, `@abstractmethod`; in TypeScript an `abstract class`, or an `interface` with a function in it) (AV/DC: `defprotocol`, `defmulti`).
 - **Violation** — an actual dependency the rules do not allow (or forbid), or a cycle when cycles are forbidden.
 
 ## 4. Functional requirements — analysis core (shared by viewer and checker)
@@ -48,8 +48,8 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 | A6 | Represent the package tree (root → packages → modules) so any node can be a root; aggregate edges between the children of any root from all imports in their subtrees, with counts and the underlying module-level imports (`importer`, `imported`, `file`, `line`, source text). | MVP | AV drill-down; 27:12 |
 | A7 | Find cycles at every level (strongly connected components among the children of a root) and mark nodes and edges that take part in them. | MVP | AV legend; 27:54 |
 | A8 | Compute layers: inside a tangle (boxes that import each other in circles), find an order that leaves few imports going up, set those edges aside, and rank the boxes by the rest: high-level importers at the top, most depended-upon at the bottom, peers side by side. Imports that run decide the order; type-only ones, then a plan's, go up only when they close a loop. No edge is lost: each one says whether it goes `against` the flow and whether it is a `main` line, one that points down and that no longer chain already makes. Deterministic ordering (ties by name). | MVP | AV layer rationale; ADR 0040 |
-| A9 | Mark modules/packages whose every public definition is abstract, and classify edges as `direct` or `abstract` (target is an abstract module, see glossary) (ADR 0045). | V2 | AV/DC |
-| A10 | Compute Bob's component metrics: fan-in, fan-out, instability `I`, abstractness `A`, distance `D = |A + I − 1|`, zone (healthy / pain / useless) with a configurable threshold (default 0.3). `A` is the share of public classes, interfaces and functions that are abstract (ADR 0045), and `I` counts the whole project at every level, in the viewer and in nested rules files (ADR 0046). | V2 | DC |
+| A9 | Mark modules/packages whose every definition that counts is abstract (data and exceptions do not count, ADR 0048), and classify edges as `direct` or `abstract` (target is an abstract module, see glossary) (ADR 0045). | V2 | AV/DC |
+| A10 | Compute Bob's component metrics: fan-in, fan-out, instability `I`, abstractness `A`, distance `D = |A + I − 1|`, zone (healthy / pain / useless) with a configurable threshold (default 0.3). `A` is the share of public classes, interfaces and functions that are abstract (ADR 0045), leaving out exceptions and data without a method; with nothing left to count there is no `A` and no zone (ADR 0048). `I` counts the whole project at every level, in the viewer and in nested rules files (ADR 0046). | V2 | DC |
 | A11 | Exclusions: configurable directories/patterns (tests, migrations, generated code) and ignored components. | MVP | DC `:ignored-components` |
 | A12 | Export the full model as JSON (tree, edges with details, cycles, layers, components, metrics, violations) — the single interchange format the viewer, the checker, exports and agents all consume. | MVP | AV `--out/--in-edn`, `--no-gui` |
 | A13 | Language-agnostic model: nothing in the JSON schema or the viewer is Python-specific; a second extractor (TypeScript for the frontend repo) must be pluggable later. A third needs only an extractor and a description of the language (ADR 0047). | MVP (design), V2 (built, ADR 0010) | LH |
@@ -160,7 +160,7 @@ Call graphs and class diagrams (pyan3/pyreverse territory), runtime tracing, git
 
 | Area | Built | Not yet |
 |---|---|---|
-| Analysis | A1–A16. A3 externals are opt-in boxes. A9 "abstract" is defined in ADRs 0008 and 0045 | — |
+| Analysis | A1–A16. A3 externals are opt-in boxes. A9 "abstract" is defined in ADRs 0008, 0045 and 0048 | — |
 | Viewer | V1–V9, V11–V13, V15–V24. V10: hide tests, show externals, focus neighbours, what reaches / is reached. A workspace root's top level is the packages, drilling into each (ADR 0012). The UI draws its own SVG from Graphviz's layout (ADR 0017) | V10 collapse/expand in place (now possible on ADR 0017's drawing); V14 auto-collapse of very large views; V25 the hosted viewer is built in `hosted/` but not deployed yet |
 | Checker | C1–C4, C6–C23. C5 text + JSON | C5 GitHub Actions annotations |
 | Agents | G1 `graph`, `why`, `deps`, `rdeps`, `cycles`; G3 (docs/06, `check --stop-hook`); G4; G5 | G2 is optional (ADR 0005); transitive `deps`/`rdeps` |

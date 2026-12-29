@@ -30,6 +30,7 @@ export const CLASSES = {
     { key: "main_sequence", name: "main sequence", note: "balanced", token: "--pkg-fill", focus: "boxes on the main sequence" },
     { key: "pain", name: "zone of pain", note: "stable and concrete", token: "--pain", focus: "zone of pain" },
     { key: "useless", name: "zone of uselessness", note: "abstract and unstable", token: "--useless", focus: "zone of uselessness" },
+    { key: "unmeasured", name: "nothing to measure", note: "only data, errors or constants", token: "--isolated", focus: "boxes with nothing to measure" },
     NO_DEPS,
   ],
 };

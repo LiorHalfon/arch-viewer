@@ -496,7 +496,7 @@ button.icon:hover { border-color: var(--accent); }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
 .actions button { font-size: 12px; }
 table.metrics { border-collapse: collapse; width: 100%; font-size: 12px; }
-table.metrics th, table.metrics td { padding: 3px 6px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+table.metrics th, table.metrics td { padding: 3px 4px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
 table.metrics th:first-child, table.metrics td:first-child { text-align: left; }
 table.metrics th { color: var(--muted); font-weight: 600; cursor: pointer; }
 table.metrics tbody tr { cursor: pointer; }
@@ -504,6 +504,7 @@ table.metrics tbody tr:hover { background: var(--focus); }
 .zone { font-size: 11px; padding: 0 6px; border-radius: 9px; }
 .zone-pain { background: var(--pain); }
 .zone-useless { background: var(--useless); }
+table.metrics .zone-unmeasured { white-space: normal; }  /* a long name must not widen the table past the panel */
 .problem { border: 1px solid var(--border); border-left: 3px solid var(--danger); border-radius: 6px; padding: 8px; margin-bottom: 10px; }
 .problem.known { border-left-color: var(--muted); opacity: .8; }
 .problem .head { font-weight: 600; font-size: 13px; }

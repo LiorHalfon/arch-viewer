@@ -41,7 +41,7 @@
       "parent": "sample.domain",
       "kind": "module",
       "file": "sample/domain/model.py",
-      "definitions": 1,
+      "definitions": 0,
       "abstractions": 0
     },
     {

@@ -8,7 +8,7 @@
 // Each shape names the Python that builds it.
 
 export type Kind = "package" | "module" | "external";
-export type Zone = "main_sequence" | "pain" | "useless" | "isolated" | "external";
+export type Zone = "main_sequence" | "pain" | "useless" | "unmeasured" | "isolated" | "external";
 
 /** Two components, a plan's import or removal, or an allowance nothing uses. */
 export interface Pair {
@@ -86,7 +86,7 @@ export interface ViewNode {
   ca: number;
   ce: number;
   abstract: boolean;
-  abstractness: number;
+  abstractness: number | null;
   instability: number | null;
   distance: number | null;
   zone: Zone;
@@ -174,7 +174,7 @@ export interface Metrics {
   ca: number;
   ce: number;
   instability: number | null;
-  abstractness: number;
+  abstractness: number | null;
   distance: number | null;
   zone: Zone;
 }

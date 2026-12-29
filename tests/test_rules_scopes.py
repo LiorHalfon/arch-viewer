@@ -5,7 +5,7 @@ from archview.model.view import build_view
 from archview.rules.config import Config, Exemption, Forbidden, MetricRules
 from archview.rules.report import Notice, Report
 from archview.rules.scopes import check_scope
-from tests.builders import model
+from tests.builders import defining, model
 
 M = model(
     ("app.svc.print.flow", "app.svc.pricing.price"),
@@ -196,6 +196,7 @@ def test_a_scope_measures_its_children_as_the_viewer_does():
 
 def test_a_child_that_only_the_rest_of_the_project_leans_on_can_fail_a_zone():
     m = model(("app.api.routes", "app.svc.core.a"), ("app.svc.print.flow", "app.models.order"))
+    m = defining(m, a=(0, 1))
     config = Config(metrics=MetricRules(fail_on_zones=("pain",)))
 
     assert [(p.kind, p.components) for p in check_scope(m, "app.svc", config).problems] == [

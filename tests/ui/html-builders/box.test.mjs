@@ -68,3 +68,9 @@ test("between a workspace's packages, which have no instability, it counts the i
   assert.deepEqual(cells(html).slice(0, 4), ["cart", "4", "0", "–"]);
   assert.match(html, /<\/table><p class="hint">In and Out count the imports from and to the other packages\.<\/p>$/);
 });
+
+test("a box with nothing to measure says so and shows no numbers", () => {
+  const orderPy = { ...core, id: "t.order", kind: "module", instability: 0, abstractness: null, distance: null, zone: "unmeasured" };
+  assert.match(boxHtml(orderPy, [], short), /<dt>Abstractness A<\/dt><dd>–<\/dd>\s*<dt>Distance D<\/dt><dd>–<\/dd>\s*<dt>Zone<\/dt><dd>nothing to measure<\/dd>/);
+  assert.match(metricsTable([orderPy], "distance", true), /<td>0\.00<\/td><td>–<\/td><td>–<\/td>\s*<td><span class="zone zone-unmeasured">nothing to measure</);
+});

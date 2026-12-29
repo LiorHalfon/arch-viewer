@@ -27,7 +27,8 @@ class Node:
 
     `parent` is None for the project root and for externals. `definitions` counts the
     public classes, interfaces and functions in the file, and `abstractions` how many of
-    them are interfaces or abstract classes (A9, ADR 0045).
+    them are interfaces or abstract classes (A9, ADR 0045). Data and exceptions are in
+    neither (ADR 0048).
     """
 
     id: str
