@@ -102,7 +102,7 @@ For pre-commit, add this to `.pre-commit-config.yaml`, then run
 ```yaml
 repos:
   - repo: https://github.com/LiorHalfon/arch-viewer
-    rev: v0.10.0
+    rev: v0.11.0
     hooks:
       - id: archview
 ```

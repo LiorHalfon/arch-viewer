@@ -54,7 +54,7 @@ The viewer's own help text and `docs/metrics.md` both said that the whole projec
 - Not covered: `check` leaves out an import that an exception exempts, and the modules of an
   `ignored` component. The viewer counts both, at every level, as it did before.
 
-## For the notes of the next release
+## For the notes of 0.11.0
 
 This repo has no changelog, and the generated notes only list pull requests. Paste this above
 them. It covers ADRs 0045 and 0048 too.

@@ -9,8 +9,8 @@ cd ~/git/some-repo && archview .                 # opens the viewer (same as `ar
 
 archview is on PyPI as `arch-viewer` (ADR 0029); the command is `archview`, or
 `arch-viewer`, which is the same. To run it without installing, `uvx arch-viewer check`.
-To stay on one minor line, ask for it: `uv tool install 'arch-viewer~=0.10.0'` is the
-newest 0.10.x. To move to a newer release:
+To stay on one minor line, ask for it: `uv tool install 'arch-viewer~=0.11.0'` is the
+newest 0.11.x. To move to a newer release:
 
 ```bash
 uv tool upgrade arch-viewer
@@ -19,7 +19,7 @@ uvx arch-viewer@latest check
 
 The latest from main, before it is released, installs from GitHub:
 `uv tool install git+https://github.com/LiorHalfon/arch-viewer`. Each release also moves
-the git tags `latest` and `v0.10` (the newest 0.10.x), for `...arch-viewer@latest`.
+the git tags `latest` and `v0.11` (the newest 0.11.x), for `...arch-viewer@latest`.
 
 If you installed archview from GitHub before it was on PyPI, that tool is called
 `archview` and owns the `archview` command; remove it first with
@@ -149,8 +149,8 @@ TypeScript needs Node and the repo's own packages, so install them between the t
       - run: npm ci
 ```
 
-- The ref picks the version of archview too. `@latest` is the newest release, `@v0.10` the
-  newest 0.10.x, and `@v0.10.0` is always that one. Pin one if a new release should not be
+- The ref picks the version of archview too. `@latest` is the newest release, `@v0.11` the
+  newest 0.11.x, and `@v0.11.0` is always that one. Pin one if a new release should not be
   able to change the result of a build.
 - `path` checks another directory, such as one package of a monorepo, and `version` runs
   another release:
@@ -159,7 +159,7 @@ TypeScript needs Node and the repo's own packages, so install them between the t
       - uses: LiorHalfon/arch-viewer@latest
         with:
           path: packages/core
-          version: 0.10.0
+          version: 0.11.0
   ```
 
 ### pre-commit
@@ -169,7 +169,7 @@ In `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/LiorHalfon/arch-viewer
-    rev: v0.10.0
+    rev: v0.11.0
     hooks:
       - id: archview
 ```
