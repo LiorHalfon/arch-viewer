@@ -1,6 +1,7 @@
 """The queue: shares one job between visitors, limits the work, remembers the result."""
 
 import logging
+import math
 import queue
 import threading
 import time
@@ -21,7 +22,7 @@ _RESTART = ("github", "busy", "failed")  # a result worth asking for again
 
 @dataclass(frozen=True, slots=True)
 class Status:
-    """ "ready" holds a map; "none" holds the reason there is none, a refusal as "busy" too."""
+    """ "ready" holds a map; "none" holds the reason there is none, a refusal too."""
 
     state: Literal["waiting", "working", "ready", "none"]
     step: str | None = None
@@ -91,8 +92,8 @@ class Jobs:
             if job is not None and self._keeps(job):
                 return job.status()
             self._jobs.pop(_key(ask), None)  # forgotten, whether or not we start over
-            if not check and self._used(visitor) >= self._per_hour:
-                return _BUSY
+            if not check and (minutes := self._wait(visitor, now)):
+                return Status("none", problem=NoMap("hourly", minutes=minutes))
             if self._waiting >= self._room:
                 return _BUSY
             if not check:
@@ -122,8 +123,12 @@ class Jobs:
         self._queue.put(job)
         return job.status()
 
-    def _used(self, visitor: str) -> int:
-        return len(self._visitors.get(visitor, ()))
+    def _wait(self, visitor: str, now: float) -> int:
+        """The minutes until this visitor may draw a new map: 0 for now."""
+        times = self._visitors.get(visitor)
+        if times is None or len(times) < self._per_hour:
+            return 0
+        return math.ceil((_HOUR - (now - times[0])) / 60)
 
     def _forget(self, now: float) -> None:
         for key, job in list(self._jobs.items()):
