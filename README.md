@@ -99,7 +99,7 @@ writes your answers into the rules and adds the check to your CI. By hand, it is
 
    ```yaml
    - repo: https://github.com/LiorHalfon/arch-viewer
-     rev: v0.10.0
+     rev: v0.11.0
      hooks:
        - id: archview
    ```
