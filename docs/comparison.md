@@ -1,14 +1,14 @@
-# archview, tach, import-linter, Ruff and Grimp
+# archkeep, tach, import-linter, Ruff and Grimp
 
-Checked on 19 December 2026 with archview 0.9.0, tach 0.35.3, import-linter 2.18, Ruff
+Checked on 19 December 2026 with archkeep 0.9.0, tach 0.35.3, import-linter 2.18, Ruff
 0.17.8 and Grimp 3.21. The first four ran on the same small Python package, which has an
 import in the wrong direction, a cycle, a third-party import and a package no rule
-mentions. One thing here came after 0.9.0, in archview 0.10.0: its rule for indirect
+mentions. One thing here came after 0.9.0, in archkeep 0.10.0: its rule for indirect
 imports.
 
-The archview project wrote this page, so claims about the other tools link to their own
+The archkeep project wrote this page, so claims about the other tools link to their own
 docs. If one is wrong or out of date, please
-[open an issue](https://github.com/LiorHalfon/arch-viewer/issues/new/choose).
+[open an issue](https://github.com/LiorHalfon/archkeep/issues/new/choose).
 
 ## Which one should I use?
 
@@ -16,11 +16,11 @@ docs. If one is wrong or out of date, please
   lines of config, and you may already run Ruff.
 - **import-linter**, for Python when your rules must also hold through other modules: "`api`
   must not reach `db`, even through `billing`". Three of its contract types check that by
-  default. archview checks it only in a `forbidden` rule that asks for it. import-linter is
+  default. archkeep checks it only in a `forbidden` rule that asks for it. import-linter is
   also the oldest of these checkers, first released in 2019.
 - **tach**, for Python when a module should expose only certain functions and classes.
-  archview's rules stop at the module.
-- **archview**, for TypeScript or a mix of Python and TypeScript, for a diagram that shows
+  archkeep's rules stop at the module.
+- **archkeep**, for TypeScript or a mix of Python and TypeScript, for a diagram that shows
   the broken rules, or when agents write much of the code and a new package should wait
   for a human's decision. It is the newest of these tools and still before 1.0.
 - **Grimp**, to write your own analysis in Python.
@@ -31,27 +31,27 @@ too.
 
 ## Side by side
 
-| | archview | tach | import-linter | Ruff |
+| | archkeep | tach | import-linter | Ruff |
 |---|---|---|---|---|
-| Who may import what, and in which direction | Yes: [`allowed`](06-using-archview-in-a-repo.md#rules-reference) lists what each component may import | Yes: [`depends_on` and `cannot_depend_on`](https://docs.gauge.sh/usage/configuration/#modules) per module | Yes: [`forbidden`](https://import-linter.readthedocs.io/en/stable/contract_types/forbidden/) names both sides, [`protected`](https://import-linter.readthedocs.io/en/stable/contract_types/protected/) lists who may import a module | Partly: [`TID251`](https://docs.astral.sh/ruff/rules/banned-api/) names only the banned module. Scope it by folder with a [nested `ruff.toml`](https://docs.astral.sh/ruff/configuration/#config-file-discovery) or [`per-file-ignores`](https://docs.astral.sh/ruff/settings/#lint_per-file-ignores) |
-| Indirect imports (A imports B, B imports C) | Checked in a [`forbidden` rule with `indirect = true`](06-using-archview-in-a-repo.md#forbidding-indirect-imports-too), not in `layers` (since 0.10.0) | Not checked | Checked by default in [`forbidden`](https://import-linter.readthedocs.io/en/stable/contract_types/forbidden/), [`layers`](https://import-linter.readthedocs.io/en/stable/contract_types/layers/) and [`independence`](https://import-linter.readthedocs.io/en/stable/contract_types/independence/) | Not checked |
-| Cycles | Fail by default, between components; `archview init` switches this off if there are cycles already | Fail with [`forbid_circular_dependencies`](https://docs.gauge.sh/usage/configuration/#tachtoml), off by default | Fail with an [`acyclic_siblings`](https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/) contract, which also checks inside each package | No rule ([open request](https://github.com/astral-sh/ruff/issues/2914)) |
+| Who may import what, and in which direction | Yes: [`allowed`](06-using-archkeep-in-a-repo.md#rules-reference) lists what each component may import | Yes: [`depends_on` and `cannot_depend_on`](https://docs.gauge.sh/usage/configuration/#modules) per module | Yes: [`forbidden`](https://import-linter.readthedocs.io/en/stable/contract_types/forbidden/) names both sides, [`protected`](https://import-linter.readthedocs.io/en/stable/contract_types/protected/) lists who may import a module | Partly: [`TID251`](https://docs.astral.sh/ruff/rules/banned-api/) names only the banned module. Scope it by folder with a [nested `ruff.toml`](https://docs.astral.sh/ruff/configuration/#config-file-discovery) or [`per-file-ignores`](https://docs.astral.sh/ruff/settings/#lint_per-file-ignores) |
+| Indirect imports (A imports B, B imports C) | Checked in a [`forbidden` rule with `indirect = true`](06-using-archkeep-in-a-repo.md#forbidding-indirect-imports-too), not in `layers` (since 0.10.0) | Not checked | Checked by default in [`forbidden`](https://import-linter.readthedocs.io/en/stable/contract_types/forbidden/), [`layers`](https://import-linter.readthedocs.io/en/stable/contract_types/layers/) and [`independence`](https://import-linter.readthedocs.io/en/stable/contract_types/independence/) | Not checked |
+| Cycles | Fail by default, between components; `archkeep init` switches this off if there are cycles already | Fail with [`forbid_circular_dependencies`](https://docs.gauge.sh/usage/configuration/#tachtoml), off by default | Fail with an [`acyclic_siblings`](https://import-linter.readthedocs.io/en/stable/contract_types/acyclic_siblings/) contract, which also checks inside each package | No rule ([open request](https://github.com/astral-sh/ruff/issues/2914)) |
 | A new package nobody declared | Fails, once the rules file has an `allowed` table | Passes by default; with [`root_module = "forbid"`](https://docs.gauge.sh/usage/configuration/#the-root-module), imports to and from it fail | Fails in a `layers` contract marked [`exhaustive`](https://import-linter.readthedocs.io/en/stable/contract_types/layers/#exhaustive-contracts); contracts that list modules by name skip it | Bans cover every file, new ones included |
 | Third-party packages | An allow list per component, or a ban | [`tach check-external`](https://docs.gauge.sh/usage/commands/#tach-check-external) checks that each one is declared in `pyproject.toml` or `requirements.txt`; module rules do not cover them | `forbidden` and `protected` can name them | `TID251` bans a package, or one function or class in it |
-| Public interfaces | By module: a rule can [name part of a component](06-using-archview-in-a-repo.md#naming-part-of-a-component), and a workspace package lists its [`public`](06-using-archview-in-a-repo.md#what-a-package-publishes) parts | By function or class: [`interfaces`](https://docs.gauge.sh/usage/interfaces/), which can differ per importer | By module: `protected`, and [`private_modules`](https://import-linter.readthedocs.io/en/stable/contract_types/private_modules/) for names that start with `_` | Not inside one package; a preview rule, [`PLC2701`](https://docs.astral.sh/ruff/rules/import-private-name/), flags `_private` names imported from another top-level package |
+| Public interfaces | By module: a rule can [name part of a component](06-using-archkeep-in-a-repo.md#naming-part-of-a-component), and a workspace package lists its [`public`](06-using-archkeep-in-a-repo.md#what-a-package-publishes) parts | By function or class: [`interfaces`](https://docs.gauge.sh/usage/interfaces/), which can differ per importer | By module: `protected`, and [`private_modules`](https://import-linter.readthedocs.io/en/stable/contract_types/private_modules/) for names that start with `_` | Not inside one package; a preview rule, [`PLC2701`](https://docs.astral.sh/ruff/rules/import-private-name/), flags `_private` names imported from another top-level package |
 | Layers | Yes | [Yes](https://docs.gauge.sh/usage/layers/), and a closed layer cannot be skipped | [Yes](https://import-linter.readthedocs.io/en/stable/contract_types/layers/), and one contract can repeat across packages | No |
 | Languages | Python and TypeScript | Python | Python | Python |
-| Starting on a messy code base | `archview init` writes rules from today's imports; a [baseline](06-using-archview-in-a-repo.md#legacy-code-baseline) lets known problems pass | [`tach sync`](https://docs.gauge.sh/usage/commands/#tach-sync) writes `depends_on` from today's imports; modules can be [`unchecked`](https://docs.gauge.sh/usage/unchecked-modules/) and dependencies [`deprecated`](https://docs.gauge.sh/usage/deprecate/) | You write the contracts, and list known violations in [`ignored_imports`](https://import-linter.readthedocs.io/en/stable/contract_types/#options-used-by-multiple-contracts) | `ruff check --add-noqa` marks today's violations |
+| Starting on a messy code base | `archkeep init` writes rules from today's imports; a [baseline](06-using-archkeep-in-a-repo.md#legacy-code-baseline) lets known problems pass | [`tach sync`](https://docs.gauge.sh/usage/commands/#tach-sync) writes `depends_on` from today's imports; modules can be [`unchecked`](https://docs.gauge.sh/usage/unchecked-modules/) and dependencies [`deprecated`](https://docs.gauge.sh/usage/deprecate/) | You write the contracts, and list known violations in [`ignored_imports`](https://import-linter.readthedocs.io/en/stable/contract_types/#options-used-by-multiple-contracts) | `ruff check --add-noqa` marks today's violations |
 | Output for agents and CI | Text or JSON | Text or JSON | Text; [no JSON option](https://import-linter.readthedocs.io/en/stable/get_started/run/) | [JSON, SARIF, GitHub, GitLab, JUnit and others](https://docs.astral.sh/ruff/settings/#output-format) |
 | Viewer | Local web page: packages, modules and their source, with cycles and broken rules marked | [`tach show`](https://docs.gauge.sh/usage/commands/#tach-show) writes a DOT or Mermaid file locally; `--web` draws the graph [remotely](https://github.com/tach-org/tach#extras) | [Local web page](https://import-linter.readthedocs.io/en/stable/ui/): packages and modules, with the imports to cut to remove cycles; it does not show contracts | None |
 | Licence | MIT | [MIT](https://github.com/tach-org/tach/blob/main/LICENSE) | [BSD 2-Clause](https://github.com/import-linter/import-linter/blob/main/LICENSE) | [MIT](https://github.com/astral-sh/ruff/blob/main/LICENSE) |
-| Releases | [0.11.0](https://pypi.org/project/arch-viewer/) on 29 December 2026; on PyPI since December 2026 | [0.35.3](https://pypi.org/project/tach/) on 6 October 2026; on PyPI since 2024 | [2.18](https://pypi.org/project/import-linter/) on 17 December 2026; on PyPI since 2019 | [0.17.8](https://pypi.org/project/ruff/) on 17 December 2026; on PyPI since 2022 |
+| Releases | [0.11.0](https://pypi.org/project/arch-viewer/) on 29 December 2026, under its old name, arch-viewer; on PyPI since December 2026 | [0.35.3](https://pypi.org/project/tach/) on 6 October 2026; on PyPI since 2024 | [2.18](https://pypi.org/project/import-linter/) on 17 December 2026; on PyPI since 2019 | [0.17.8](https://pypi.org/project/ruff/) on 17 December 2026; on PyPI since 2022 |
 
 All four exit with a non-zero code when a rule breaks, so any of them can fail a CI job.
 
-## archview
+## archkeep
 
-You declare what each component may import, and `archview check` fails on anything else.
+You declare what each component may import, and `archkeep check` fails on anything else.
 Each failure gives the file, the line and a hint on how to fix it. The viewer draws the
 same rules on the real imports.
 
@@ -65,7 +65,7 @@ editor extension.
 import, and adds the most precise public interfaces of the four. It has a
 [VS Code extension](https://docs.gauge.sh/usage/vscode/) and can
 [run only the tests a change affects](https://docs.gauge.sh/usage/commands/#tach-test),
-which archview cannot.
+which archkeep cannot.
 
 tach began at a company called Gauge, as `gauge-sh/tach`. It now lives at `tach-org/tach`,
 where the releases continue. [Gauge's site](https://www.gauge.sh/) has a banner that says
@@ -93,7 +93,7 @@ way round, but it lifts every `TID251` ban for that folder.
 ## Grimp
 
 [Grimp](https://github.com/python-grimp/grimp) is not a competitor. It is the Python
-library that archview and import-linter both use to read Python imports, so it is not in
+library that archkeep and import-linter both use to read Python imports, so it is not in
 the table. It has no command and no rules file. You
 [call it from Python](https://grimp.readthedocs.io/en/stable/usage.html) to ask what
 imports what, directly or through a chain. Its licence is BSD 2-Clause, and 3.21 came out

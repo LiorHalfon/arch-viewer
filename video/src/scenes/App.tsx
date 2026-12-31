@@ -24,7 +24,7 @@ const LINES: Line[] = [
   { at: 278, headline: "From the map to the code", sub: "Click a file to read its source" },
   { at: 352, headline: "See where the risk is", sub: "Metrics for every component" },
   { at: 456, headline: "Find the code that's hard to change", sub: "Every component in one table, worst first" },
-  { at: 556, headline: "Set the rules once", sub: "Which part may import which, in archview.toml" },
+  { at: 556, headline: "Set the rules once", sub: "Which part may import which, in archkeep.toml" },
 ];
 
 // The viewer changes at once on a click, so most shots cut in a few frames: a longer

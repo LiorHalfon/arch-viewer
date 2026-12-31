@@ -10,12 +10,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from archview_hosted.jobs import Jobs
-from archview_hosted.names import Ask, Repo, parse_repo
-from archview_hosted.outcomes import NoMap, Say
-from archview_hosted.pages import HomeRepo, Pages
-from archview_hosted.store import Saved, Store
-from archview_hosted.web import HEALTH, POLICY, create_app
+from archkeep_hosted.jobs import Jobs
+from archkeep_hosted.names import Ask, Repo, parse_repo
+from archkeep_hosted.outcomes import NoMap, Say
+from archkeep_hosted.pages import HomeRepo, Pages
+from archkeep_hosted.store import FORMAT, Saved, Store
+from archkeep_hosted.web import HEALTH, POLICY, create_app
 
 COMMIT = "3f2c1ab" + "0" * 33
 OWN = "maps.example"
@@ -29,7 +29,7 @@ def wait_until(check: Callable[[], bool], timeout: float = 5.0) -> None:
 
 
 def saved_for(repo: Repo, package: str = "pkg") -> Saved:
-    return Saved(repo, package, COMMIT, "1", 1, 0.0, 0.0, 3, 2, (package,))
+    return Saved(repo, package, COMMIT, "1", FORMAT, 0.0, 0.0, 3, 2, (package,))
 
 
 class Drawer:
@@ -567,8 +567,8 @@ def test_static_files(site: Site):
     assert site.client.get("/-/site/site.css").status_code == 200
 
 
-ROOT = Path(__file__).resolve().parents[2] / "src" / "archview"
-SITE = Path(__file__).resolve().parents[1] / "src" / "archview_hosted" / "site"
+ROOT = Path(__file__).resolve().parents[2] / "src" / "archkeep"
+SITE = Path(__file__).resolve().parents[1] / "src" / "archkeep_hosted" / "site"
 
 
 def call(site: Site, path: str) -> tuple[int, dict[bytes, bytes]]:
@@ -633,7 +633,7 @@ def test_static_files_are_revalidated(site: Site, path: str):
 def test_a_rebake_at_the_same_commit_gets_the_new_body(site: Site):
     site.save(UVICORN)
     old = site.client.get("/-/map/encode/uvicorn").headers["etag"]
-    rebaked = Saved(UVICORN, "pkg", COMMIT, "2", 1, 5.0, 5.0, 3, 2, ("pkg",))
+    rebaked = Saved(UVICORN, "pkg", COMMIT, "2", FORMAT, 5.0, 5.0, 3, 2, ("pkg",))
     site.store.put(rebaked, gzip.compress(json.dumps({"x": 2}).encode()), True)
 
     response = site.client.get("/-/map/encode/uvicorn", headers={"If-None-Match": old})
@@ -713,7 +713,7 @@ def test_a_read_only_repo_folder_still_serves_the_viewer(site: Site, caplog):
         for _ in range(2):
             response = site.client.get("/encode/uvicorn")
             assert response.status_code == 200
-            assert 'name="archview-hosted"' in response.text
+            assert 'name="archkeep-hosted"' in response.text
             assert response.headers["content-security-policy"] == POLICY
     finally:
         folder.chmod(0o755)

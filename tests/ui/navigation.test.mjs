@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { treeQueryFor, viewQueryFor } from "../../src/archview/ui/api.js";
-import { hrefFor, placeFromHash, placeKey } from "../../src/archview/ui/navigation.js";
+import { treeQueryFor, viewQueryFor } from "../../src/archkeep/ui/api.js";
+import { hrefFor, placeFromHash, placeKey } from "../../src/archkeep/ui/navigation.js";
 
 test("a root's hash reads back as the same place", () => {
   for (const [root, pkg] of [["shop", null], ["shop.kitchen", null], ["src/@types/a b.ts", "web"], ["core", "core"], ["a?b#c", "x&y"]]) {

@@ -1,6 +1,6 @@
 """Bob's metrics and zones (A10)."""
 
-from archview.model.metrics import metrics
+from archkeep.model.metrics import metrics
 
 
 def test_a_stable_concrete_package_is_in_the_zone_of_pain():

@@ -1,0 +1,7 @@
+# A two-package workspace (workspace fixture): core has its own rules, plugin does not.
+[archkeep.workspace]
+packages = ["core", "plugin"]
+
+[archkeep.workspace.allowed]
+core = []
+plugin = ["core"]

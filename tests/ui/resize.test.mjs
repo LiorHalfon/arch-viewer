@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { enableResize, PANEL_DEFAULT, PANEL_MIN, panelWidth } from "../../src/archview/ui/resize.js";
+import { enableResize, PANEL_DEFAULT, PANEL_MIN, panelWidth } from "../../src/archkeep/ui/resize.js";
 
 test("the panel is never narrower than its minimum", () => {
   assert.equal(panelWidth(100, 1600), PANEL_MIN);

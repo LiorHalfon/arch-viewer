@@ -1,4 +1,4 @@
-"""`archview why | deps | rdeps | cycles` and `check --stop-hook` end to end (G1, G3, ADR 0009)."""
+"""`archkeep why | deps | rdeps | cycles` and `check --stop-hook` end to end (G1, G3, ADR 0009)."""
 
 import io
 import json
@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from archview.cli import main
+from archkeep.cli import main
 from tests.test_golden import check as golden
 
 FIXTURES = Path(__file__).parent / "fixtures"
 REPO = str(FIXTURES)
-RULES = str(Path(__file__).parent / "golden" / "sample-archview.toml")
+RULES = str(Path(__file__).parent / "golden" / "sample-archkeep.toml")
 
 
 def run(capsys, *argv: str) -> tuple[int, str, str]:
@@ -134,7 +134,7 @@ def hook(monkeypatch, capsys, payload: dict | None, *argv: str) -> tuple[int, st
 @pytest.fixture
 def failing_rules(tmp_path):
     text = Path(RULES).read_text().replace("fail_on_cycles = false", "fail_on_cycles = true")
-    path = tmp_path / "archview.toml"
+    path = tmp_path / "archkeep.toml"
     path.write_text(text)
     return str(path)
 
@@ -167,7 +167,7 @@ def test_stop_hook_does_not_block_when_the_check_cannot_run(monkeypatch, capsys,
     code, _, err = hook(monkeypatch, capsys, {}, str(tmp_path))
 
     assert code == 0
-    assert "archview:" in err and "not blocking" in err
+    assert "archkeep:" in err and "not blocking" in err
 
 
 @pytest.mark.parametrize("text", ["not json", '["a", "list"]'])

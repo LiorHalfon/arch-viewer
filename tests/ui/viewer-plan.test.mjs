@@ -6,7 +6,7 @@ import { beforeEach, test } from "node:test";
 import { openViewer, shopAnswers, until } from "./page.mjs";
 
 const page = await openViewer();
-const { planButton } = await import("../../src/archview/ui/planpanel.js");
+const { planButton } = await import("../../src/archkeep/ui/planpanel.js");
 const { state } = page;
 const items = (selector) => page.all(selector).map(page.text);
 const fill = (form, values) => {

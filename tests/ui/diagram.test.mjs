@@ -3,11 +3,11 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
-import { clearFocus, hiddenLines, layOut, pin, redraw } from "../../src/archview/ui/diagram.js";
-import { edgeKey } from "../../src/archview/ui/layout.js";
-import { closePanel, openEdge } from "../../src/archview/ui/panel.js";
-import { state } from "../../src/archview/ui/state.js";
-import { bindMenus } from "../../src/archview/ui/toolbar.js";
+import { clearFocus, hiddenLines, layOut, pin, redraw } from "../../src/archkeep/ui/diagram.js";
+import { edgeKey } from "../../src/archkeep/ui/layout.js";
+import { closePanel, openEdge } from "../../src/archkeep/ui/panel.js";
+import { state } from "../../src/archkeep/ui/state.js";
+import { bindMenus } from "../../src/archkeep/ui/toolbar.js";
 import { edge, loadViz, node } from "./support.mjs";
 
 // a → b → c → d, and the two lines that chain already makes; the rest bring it past 30.

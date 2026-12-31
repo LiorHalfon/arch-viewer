@@ -9,13 +9,13 @@ from dataclasses import fields, replace
 
 import pytest
 
-from archview.model.filter import without_names
-from archview.model.graph import ExtractionWarning, Import, Model, Node
-from archview.model.query import all_cycles
-from archview.model.view import build_view, tangled_packages
-from archview.project import open_project
-from archview.server import state as viewer
-from archview.server.snapshot import answers
+from archkeep.model.filter import without_names
+from archkeep.model.graph import ExtractionWarning, Import, Model, Node
+from archkeep.model.query import all_cycles
+from archkeep.model.view import build_view, tangled_packages
+from archkeep.project import open_project
+from archkeep.server import state as viewer
+from archkeep.server.snapshot import answers
 from tests.builders import model
 
 READS = Counter()
@@ -95,7 +95,7 @@ def test_finding_tangled_packages_orders_nothing(monkeypatch):
     def ordered(*_):
         raise AssertionError("the order of a view is not needed to find its cycles")
 
-    monkeypatch.setattr("archview.model.view.find_flow", ordered)
+    monkeypatch.setattr("archkeep.model.view.find_flow", ordered)
 
     assert tangled_packages(m) == frozenset({"pkg", "pkg.core"})
 

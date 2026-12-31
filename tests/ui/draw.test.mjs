@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { LIGHT } from "../../src/archview/ui/colour.js";
-import { drawSvg, edgeWidth } from "../../src/archview/ui/draw.js";
-import { edgeKey, layoutView } from "../../src/archview/ui/layout.js";
+import { LIGHT } from "../../src/archkeep/ui/colour.js";
+import { drawSvg, edgeWidth } from "../../src/archkeep/ui/draw.js";
+import { edgeKey, layoutView } from "../../src/archkeep/ui/layout.js";
 import { loadViz, sampleView } from "./support.mjs";
 
 const sample = async () => {

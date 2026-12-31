@@ -2,9 +2,9 @@
 
 from dataclasses import replace
 
-from archview.model.view import View, ViewEdge, ViewNode, build_view
-from archview.render.dot import to_dot, to_layout_dot
-from archview.render.mermaid import to_mermaid
+from archkeep.model.view import View, ViewEdge, ViewNode, build_view
+from archkeep.render.dot import to_dot, to_layout_dot
+from archkeep.render.mermaid import to_mermaid
 from tests.builders import defining, model
 
 
@@ -185,7 +185,7 @@ def test_type_checking_edges_are_dotted_and_violations_dashed_orange():
 def test_mermaid_flowchart_has_every_box_and_counted_edge():
     text = to_mermaid(styled_view(), violations={("pkg.infra", "pkg.domain")})
 
-    assert text.startswith("%% archview: pkg\nflowchart TB\n")
+    assert text.startswith("%% archkeep: pkg\nflowchart TB\n")
     assert '  n_pkg_api["api<br/>1 module"]' in text
     assert "  n_pkg_api -- 1 --> n_pkg_domain" in text
     assert "  n_pkg_api -. 1 .-> n_pkg_infra" in text

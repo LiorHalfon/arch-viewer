@@ -9,11 +9,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from archview.cli import _with_default_command, build_parser, main
-from archview.model.plan import PlanError, apply_plan, load_plan, parse_plan, plan_from_data
-from archview.project import open_project
-from archview.server.app import create_app
-from archview.server.state import LINK_PLANS, NotFound, ViewerState
+from archkeep.cli import _with_default_command, build_parser, main
+from archkeep.model.plan import PlanError, apply_plan, load_plan, parse_plan, plan_from_data
+from archkeep.project import open_project
+from archkeep.server.app import create_app
+from archkeep.server.state import LINK_PLANS, NotFound, ViewerState
 from tests.builders import model
 from tests.typescript_support import TS_SAMPLE, requires_typescript
 
@@ -201,7 +201,7 @@ def test_a_planned_typescript_file_sits_under_the_same_source_root():
     assert cart.file == "app/Cart.tsx"
 
 
-# ---------- archview check --plan ----------
+# ---------- archkeep check --plan ----------
 
 
 def run(capsys, *argv: str) -> tuple[int, str, str]:
@@ -447,8 +447,8 @@ LOOP_PLAN = '[[import]]\nfrom = "{}"\nto = "{}"\n'
 
 def test_a_plan_that_closes_a_loop_is_named_by_the_hint(tmp_path, capsys):
     files = {
-        "archview.toml": (
-            '[archview]\npackage = "app"\n\n[archview.allowed]\na = ["b"]\nb = ["a"]\n'
+        "archkeep.toml": (
+            '[archkeep]\npackage = "app"\n\n[archkeep.allowed]\na = ["b"]\nb = ["a"]\n'
         ),
         "app/__init__.py": "",
         "app/a.py": "from app import b\n",
@@ -467,10 +467,10 @@ def test_a_plan_that_closes_a_loop_is_named_by_the_hint(tmp_path, capsys):
 
 def test_a_plan_that_closes_a_loop_inside_a_nested_rules_file_is_named_too(tmp_path, capsys):
     files = {
-        "archview.toml": '[archview]\npackage = "app"\n\n[archview.allowed]\nx = []\n',
+        "archkeep.toml": '[archkeep]\npackage = "app"\n\n[archkeep.allowed]\nx = []\n',
         "app/__init__.py": "",
         "app/x/__init__.py": "",
-        "app/x/archview.toml": '[archview.allowed]\na = ["b"]\nb = ["a"]\n',
+        "app/x/archkeep.toml": '[archkeep.allowed]\na = ["b"]\nb = ["a"]\n',
         "app/x/a.py": "from app.x import b\n",
         "app/x/b.py": "",
     }

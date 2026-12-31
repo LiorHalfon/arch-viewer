@@ -7,8 +7,8 @@ on:
     paths:
       - "video/**"
       - "examples/shop/**"
-      - "src/archview/ui/**"
-      - "src/archview/server/**"
+      - "src/archkeep/ui/**"
+      - "src/archkeep/server/**"
       - ".github/workflows/video.yml"
   workflow_dispatch:
 
@@ -45,6 +45,6 @@ jobs:
         run: npm run render
       - uses: actions/upload-artifact@v4
         with:
-          name: archview-video
+          name: archkeep-video
           path: video/out/
           retention-days: 30

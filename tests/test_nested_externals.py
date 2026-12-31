@@ -6,37 +6,37 @@ The plugin's own rules file narrows what the root allows the plugin as a whole.
 import json
 from pathlib import Path
 
-from archview.cli import main
+from archkeep.cli import main
 
 ROOT_RULES = """\
-[archview]
+[archkeep]
 package = "app"
 
-[archview.allowed]
+[archkeep.allowed]
 plugin = []
 
-[archview.externals]
+[archkeep.externals]
 plugin = ["openai"]
 """
 
 PLUGIN_RULES = """\
-[archview]
+[archkeep]
 externals_undeclared = "error"
 
-[archview.allowed]
+[archkeep.allowed]
 language = []
 models = []
 
-[archview.externals]
+[archkeep.externals]
 language = ["openai"]
 models = []
 """
 
 PLUGIN = {
-    "archview.toml": ROOT_RULES,
+    "archkeep.toml": ROOT_RULES,
     "app/__init__.py": "",
     "app/plugin/__init__.py": "",
-    "app/plugin/archview.toml": PLUGIN_RULES,
+    "app/plugin/archkeep.toml": PLUGIN_RULES,
     "app/plugin/language.py": "import openai\n",
     "app/plugin/models.py": "MODEL = 'gpt'\n",
 }
@@ -65,8 +65,8 @@ def test_only_the_children_the_plugin_names_may_import_the_sdk(tmp_path, capsys)
     code, out, _ = run(capsys, "check", str(repo))
 
     assert code == 1
-    assert "app.plugin (app/plugin/archview.toml)  1 problem" in out
-    assert "  OUTSIDE models -> openai (1 import) not allowed by [archview.externals.models]" in out
+    assert "app.plugin (app/plugin/archkeep.toml)  1 problem" in out
+    assert "  OUTSIDE models -> openai (1 import) not allowed by [archkeep.externals.models]" in out
 
 
 def test_a_new_child_must_say_what_it_imports_from_outside(tmp_path, capsys):
@@ -75,33 +75,33 @@ def test_a_new_child_must_say_what_it_imports_from_outside(tmp_path, capsys):
     code, out, _ = run(capsys, "check", str(repo))
 
     assert code == 1
-    assert "UNDECLARED EXTERNALS images is not in [archview.externals]" in out
+    assert "UNDECLARED EXTERNALS images is not in [archkeep.externals]" in out
 
 
 def test_the_plugin_file_cannot_widen_what_the_root_allows(tmp_path, capsys):
     root = ROOT_RULES.replace('plugin = ["openai"]', "plugin = []")
-    repo = write(tmp_path, {**PLUGIN, "archview.toml": root})
+    repo = write(tmp_path, {**PLUGIN, "archkeep.toml": root})
 
     code, out, _ = run(capsys, "check", str(repo))
 
     assert code == 1
-    assert "OUTSIDE plugin -> openai (1 import) not allowed by [archview.externals.plugin]" in out
-    assert "app.plugin (app/plugin/archview.toml)  ok" in out
+    assert "OUTSIDE plugin -> openai (1 import) not allowed by [archkeep.externals.plugin]" in out
+    assert "app.plugin (app/plugin/archkeep.toml)  ok" in out
 
 
 def test_init_root_writes_what_the_children_import_from_outside(tmp_path, capsys):
-    files = {k: v for k, v in PLUGIN.items() if k != "app/plugin/archview.toml"}
+    files = {k: v for k, v in PLUGIN.items() if k != "app/plugin/archkeep.toml"}
     repo = write(tmp_path, files)
 
     code, out, _ = run(capsys, "init", str(repo), "--root", "plugin", "--externals", "--stdout")
 
     assert code == 0
-    assert '[archview.externals]\nlanguage = ["openai"]\nmodels = []\n' in out
+    assert '[archkeep.externals]\nlanguage = ["openai"]\nmodels = []\n' in out
 
 
 def test_a_root_key_naming_part_of_a_component_is_a_config_error(tmp_path, capsys):
     root = ROOT_RULES + '"plugin.language" = ["openai"]\n'
-    repo = write(tmp_path, {**PLUGIN, "archview.toml": root})
+    repo = write(tmp_path, {**PLUGIN, "archkeep.toml": root})
 
     code, _, err = run(capsys, "check", str(repo))
 

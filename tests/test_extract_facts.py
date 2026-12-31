@@ -4,8 +4,8 @@ from textwrap import dedent
 
 import pytest
 
-from archview.extract.definitions import Names, count
-from archview.extract.facts import KNOWN, scan
+from archkeep.extract.definitions import Names, count
+from archkeep.extract.facts import KNOWN, scan
 
 
 def facts(source: str):

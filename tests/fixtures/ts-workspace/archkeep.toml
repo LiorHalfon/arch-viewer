@@ -1,0 +1,8 @@
+# A TypeScript workspace (workspace fixture): the npm-name and relative-path alias joins,
+# which no test exercised end to end before task 16.
+[archkeep.workspace]
+packages = ["core", "web"]
+
+[archkeep.workspace.allowed]
+core = []
+web = ["core"]

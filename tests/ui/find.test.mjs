@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { flatten, rank } from "../../src/archview/ui/find.js";
+import { flatten, rank } from "../../src/archkeep/ui/find.js";
 
 const pkg = (id, children = []) => ({ id, name: id.split(/[./]/).pop(), kind: "package", children });
 const mod = (id) => ({ id, name: id.split(/[./]/).pop(), kind: "module", children: [] });

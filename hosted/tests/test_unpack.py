@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from archview_hosted.outcomes import NoMap
-from archview_hosted.unpack import DEFAULT_LIMITS, Limits, Unpacked, unpack
+from archkeep_hosted.outcomes import NoMap
+from archkeep_hosted.unpack import DEFAULT_LIMITS, Limits, Unpacked, unpack
 
 TOP = "x-sha/"
 
@@ -62,7 +62,7 @@ def test_keeps_only_ordinary_python_files(tmp_path):
             "pkg/a.py": b"A = 1\n",
             "README.md": b"hello",
             "pkg/b.pyc": b"\0",
-            "archview.toml": b"abc",
+            "archkeep.toml": b"abc",
         }
     )
     members += [
@@ -394,7 +394,7 @@ def test_a_negative_size_cannot_buy_room_under_the_total(tmp_path):
 
 
 def test_the_reader_is_safe_on_a_negative_size_by_itself():
-    from archview_hosted.unpack import _Inflater
+    from archkeep_hosted.unpack import _Inflater
 
     reader = _Inflater(iter([gzip.compress(b"abc")]), 1000)
 
@@ -578,7 +578,7 @@ def test_many_members_do_not_pile_up_in_memory(tmp_path):
 
 
 def test_a_chunk_is_expanded_in_small_steps():
-    from archview_hosted.unpack import _Inflater
+    from archkeep_hosted.unpack import _Inflater
 
     reader = _Inflater(iter([zlib.compress(bytes(5_000_000), wbits=31)]), 10_000_000)
 

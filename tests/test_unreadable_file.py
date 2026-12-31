@@ -1,4 +1,4 @@
-"""One file nobody can read is left out, and said to be, rather than stopping archview (A16)."""
+"""One file nobody can read is left out, and said to be, rather than stopping archkeep (A16)."""
 
 from __future__ import annotations
 
@@ -8,17 +8,17 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from archview.cli import main
-from archview.model.graph import ExtractionWarning
-from archview.model.serialize import SCHEMA, model_to_dict
-from archview.project import open_project
-from archview.server.state import ViewerState
+from archkeep.cli import main
+from archkeep.model.graph import ExtractionWarning
+from archkeep.model.serialize import SCHEMA, model_to_dict
+from archkeep.project import open_project
+from archkeep.server.state import ViewerState
 
 RULES = """\
-[archview]
+[archkeep]
 package = "shop"
 {top}
-[archview.allowed]
+[archkeep.allowed]
 ok = ["other"]
 old = []
 other = []
@@ -45,7 +45,7 @@ def latin(tmp_path):
 
 @pytest.fixture
 def ruled(python_2):
-    (python_2 / "archview.toml").write_text(RULES.format(top=""))
+    (python_2 / "archkeep.toml").write_text(RULES.format(top=""))
     return python_2
 
 
@@ -168,12 +168,12 @@ def test_a_workspace_total_counts_them_too(tmp_path, capsys):
         package.mkdir(parents=True)
         (package / "__init__.py").touch()
         (package / "old.py").write_text("print 1\n")
-        (package.parent / "archview.toml").write_text(
-            f'[archview]\npackage = "{name}"\n[archview.allowed]\nold = []\n'
+        (package.parent / "archkeep.toml").write_text(
+            f'[archkeep]\npackage = "{name}"\n[archkeep.allowed]\nold = []\n'
         )
-    (root / "archview.toml").write_text(
-        '[archview.workspace]\npackages = ["core", "plugin"]\n'
-        "[archview.workspace.allowed]\ncore = []\nplugin = []\n"
+    (root / "archkeep.toml").write_text(
+        '[archkeep.workspace]\npackages = ["core", "plugin"]\n'
+        "[archkeep.workspace.allowed]\ncore = []\nplugin = []\n"
     )
 
     code, out, _ = run(capsys, "check", root)
@@ -194,9 +194,9 @@ def test_a_workspace_member_without_rules_is_spoken_for(tmp_path, capsys):
         package.mkdir(parents=True)
         (package / "__init__.py").touch()
         (package / "old.py").write_text("print 1\n")
-    (tmp_path / "archview.toml").write_text(
-        '[archview.workspace]\npackages = ["core", "plugin"]\n'
-        "[archview.workspace.allowed]\ncore = []\nplugin = []\n"
+    (tmp_path / "archkeep.toml").write_text(
+        '[archkeep.workspace]\npackages = ["core", "plugin"]\n'
+        "[archkeep.workspace.allowed]\ncore = []\nplugin = []\n"
     )
 
     _, out, _ = run(capsys, "check", tmp_path)
@@ -206,7 +206,7 @@ def test_a_workspace_member_without_rules_is_spoken_for(tmp_path, capsys):
 
 
 def test_an_excluded_file_is_not_mentioned(python_2, capsys):
-    (python_2 / "archview.toml").write_text(RULES.format(top='exclude = ["shop/old.py"]'))
+    (python_2 / "archkeep.toml").write_text(RULES.format(top='exclude = ["shop/old.py"]'))
 
     _, out, _ = run(capsys, "check", python_2)
 
@@ -217,7 +217,7 @@ def test_an_excluded_file_is_not_mentioned(python_2, capsys):
 # ---------- every other command, and the viewer ----------
 
 NOTE = (
-    "archview: shop/old.py:1 could not be read (not valid Python 3), so its imports are missing: "
+    "archkeep: shop/old.py:1 could not be read (not valid Python 3), so its imports are missing: "
     "print 'python 2'\n"
 )
 
@@ -242,7 +242,7 @@ def test_every_command_says_so_beside_its_output(ruled, capsys, argv):
     (ruled / "shop" / "part").mkdir()
     for name in ("__init__", "piece"):
         (ruled / "shop" / "part" / f"{name}.py").touch()
-    rules = ruled / "archview.toml"
+    rules = ruled / "archkeep.toml"
     rules.write_text(RULES.format(top='baseline = "baseline.json"\n'))
     if argv[0] == "init" and "--root" not in argv:
         rules.unlink()
@@ -269,7 +269,7 @@ def test_serve_says_so_for_every_package_of_a_workspace(tmp_path, capsys, monkey
         package.mkdir(parents=True)
         (package / "__init__.py").touch()
         (package / "old.py").write_text("print 1\n")
-    (tmp_path / "archview.toml").write_text('[archview.workspace]\npackages = ["core", "plugin"]\n')
+    (tmp_path / "archkeep.toml").write_text('[archkeep.workspace]\npackages = ["core", "plugin"]\n')
 
     code, _, err = run(capsys, "serve", tmp_path, "--no-open")
 
@@ -295,7 +295,7 @@ def test_many_unread_files_are_counted_not_listed(tmp_path, capsys):
 
     lines = err.splitlines()
     assert [line.split()[1] for line in lines[:5]] == [f"shop/old{n}.py:1" for n in range(5)]
-    assert lines[5:] == ["archview: and 3 more files could not be read"]
+    assert lines[5:] == ["archkeep: and 3 more files could not be read"]
 
 
 def test_the_viewer_lists_it(python_2):

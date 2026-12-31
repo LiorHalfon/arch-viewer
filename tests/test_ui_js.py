@@ -6,13 +6,13 @@ import re
 import subprocess
 from pathlib import Path
 
-from archview.server.snapshot import answers
-from archview.server.state import ViewerState
+from archkeep.server.snapshot import answers
+from archkeep.server.state import ViewerState
 from tests.test_golden import check
 from tests.typescript_support import requires_node_packages
 
 REPO = Path(__file__).parent.parent
-UI = REPO / "src" / "archview" / "ui"
+UI = REPO / "src" / "archkeep" / "ui"
 ROOTS = ("shop", "shop.orders", "shop.orders.checkout")
 SOURCES = ("cart", "receipt", "shipping")
 
@@ -63,7 +63,7 @@ SWITCHES = re.compile(r"@ts-(ignore|expect-error|nocheck)")
 
 def _checked_js() -> list[Path]:
     paths = [
-        *(REPO / "src" / "archview" / "ui").rglob("*.js"),
+        *(REPO / "src" / "archkeep" / "ui").rglob("*.js"),
         *(REPO / "tests" / "ui").glob("*.js"),
     ]
     return [path for path in paths if "vendor" not in path.parts]
@@ -92,7 +92,7 @@ def test_no_type_is_any():
         for path in _checked_js()
         if any(ANY_IN_BRACES.search(block) for block in JSDOC.findall(path.read_text()))
     ]
-    types = REPO / "src" / "archview" / "ui" / "types.d.ts"
+    types = REPO / "src" / "archkeep" / "ui" / "types.d.ts"
     if re.search(r"\bany\b", COMMENT.sub("", types.read_text())):
         found.append(str(types.relative_to(REPO)))
     assert found == []

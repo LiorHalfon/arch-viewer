@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { NARROW } from "../../src/archview/ui/narrow.js";
+import { NARROW } from "../../src/archkeep/ui/narrow.js";
 
-const CSS = readFileSync(new URL("../../src/archview/ui/app.css", import.meta.url), "utf8");
+const CSS = readFileSync(new URL("../../src/archkeep/ui/app.css", import.meta.url), "utf8");
 
 // Every selector in app.css, comments dropped, at-rule preludes included.
 function selectors() {

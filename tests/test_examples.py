@@ -8,9 +8,9 @@ from types import ModuleType, SimpleNamespace
 
 import pytest
 
-from archview.cli import main
-from archview.model.view import build_view
-from archview.project import open_project, project_report
+from archkeep.cli import main
+from archkeep.model.view import build_view
+from archkeep.project import open_project, project_report
 
 SHOP = Path(__file__).parent.parent / "examples" / "shop"
 CHECKOUT = "shop.orders.checkout"

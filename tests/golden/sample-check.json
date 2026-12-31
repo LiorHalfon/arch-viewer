@@ -11,7 +11,7 @@
   "problems": [
     {
       "kind": "cycle",
-      "rule": "archview.fail_on_cycles",
+      "rule": "archkeep.fail_on_cycles",
       "from": null,
       "to": null,
       "components": [

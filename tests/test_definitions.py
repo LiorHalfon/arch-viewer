@@ -1,7 +1,7 @@
 """Which definitions count towards abstractness, whatever the language (A9, ADR 0048)."""
 
-from archview.extract.definitions import Counts, Definition, Known, Names, count
-from archview.model.graph import Import
+from archkeep.extract.definitions import Counts, Definition, Known, Names, count
+from archkeep.model.graph import Import
 
 KNOWN = Known(errors=frozenset({"StopIteration"}), data=frozenset({"BaseModel"}))
 

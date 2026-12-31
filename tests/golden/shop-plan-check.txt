@@ -1,8 +1,8 @@
-shop.orders.checkout (shop/orders/checkout/archview.toml)  3 problems
-  UNDECLARED loyalty is not in [archview.allowed]
+shop.orders.checkout (shop/orders/checkout/archkeep.toml)  3 problems
+  UNDECLARED loyalty is not in [archkeep.allowed]
     examples/shop/plan.example.toml:12  planned: shop.orders.checkout.loyalty imports shop.orders.checkout.payment
-    hint: loyalty is not declared in [archview.allowed]; a human decides what a new component may import - ask before adding it.
-  VIOLATION receipt -> loyalty (1 import) not allowed by [archview.allowed.receipt]
+    hint: loyalty is not declared in [archkeep.allowed]; a human decides what a new component may import - ask before adding it.
+  VIOLATION receipt -> loyalty (1 import) not allowed by [archkeep.allowed.receipt]
     examples/shop/plan.example.toml:16  planned: shop.orders.checkout.receipt imports shop.orders.checkout.loyalty
     why: receipt changes when what we show after payment changes.
     hint: receipt may import only: payment. Move the code that needs loyalty, go through an allowed component, or ask a human to change the rule.

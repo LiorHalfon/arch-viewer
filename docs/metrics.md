@@ -1,6 +1,6 @@
 # Instability, abstractness and zones
 
-`archview metrics` prints Robert C. Martin's package metrics for every component. The
+`archkeep metrics` prints Robert C. Martin's package metrics for every component. The
 viewer uses the same numbers: View → Colour by → Instability or Zone colours the boxes
 by them, and the link under the legend's buttons opens a panel that plots the current
 view's boxes and explains them in short. This page is the longer version.
@@ -8,10 +8,10 @@ view's boxes and explains them in short. This page is the longer version.
 The metrics come from Martin's *Agile Software Development: Principles, Patterns and
 Practices* (2002). Wikipedia's
 [Software package metrics](https://en.wikipedia.org/wiki/Software_package_metrics)
-page summarises them. archview uses the same formulas with a change of unit, described
+page summarises them. archkeep uses the same formulas with a change of unit, described
 under [How this differs from Martin](#how-this-differs-from-martin).
 
-## What `archview metrics` prints
+## What `archkeep metrics` prints
 
 On the demo in `examples/shop`:
 
@@ -69,7 +69,7 @@ does something counts, so exceptions and plain data are left out
 | Python class whose name does not start with `_` | yes | when it subclasses `Protocol` or `ABC`, uses `metaclass=ABCMeta`, or has an `@abstractmethod` |
 | Python function whose name does not start with `_` | yes | no |
 | Python dataclass, attrs class, Pydantic model, `NamedTuple`, `TypedDict` or `Enum` | when it has a public method or property | no |
-| TypeScript: exported `interface` | when it has a function in it, or extends something archview cannot see | yes |
+| TypeScript: exported `interface` | when it has a function in it, or extends something archkeep cannot see | yes |
 | TypeScript: exported class | yes | when it is an `abstract class` |
 | TypeScript: exported function | yes | no |
 | TypeScript: exported enum | no | |
@@ -100,9 +100,9 @@ A component more than the threshold away from the line is in a zone. The thresho
 0.3 unless the rules file sets another:
 
 ```toml
-[archview.metrics]
+[archkeep.metrics]
 threshold = 0.3            # distance from the main sequence counted as healthy
-fail_on_zones = ["pain"]   # optional: archview check fails when a component enters a zone
+fail_on_zones = ["pain"]   # optional: archkeep check fails when a component enters a zone
 ignore = ["orders"]        # components fail_on_zones leaves alone
 ```
 
@@ -131,17 +131,17 @@ zone of uselessness; that takes abstract code that nothing imports.
 
 ## How this differs from Martin
 
-Martin counts classes. archview counts what it can see in Python and TypeScript, where much
+Martin counts classes. archkeep counts what it can see in Python and TypeScript, where much
 of the code is functions:
 
 - **Ca and Ce count modules** outside the component, not classes, because the module is
-  the unit archview's model holds (ADR 0008).
+  the unit archkeep's model holds (ADR 0008).
 - **Ce counts the modules that are imported.** That is the reading on the Wikipedia page.
   *Clean Architecture* words it the other way round: the classes inside the component that
   depend on something outside.
 - **A counts functions as well as classes.** Martin's own
   [dependency-checker](https://github.com/unclebob/dependency-checker) does too, for
-  Clojure. It also counts public constants, which archview leaves out: they would outnumber
+  Clojure. It also counts public constants, which archkeep leaves out: they would outnumber
   everything else.
 - **A leaves out data and exceptions.** Martin counts every class.
 

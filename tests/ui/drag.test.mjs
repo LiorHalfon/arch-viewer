@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { enableDrag, isDrag, layoutKey, loadMoved, saveMoved, STORE_KEY } from "../../src/archview/ui/drag.js";
+import { enableDrag, isDrag, layoutKey, loadMoved, saveMoved, STORE_KEY } from "../../src/archkeep/ui/drag.js";
 
 function memory(initial = {}) {
   const data = { ...initial };
@@ -27,10 +27,18 @@ test("saved boxes that are gone are ignored", () => {
 
 test("boxes saved for the old layout are not read, and are left where they are", () => {
   const old = JSON.stringify({ v: { a: [1, 2] } });
-  const storage = memory({ "archview.layout.v1": old });
+  const storage = memory({ "archkeep.layout.v1": old });
   assert.equal(loadMoved(storage, "v", new Set(["a"])).size, 0);
   saveMoved(storage, "v", new Map([["a", { x: 7, y: 8 }]]));
-  assert.deepEqual(storage.data, { "archview.layout.v1": old, "archview.layout.v2": JSON.stringify({ v: { a: [7, 8] } }) });
+  assert.deepEqual(storage.data, { "archkeep.layout.v1": old, "archkeep.layout.v2": JSON.stringify({ v: { a: [7, 8] } }) });
+});
+
+test("boxes saved before the rename to archkeep are read until something is saved", () => {
+  const old = JSON.stringify({ v: { a: [1, 2] } });
+  const storage = memory({ "archview.layout.v2": old });
+  assert.deepEqual([...loadMoved(storage, "v", new Set(["a"]))], [["a", { x: 1, y: 2 }]]);
+  saveMoved(storage, "v", new Map([["a", { x: 7, y: 8 }]]));
+  assert.deepEqual([...loadMoved(storage, "v", new Set(["a"]))], [["a", { x: 7, y: 8 }]]);
 });
 
 test("storage that throws or holds junk loads nothing", () => {

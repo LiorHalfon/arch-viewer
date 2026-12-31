@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from archview.model.graph import Import
-from archview.model.metrics import metrics
-from archview.render.check import report_to_dict, report_to_text
-from archview.rules.report import Problem, Report, and_join
+from archkeep.model.graph import Import
+from archkeep.model.metrics import metrics
+from archkeep.render.check import report_to_dict, report_to_text
+from archkeep.rules.report import Problem, Report, and_join
 
 
 def _problem(kind: str, components: tuple[str, ...]) -> Problem:
     return Problem(
         kind=kind,
-        rule="archview.forbidden",
+        rule="archkeep.forbidden",
         components=components,
         count=1,
         imports=(),
@@ -30,7 +30,7 @@ def test_a_forbidden_problem_is_rendered_as_forbidden_by():
 
     text = report_to_text(report)
 
-    assert "FORBIDDEN a -> b (1 import) forbidden by [archview.forbidden]" in text
+    assert "FORBIDDEN a -> b (1 import) forbidden by [archkeep.forbidden]" in text
     assert "not allowed by" not in text
 
 
@@ -62,7 +62,7 @@ def test_a_chain_is_drawn_step_by_step():
     text = report_to_text(_indirect(LONG))
 
     assert text.startswith(
-        "FORBIDDEN api -> db (indirect, 1 import leads there) forbidden by [archview.forbidden]\n"
+        "FORBIDDEN api -> db (indirect, 1 import leads there) forbidden by [archkeep.forbidden]\n"
         "  app/api/x.py:1  import app.billing\n"
         "    app/billing.py:2  import app.store\n"
         "      app/store.py:3  import app.db\n"

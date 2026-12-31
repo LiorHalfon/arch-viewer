@@ -2,7 +2,7 @@
 
 import pytest
 
-from archview.model.patterns import matches_name, matches_path
+from archkeep.model.patterns import matches_name, matches_path
 
 
 @pytest.mark.parametrize(

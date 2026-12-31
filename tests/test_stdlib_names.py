@@ -9,20 +9,20 @@ from pathlib import Path
 
 import pytest
 
-from archview.cli import main
-from archview.rules.check import check
-from archview.rules.config import Config, ConfigError, Forbidden
+from archkeep.cli import main
+from archkeep.rules.check import check
+from archkeep.rules.config import Config, ConfigError, Forbidden
 from tests.builders import model
 
 REFUSED = (
-    "[archview.forbidden] names {!r}, a stdlib module: stdlib imports are not analysed, "
+    "[archkeep.forbidden] names {!r}, a stdlib module: stdlib imports are not analysed, "
     "so the rule could never fire\n"
 )
 USES_QUEUE = model(("app.a", "app.queue.worker"), ("app.b", "app.a"))
 
 
 def forbid(target: str, source: str = "a") -> str:
-    return f'[[archview.forbidden]]\nfrom = "{source}"\nto = "{target}"\n'
+    return f'[[archkeep.forbidden]]\nfrom = "{source}"\nto = "{target}"\n'
 
 
 def package(folder: str, name: str) -> dict[str, str]:
@@ -35,25 +35,25 @@ def package(folder: str, name: str) -> dict[str, str]:
     }
 
 
-ROOT = {**package("app", "app"), "archview.toml": '[archview]\npackage = "app"\n'}
+ROOT = {**package("app", "app"), "archkeep.toml": '[archkeep]\npackage = "app"\n'}
 NESTED = {**ROOT, **package("app/sub", "app.sub")}
 MEMBER = {
     **package("core/core", "core"),
     "web/web/__init__.py": "",
-    "archview.toml": '[archview.workspace]\npackages = ["core", "web"]\n',
+    "archkeep.toml": '[archkeep.workspace]\npackages = ["core", "web"]\n',
 }
 # Where the rule goes, as (files, the rules file that holds it, how an error names it).
 PLACES = {
-    "root": (ROOT, "archview.toml", ""),
-    "nested": (NESTED, "app/sub/archview.toml", "app/sub/archview.toml: "),
-    "member": (MEMBER, "core/archview.toml", ""),
+    "root": (ROOT, "archkeep.toml", ""),
+    "nested": (NESTED, "app/sub/archkeep.toml", "app/sub/archkeep.toml: "),
+    "member": (MEMBER, "core/archkeep.toml", ""),
 }
 everywhere = pytest.mark.parametrize("place", sorted(PLACES))
 
 
 def write(root: Path, place: str, rule: str) -> Path:
     files, rules, _ = PLACES[place]
-    for name, text in {**files, rules: files.get(rules, "[archview]\n") + rule}.items():
+    for name, text in {**files, rules: files.get(rules, "[archkeep]\n") + rule}.items():
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
@@ -74,7 +74,7 @@ def test_a_component_named_after_a_stdlib_module_can_be_forbidden(tmp_path, caps
     code, out, err = run(capsys, "check", str(repo))
 
     assert (code, err) == (1, "")
-    assert f"FORBIDDEN a -> {target} (1 import) forbidden by [archview.forbidden]" in out
+    assert f"FORBIDDEN a -> {target} (1 import) forbidden by [archkeep.forbidden]" in out
 
 
 @everywhere
@@ -85,7 +85,7 @@ def test_a_stdlib_module_that_is_no_component_is_refused(tmp_path, capsys, place
     code, out, err = run(capsys, "check", str(repo))
 
     assert (code, out) == (2, "")
-    assert err == f"archview: {PLACES[place][2]}{REFUSED.format(target)}"
+    assert err == f"archkeep: {PLACES[place][2]}{REFUSED.format(target)}"
 
 
 def test_a_nested_rule_naming_a_component_outside_its_scope_gets_the_usual_notice(tmp_path, capsys):

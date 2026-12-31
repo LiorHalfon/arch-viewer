@@ -9,9 +9,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 suffix="$$"
-image="archview-hosted-check:$suffix"
-volume="archview-hosted-check-$suffix"
-name="archview-hosted-check-$suffix"
+image="archkeep-hosted-check:$suffix"
+volume="archkeep-hosted-check-$suffix"
+name="archkeep-hosted-check-$suffix"
 port=8000
 
 cleanup() {
@@ -75,7 +75,7 @@ expect_viewer() {
   page="$(get /acme/widgets)" || fail "GET /acme/widgets could not be reached"
   # No pipes into head or grep -q here: they quit early and the writer gets SIGPIPE.
   [ "${page%%$'\n'*}" = 200 ] || fail "GET /acme/widgets is not 200"
-  [[ "$page" == *'name="archview-hosted"'* ]] || fail "/acme/widgets is not the viewer"
+  [[ "$page" == *'name="archkeep-hosted"'* ]] || fail "/acme/widgets is not the viewer"
   if [[ "$page" == *'id="waiting"'* ]]; then
     fail "/acme/widgets shows the waiting page, not the saved map"
   fi
@@ -92,8 +92,8 @@ import gzip
 import json
 from pathlib import Path
 
-from archview_hosted.names import Repo
-from archview_hosted.store import FORMAT, Saved, Store
+from archkeep_hosted.names import Repo
+from archkeep_hosted.store import FORMAT, Saved, Store
 
 saved = Saved(Repo("acme", "widgets"), "pkg", "0" * 40, "1", FORMAT, 1.0, 1.0, 2, 1, ("pkg",))
 Store(Path("/data")).put(saved, gzip.compress(json.dumps({"answers": {}}).encode()), True)
@@ -113,12 +113,12 @@ for pid in sorted(p for p in os.listdir("/proc") if p.isdigit()):
         status = open(f"/proc/{pid}/status").read()
     except OSError:
         continue
-    if b"archview-hosted" in command:
+    if b"archkeep-hosted" in command:
         print(next(line for line in status.splitlines() if line.startswith("Uid:")).split()[1])
         break
 PY
 )" || fail "could not look for the service process"
-[ -n "$uid" ] || fail "no archview-hosted process found"
+[ -n "$uid" ] || fail "no archkeep-hosted process found"
 [ "$uid" != 0 ] || fail "the service runs as root"
 echo "ok: the service runs as uid $uid"
 

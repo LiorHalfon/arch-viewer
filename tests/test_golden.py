@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from archview.extract.python import build_model
-from archview.model.serialize import dumps, view_to_dict
-from archview.model.view import build_view
-from archview.project import open_project
-from archview.render.dot import to_dot
+from archkeep.extract.python import build_model
+from archkeep.model.serialize import dumps, view_to_dict
+from archkeep.model.view import build_view
+from archkeep.project import open_project
+from archkeep.render.dot import to_dot
 from tests.typescript_support import TS_SAMPLE, requires_typescript
 
 FIXTURES = Path(__file__).parent / "fixtures"

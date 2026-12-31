@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from archview.model.graph import Import, Node
-from archview.model.query import (
+from archkeep.model.graph import Import, Node
+from archkeep.model.query import (
     UnknownName,
     all_cycles,
     cycles_among,
@@ -15,7 +15,7 @@ from archview.model.query import (
     runtime_only,
     why,
 )
-from archview.render.query import cycles_to_text
+from archkeep.render.query import cycles_to_text
 from tests.builders import model
 
 
@@ -300,9 +300,9 @@ def test_cycles_among_components_name_the_rules_file_they_come_from():
     back = Import("pkg.b.y", "pkg.a.x", "pkg/b/y.py", 2, "import pkg.a.x")
     edges = {("left", "right"): [there], ("right", "left"): [back]}
 
-    (cycle,) = cycles_among("pkg", ["left", "right", "alone"], edges, "archview.toml")
+    (cycle,) = cycles_among("pkg", ["left", "right", "alone"], edges, "archkeep.toml")
 
-    assert (cycle.rules, cycle.path) == ("archview.toml", ("left", "right", "left"))
-    assert "in pkg (components from archview.toml): left -> right -> left" in cycles_to_text(
+    assert (cycle.rules, cycle.path) == ("archkeep.toml", ("left", "right", "left"))
+    assert "in pkg (components from archkeep.toml): left -> right -> left" in cycles_to_text(
         (cycle,), "pkg"
     )

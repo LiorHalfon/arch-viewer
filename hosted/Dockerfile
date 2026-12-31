@@ -1,4 +1,4 @@
-# The hosted viewer. Build from the repo's top, since the service installs archview from
+# The hosted viewer. Build from the repo's top, since the service installs archkeep from
 # the folder above it:
 #   docker build -f hosted/Dockerfile .
 # Which files go into the build is decided by Dockerfile.dockerignore, beside this file.

@@ -18,8 +18,8 @@ from fake_github import SHA, FakeGitHub
 from playwright.sync_api import Browser, BrowserContext, Page, Route, expect, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
-from archview_hosted.github import GitHub
-from archview_hosted.main import Settings, build, server_config
+from archkeep_hosted.github import GitHub
+from archkeep_hosted.main import Settings, build, server_config
 
 REPO = "encode/uvicorn"
 FILES = {
@@ -175,7 +175,7 @@ def test_run_it_on_your_code_opens_its_panel(page: Page, service: str):
     page.locator("#run-yours").click()
 
     page.locator("#panel").wait_for(state="visible")
-    assert "uvx arch-viewer ." in page.locator("#panel-body").inner_text()
+    assert "uvx archkeep ." in page.locator("#panel-body").inner_text()
 
 
 def _reach(page: Page, selector: str) -> None:
@@ -246,6 +246,6 @@ def test_a_repo_with_no_map_gets_one_plain_answer(page: Page, service: str, sche
 
     assert page.locator("h1:visible").all_inner_texts() == ["nobody/nothing"]
     assert page.locator("#steps").is_hidden()
-    assert page.locator("code:visible", has_text="uvx arch-viewer .").count() == 1
+    assert page.locator("code:visible", has_text="uvx archkeep .").count() == 1
     colour = "e => getComputedStyle(e).color"
     assert message.evaluate(colour) == page.locator("body").evaluate(colour)

@@ -1,11 +1,11 @@
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
-import { check } from "../generated/archview";
+import { check } from "../generated/archkeep";
 import { ramp } from "../motion";
 import { Caption } from "../components/Caption";
 import { appLayout, colour, mono, sans } from "../theme";
 import { FADE, lengthOf } from "../timeline";
 
-const COMMAND = "archview check";
+const COMMAND = "archkeep check";
 
 // The rule violation from the real output, with why it matters and the hint, then its
 // summary line. The cycle block is left out: the scene is about what an agent gets back.

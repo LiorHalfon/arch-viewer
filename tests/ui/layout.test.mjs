@@ -4,7 +4,7 @@ import { test } from "node:test";
 import {
   besideItsReverse, clearOfBoxes, clusterFrames, edgeKey, extent, layoutView, parseLayout, REROUTE_LIMIT, reroute, rerouteLayout,
   routesAfterMove, straightLine, straightRoute,
-} from "../../src/archview/ui/layout.js";
+} from "../../src/archkeep/ui/layout.js";
 import { edge, loadViz, node, sampleView } from "./support.mjs";
 
 const near = (a, b, tol = 0.1) => assert.ok(Math.abs(a - b) <= tol, `${a} is not within ${tol} of ${b}`);

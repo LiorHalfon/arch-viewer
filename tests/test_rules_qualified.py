@@ -4,10 +4,10 @@ from dataclasses import replace
 
 import pytest
 
-from archview.model.graph import Import, Node
-from archview.rules.check import check
-from archview.rules.config import Config, ConfigError, Forbidden
-from archview.rules.scopes import check_scope
+from archkeep.model.graph import Import, Node
+from archkeep.rules.check import check
+from archkeep.rules.config import Config, ConfigError, Forbidden
+from archkeep.rules.scopes import check_scope
 from tests.builders import model
 
 PORTS = ("app.plugin.language", "app.core.ports.port")
@@ -40,7 +40,7 @@ def test_a_qualified_grant_rejects_an_import_into_another_part_of_the_package():
         ("plugin", "core.desk"),
         1,
     )
-    assert problem.rule == "archview.allowed.plugin"
+    assert problem.rule == "archkeep.allowed.plugin"
     assert [i.imported for i in problem.imports] == ["app.core.desk.cast"]
     assert "plugin may import only: core.ports, core.types" in problem.hint
 
@@ -88,7 +88,7 @@ def test_a_qualified_forbidden_target_fires_on_that_subtree_and_nowhere_else():
         ("plugin", "core.desk"),
         1,
     )
-    assert problem.rule == "archview.forbidden"
+    assert problem.rule == "archkeep.forbidden"
     assert [i.imported for i in problem.imports] == ["app.core.desk.cast"]
 
 
@@ -125,37 +125,37 @@ def test_a_qualified_forbidden_source_fires_only_for_imports_from_that_subtree()
     [
         (
             Config(allowed={"plugin": ("core.portz",), "core": ()}),
-            "[archview.allowed.plugin]",
+            "[archkeep.allowed.plugin]",
             "core.portz",
         ),
         (
             Config(allowed={"plugin": ("nothing.ports",), "core": ()}),
-            "[archview.allowed.plugin]",
+            "[archkeep.allowed.plugin]",
             "nothing.ports",
         ),
         (
             Config(forbidden=(Forbidden("plugin", "core.portz"),)),
-            "[archview.forbidden]",
+            "[archkeep.forbidden]",
             "core.portz",
         ),
         (
             Config(forbidden=(Forbidden("core.portz", "plugin"),)),
-            "[archview.forbidden]",
+            "[archkeep.forbidden]",
             "core.portz",
         ),
         (
             Config(forbidden=(Forbidden("nothing.x", "plugin"),)),
-            "[archview.forbidden]",
+            "[archkeep.forbidden]",
             "nothing.x",
         ),
     ],
 )
 def test_a_qualified_name_that_places_nowhere_is_a_config_error(config, where, name):
     with pytest.raises(ConfigError) as error:
-        check(model(PORTS, DESK), replace(config, path="archview.toml"))
+        check(model(PORTS, DESK), replace(config, path="archkeep.toml"))
 
     message = str(error.value)
-    assert message.startswith("archview.toml: ")
+    assert message.startswith("archkeep.toml: ")
     assert where in message
     assert repr(name) in message
 
@@ -218,7 +218,7 @@ def test_layers_take_qualified_names():
     report = check(m, config)
 
     assert kinds(report) == [("forbidden", ("core.desk", "plugin"), 1)]
-    assert report.problems[0].rule == "archview.layers"
+    assert report.problems[0].rule == "archkeep.layers"
     assert not [m for m in notices(report) if "has no modules" in m]
 
 
@@ -239,13 +239,13 @@ INSIDE = ("app.core.desk.cast", "app.core.ports.port")
 )
 def test_a_forbidden_rule_inside_one_component_is_a_config_error(source, target):
     """`check` drops an import inside a component, so the rule would never fire."""
-    config = Config(forbidden=(Forbidden(source, target),), path="archview.toml")
+    config = Config(forbidden=(Forbidden(source, target),), path="archkeep.toml")
 
     with pytest.raises(ConfigError) as error:
         check(model(INSIDE, PORTS), config)
 
     message = str(error.value)
-    assert message.startswith("archview.toml: [[archview.forbidden]] ")
+    assert message.startswith("archkeep.toml: [[archkeep.forbidden]] ")
     assert f"from = {source!r}, to = {target!r}" in message
     assert "both ends are in core" in message
     assert "a rules file inside core" in message
@@ -263,7 +263,7 @@ def test_layers_and_independent_inside_one_component_are_a_config_error(key):
         check(model(INSIDE), Config(**lists[key]))
 
     message = str(error.value)
-    assert message.startswith(f"[archview.{key}] ")
+    assert message.startswith(f"[archkeep.{key}] ")
     assert "'core.desk'" in message and "'core.ports'" in message
     assert "both ends are in core" in message
 
@@ -278,7 +278,7 @@ def test_a_rule_from_an_unknown_name_to_itself_still_says_the_name_is_unknown():
     """The typo is the thing to fix, and there is no component to put a rules file in."""
     report = check(model(INSIDE), Config(forbidden=(Forbidden("ghost", "ghost"),)))
 
-    assert "[archview.forbidden] names 'ghost', which has no modules" in notices(report)
+    assert "[archkeep.forbidden] names 'ghost', which has no modules" in notices(report)
 
 
 def test_a_nested_rules_file_takes_the_rule_its_parent_refuses():
@@ -291,10 +291,10 @@ def test_a_nested_rules_file_takes_the_rule_its_parent_refuses():
 
 
 def test_a_nested_rules_file_refuses_a_rule_inside_one_of_its_own_children():
-    config = Config(forbidden=(Forbidden("core.desk", "core.ports"),), path="svc/archview.toml")
+    config = Config(forbidden=(Forbidden("core.desk", "core.ports"),), path="svc/archkeep.toml")
     m = model(("app.svc.core.desk.cast", "app.svc.core.ports.port"))
 
-    with pytest.raises(ConfigError, match=r"^svc/archview\.toml: .*both ends are in core"):
+    with pytest.raises(ConfigError, match=r"^svc/archkeep\.toml: .*both ends are in core"):
         check_scope(m, "app.svc", config)
 
 
@@ -340,13 +340,13 @@ def test_a_nested_file_knows_the_outside_packages_the_rest_of_the_project_import
 
 def test_a_component_granted_a_part_of_itself_is_a_config_error():
     """It reads as a limit on what `core` may import in `core`, and limits nothing."""
-    config = Config(allowed={"core": ("core.ports",)}, path="archview.toml")
+    config = Config(allowed={"core": ("core.ports",)}, path="archkeep.toml")
 
     with pytest.raises(ConfigError) as error:
         check(model(INSIDE), config)
 
     message = str(error.value)
-    assert message.startswith("archview.toml: [archview.allowed.core] ")
+    assert message.startswith("archkeep.toml: [archkeep.allowed.core] ")
     assert "'core.ports'" in message
     assert "a rules file inside core" in message
 

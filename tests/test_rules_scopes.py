@@ -1,10 +1,10 @@
 from dataclasses import replace
 
-from archview.model.graph import Node
-from archview.model.view import build_view
-from archview.rules.config import Config, Exemption, Forbidden, MetricRules
-from archview.rules.report import Notice, Report
-from archview.rules.scopes import check_scope
+from archkeep.model.graph import Node
+from archkeep.model.view import build_view
+from archkeep.rules.config import Config, Exemption, Forbidden, MetricRules
+from archkeep.rules.report import Notice, Report
+from archkeep.rules.scopes import check_scope
 from tests.builders import defining, model
 
 M = model(
@@ -79,7 +79,7 @@ def test_an_unmatched_pattern_says_it_was_read_below_the_scope():
     assert (
         Notice(
             "unmatched_pattern",
-            "[archview.components.people] pattern 'user' matches no module below app.svc",
+            "[archkeep.components.people] pattern 'user' matches no module below app.svc",
         )
         in check_scope(M, "app.svc", config).warnings
     )
@@ -93,7 +93,7 @@ def test_a_forbidden_target_in_the_rest_of_the_project_is_a_dead_rule():
     assert (
         Notice(
             "unknown_component",
-            "[archview.forbidden] names 'models', which is not a child of app.svc; "
+            "[archkeep.forbidden] names 'models', which is not a child of app.svc; "
             "imports into the rest of the project are checked by the rules above it",
         )
         in r.warnings
@@ -133,7 +133,7 @@ def test_a_scope_checks_what_its_children_import_from_outside_the_project():
     assert (problem.kind, problem.components, problem.rule) == (
         "outside",
         ("pricing", "openai"),
-        "archview.externals.pricing",
+        "archkeep.externals.pricing",
     )
 
 
@@ -237,13 +237,13 @@ def test_a_scope_without_allowed_points_at_init_root():
     assert [w for w in r.warnings if w.kind == "no_rules"] == [
         Notice(
             "no_rules",
-            "no [archview.allowed] table: only cycles are checked; "
-            "run `archview init --root app.svc` to write one",
+            "no [archkeep.allowed] table: only cycles are checked; "
+            "run `archkeep init --root app.svc` to write one",
         )
     ]
 
 
 def test_a_report_fails_when_a_scope_fails():
     inner = check_scope(M, "app.svc", Config(allowed={"print": (), "pricing": (), "users": ()}))
-    outer = Report("app", ("svc",), (), (), scopes=(("app/svc/archview.toml", inner),))
+    outer = Report("app", ("svc",), (), (), scopes=(("app/svc/archkeep.toml", inner),))
     assert outer.failed and outer.failing == 2

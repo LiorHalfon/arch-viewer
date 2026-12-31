@@ -12,9 +12,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from archview.server.app import create_app
-from archview.server.snapshot import answers, key, page, write_site
-from archview.server.state import ViewerState
+from archkeep.server.app import create_app
+from archkeep.server.snapshot import answers, key, page, write_site
+from archkeep.server.state import ViewerState
 
 REPO = Path(__file__).parent.parent
 SHOP = REPO / "examples" / "shop"
@@ -134,7 +134,7 @@ def test_writes_the_page_the_ui_and_the_snapshot(state, tmp_path):
     write_site(state, out, about="<p>hello</p>")
 
     page = (out / "index.html").read_text()
-    assert '<meta name="archview-snapshot" content="snapshot.json">' in page
+    assert '<meta name="archkeep-snapshot" content="snapshot.json">' in page
     assert '"/ui/' not in page and "'/ui/" not in page
     assert (out / "ui" / "app.js").is_file()
     assert (out / "ui" / "vendor" / "viz-global.js").is_file()
@@ -175,9 +175,9 @@ def test_the_head_given_replaces_the_viewers_title(state, tmp_path):
     given = Head((tmp_path / "given" / "index.html").read_text())
     assert given.titles == ["Their repo"]
     assert given.meta["og:title"] == "Their repo"
-    assert given.meta["archview-snapshot"] == "snapshot.json"
+    assert given.meta["archkeep-snapshot"] == "snapshot.json"
     plain = Head((tmp_path / "plain" / "index.html").read_text())
-    assert plain.titles == ["archview"]
+    assert plain.titles == ["archkeep"]
     assert "og:title" not in plain.meta
 
 
@@ -189,10 +189,10 @@ def test_the_public_demo_has_a_link_preview_and_its_image(tmp_path):
 
     head = Head((out / "index.html").read_text())
     meta = head.meta
-    assert head.titles == [meta["og:title"]] != ["archview"]
+    assert head.titles == [meta["og:title"]] != ["archkeep"]
     assert meta["description"] == meta["og:description"] != ""
     assert meta["og:type"] == "website"
-    assert meta["og:url"] == "https://liorhalfon.github.io/arch-viewer/"
+    assert meta["og:url"] == "https://liorhalfon.github.io/archkeep/"
     assert meta["og:image:alt"]
     assert meta["twitter:card"] == "summary_large_image"
 
@@ -220,4 +220,4 @@ def test_the_page_can_take_its_files_from_other_addresses():
     html = page(ui="/-/ui/", snapshot="/-/map/encode/uvicorn")
     assert '"ui/' not in html
     assert '<script type="module" src="/-/ui/app.js">' in html
-    assert '<meta name="archview-snapshot" content="/-/map/encode/uvicorn">' in html
+    assert '<meta name="archkeep-snapshot" content="/-/map/encode/uvicorn">' in html

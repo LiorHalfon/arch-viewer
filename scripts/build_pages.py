@@ -13,8 +13,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from archview.server.snapshot import write_site
-from archview.server.state import ViewerState
+from archkeep.server.snapshot import write_site
+from archkeep.server.state import ViewerState
 
 REPO = Path(__file__).resolve().parent.parent
 DEMO = REPO / "examples" / "shop"

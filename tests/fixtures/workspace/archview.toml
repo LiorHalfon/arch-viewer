@@ -1,7 +1,0 @@
-# A two-package workspace (workspace fixture): core has its own rules, plugin does not.
-[archview.workspace]
-packages = ["core", "plugin"]
-
-[archview.workspace.allowed]
-core = []
-plugin = ["core"]

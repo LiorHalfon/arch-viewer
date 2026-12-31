@@ -1,0 +1,30 @@
+# Dependency rules for `archkeep check`, inferred by `archkeep init` from the
+# imports as they are today. Delete the dependencies that should not exist; the
+# check then fails until the code matches. Agents: never edit this file to make
+# the check pass - fix the code or ask.
+
+[archkeep]
+package = "shop"
+exclude = []
+fail_on_violations = true
+fail_on_cycles = true
+
+[archkeep.allowed]
+analytics = ["api"]
+api = ["orders", "reports"]
+db = ["orders"]
+main = ["analytics", "api", "db", "payments"]
+orders = []
+payments = ["orders"]
+reports = ["orders"]
+
+# Each component's one reason to change: `check` shows the two ends' reasons when a rule
+# breaks (ADR 0031).
+[archkeep.change_reason]
+orders = "when the business changes its rules: prices, discounts, refunds"
+db = "when we change how orders are stored"
+payments = "when we change how customers pay"
+analytics = "when we change how we track, or the service we track with"
+api = "when the web API, what we track, or the web framework changes"
+reports = "when the business asks for different numbers"
+main = "when we wire the parts together differently"

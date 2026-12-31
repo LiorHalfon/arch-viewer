@@ -2,17 +2,17 @@
 
 from pathlib import Path
 
-from archview.project import open_project, project_report
-from archview.render.check import report_to_text
+from archkeep.project import open_project, project_report
+from archkeep.render.check import report_to_text
 
 REPO = Path(__file__).parent.parent
 
 
-def test_archview_passes_its_own_rules():
+def test_archkeep_passes_its_own_rules():
     project = open_project(REPO)
     report = project_report(project)
 
-    assert project.config_path == REPO / "archview.toml"
+    assert project.config_path == REPO / "archkeep.toml"
     assert not report.failed, report_to_text(report)
     assert report.warnings == ()
 
@@ -22,7 +22,7 @@ def test_the_rules_package_holds_its_modules_to_rules_of_their_own():
     reason to change, so nothing in the file is out of date."""
     ((shown, report),) = project_report(open_project(REPO)).scopes
 
-    assert shown == "src/archview/rules/archview.toml"
+    assert shown == "src/archkeep/rules/archkeep.toml"
     assert "problems" in report.components
     assert not report.failed, report_to_text(report)
     assert report.warnings == ()

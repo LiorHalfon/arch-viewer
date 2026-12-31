@@ -9,7 +9,7 @@ test("a narrow start has no drawer and no legend, and keeps what was saved for a
   assert.equal(page.$("tree").hidden, true);
   assert.equal(page.$("legend").hidden, true);
   assert.ok(page.$("more").contains(page.$("fold")), "the buttons are in the ⋯ menu");
-  const saved = () => JSON.parse(page.window.localStorage.getItem("archview.options"));
+  const saved = () => JSON.parse(page.window.localStorage.getItem("archkeep.options"));
 
   page.click('#legend [data-scheme="zone"]');
   assert.deepEqual([saved().tree, saved().legend, saved().colour], [true, true, "zone"]);

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 
-import { openWarnings } from "../../src/archview/ui/panel.js";
+import { openWarnings } from "../../src/archkeep/ui/panel.js";
 import { CHECKOUT, openViewer, shopAnswers, until } from "./page.mjs";
 
 const RAW = "https://raw.example/o/r/abc/";

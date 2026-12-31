@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { lit, neighbours, reach } from "../../src/archview/ui/focus.js";
-import { edgeKey } from "../../src/archview/ui/layout.js";
+import { lit, neighbours, reach } from "../../src/archkeep/ui/focus.js";
+import { edgeKey } from "../../src/archkeep/ui/layout.js";
 
 // a -> b -> c, a -> c, d -> a
 const lines = [["a", "b"], ["b", "c"], ["a", "c"], ["d", "a"]].map(([source, target]) => ({ source, target }));

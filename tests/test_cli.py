@@ -1,4 +1,4 @@
-"""`archview graph` (requirement G1)."""
+"""`archkeep graph` (requirement G1)."""
 
 import json
 import shutil
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from archview.cli import main
+from archkeep.cli import main
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -25,8 +25,8 @@ def repo(tmp_path):
 
 def rules_with_one_outside_violation(capsys, repo):
     run(capsys, "init", str(repo))
-    rules = repo / "archview.toml"
-    rules.write_text(rules.read_text() + "\n[archview.externals]\napi = []\n")
+    rules = repo / "archkeep.toml"
+    rules.write_text(rules.read_text() + "\n[archkeep.externals]\napi = []\n")
 
 
 def test_prints_the_derived_view_of_the_root_as_json(capsys):
@@ -142,7 +142,7 @@ def test_graph_degrades_when_the_rules_file_is_broken(repo, capsys):
     from drawing the view - `server/state.py::_analyse` already degrades this way, and
     `graph` reversed an earlier ruling to match it (a review fix)."""
     run(capsys, "init", str(repo))
-    rules = repo / "archview.toml"
+    rules = repo / "archkeep.toml"
     rules.write_text(
         rules.read_text().replace(
             "fail_on_cycles = false", 'fail_on_cycles = false\nbaseline = "gone.json"'
@@ -156,7 +156,7 @@ def test_graph_degrades_when_the_rules_file_is_broken(repo, capsys):
 
 
 def test_a_path_without_a_command_opens_the_viewer(monkeypatch):
-    from archview import cli
+    from archkeep import cli
 
     seen = {}
     monkeypatch.setattr(cli, "_serve", lambda args: seen.setdefault("path", args.path) and 0)
@@ -166,7 +166,7 @@ def test_a_path_without_a_command_opens_the_viewer(monkeypatch):
 
 
 def test_no_arguments_opens_the_viewer_on_the_current_directory(monkeypatch):
-    from archview import cli
+    from archkeep import cli
 
     seen = {}
     monkeypatch.setattr(cli, "_serve", lambda args: seen.setdefault("path", args.path) and 0)

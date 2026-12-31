@@ -2,8 +2,8 @@
 
 from dataclasses import replace
 
-from archview.model.graph import Import, Node
-from archview.model.view import build_view, tangled_packages
+from archkeep.model.graph import Import, Node
+from archkeep.model.view import build_view, tangled_packages
 from tests.builders import defining, model, model_with_external
 
 

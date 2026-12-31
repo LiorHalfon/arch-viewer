@@ -1,18 +1,18 @@
 [project]
-name = "archview-hosted"
+name = "archkeep-hosted"
 version = "0.0.0"
-description = "The hosted viewer: archview on any public Python repo on GitHub"
+description = "The hosted viewer: archkeep on any public Python repo on GitHub"
 requires-python = ">=3.12"
 license = "MIT"
 dependencies = [
-    "arch-viewer",
+    "archkeep",
     "fastapi>=0.141.1",
     "httpx2>=2.13.0",
     "uvicorn>=0.53.0",
 ]
 
 [project.scripts]
-archview-hosted = "archview_hosted.main:main"
+archkeep-hosted = "archkeep_hosted.main:main"
 
 [dependency-groups]
 dev = [
@@ -24,21 +24,21 @@ dev = [
 ]
 
 [tool.uv.sources]
-arch-viewer = { path = "..", editable = true }
+archkeep = { path = "..", editable = true }
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/archview_hosted"]
+packages = ["src/archkeep_hosted"]
 
 [tool.mypy]
 python_version = "3.12"
-files = ["src/archview_hosted"]
+files = ["src/archkeep_hosted"]
 warn_unused_ignores = true
 warn_redundant_casts = true
-# archview ships no py.typed, so mypy reads its source from the parent folder.
+# archkeep ships no py.typed, so mypy reads its source from the parent folder.
 mypy_path = "$MYPY_CONFIG_FILE_DIR/../src"
 
 # networkx ships no type information.
@@ -51,7 +51,7 @@ testpaths = ["tests"]
 addopts = "-q"
 
 [tool.coverage.run]
-source = ["archview_hosted"]
+source = ["archkeep_hosted"]
 branch = true
 
 [tool.coverage.report]
@@ -62,4 +62,4 @@ skip_covered = true
 # The repo's limit (ADR 0038), read by ../scripts/crap.py after `pytest --cov` here.
 [tool.crap]
 max = 8
-javascript = ["src/archview_hosted"]
+javascript = ["src/archkeep_hosted"]

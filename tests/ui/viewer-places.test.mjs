@@ -7,7 +7,7 @@ import { CHECKOUT, openViewer, shopAnswers, until } from "./page.mjs";
 
 const page = await openViewer();
 const { state } = page;
-const at = (root) => until(() => page.document.title === `${root} · archview`, root);
+const at = (root) => until(() => page.document.title === `${root} · archkeep`, root);
 
 beforeEach(async () => {
   Object.assign(page.answers, shopAnswers());

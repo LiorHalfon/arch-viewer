@@ -8,7 +8,7 @@ const plan = encodeURIComponent(JSON.stringify({ component: [{ id: "shop.loyalty
 const page = await openViewer({ snapshot: { about: "<p>A <b>demo</b> shop.</p>", answers: shopAnswers() }, hash: `#/shop.gone?plan=${plan}` });
 
 test("a link to a place the demo does not have opens its top, without the plan", () => {
-  assert.equal(page.document.title, "shop · archview");
+  assert.equal(page.document.title, "shop · archkeep");
   assert.equal(page.state.linkPlan, null);
   assert.deepEqual(page.requests.map((r) => r.path), ["snapshot.json"]);
 });

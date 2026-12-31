@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { Box, Drawing } from "../generated/archview";
+import type { Box, Drawing } from "../generated/archkeep";
 import type { Rect } from "../theme";
 
 export type Camera = { focus?: Box; zoom: number; t: number };

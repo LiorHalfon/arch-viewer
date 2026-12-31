@@ -1,9 +1,9 @@
 // tsc checks that the server's answers for examples/shop have the shapes the viewer's types
 // give them (ADR 0043). pytest keeps tests/golden/shop-answers.json equal to what the server
 // says, so a field renamed in Python fails `npm run typecheck:js` here until
-// src/archview/ui/types.d.ts is changed to match. Nothing runs this file.
+// src/archkeep/ui/types.d.ts is changed to match. Nothing runs this file.
 
-/** @import { ProjectSummary, Report, Source, Tree, View } from "../../src/archview/ui/types" */
+/** @import { ProjectSummary, Report, Source, Tree, View } from "../../src/archkeep/ui/types" */
 
 import answers from "../golden/shop-answers.json" with { type: "json" };
 

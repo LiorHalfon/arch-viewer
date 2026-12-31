@@ -4,8 +4,8 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
-import { state } from "../../src/archview/ui/state.js";
-import { bindButtons, bindMenus, notes, stats } from "../../src/archview/ui/toolbar.js";
+import { state } from "../../src/archkeep/ui/state.js";
+import { bindButtons, bindMenus, notes, stats } from "../../src/archkeep/ui/toolbar.js";
 import { edge } from "./support.mjs";
 
 let page, saved, media;
@@ -67,8 +67,8 @@ test("the button and the checkbox change one option, stay in step, and it is kep
 
   page["show-lines"].onclick();
   assert.deepEqual([state.options.everyLine, page["opt-lines"].checked, page["show-lines"].textContent], [true, true, "showing all"]);
-  assert.equal(saved["archview.options"].everyLine, true);
-  assert.equal(saved["archview.options"].legend, true, "what a narrow start overrode is kept");
+  assert.equal(saved["archkeep.options"].everyLine, true);
+  assert.equal(saved["archkeep.options"].legend, true, "what a narrow start overrode is kept");
 
   page["show-lines"].onclick();
   assert.deepEqual([state.options.everyLine, page["opt-lines"].checked, page["show-lines"].textContent], [false, false, "2 hidden"]);
@@ -77,7 +77,7 @@ test("the button and the checkbox change one option, stay in step, and it is kep
   assert.deepEqual([state.options.everyLine, page["show-lines"].textContent], [true, "showing all"]);
   pick(false);
   assert.deepEqual([state.options.everyLine, page["show-lines"].textContent], [false, "2 hidden"]);
-  assert.equal(saved["archview.options"].everyLine, false);
+  assert.equal(saved["archkeep.options"].everyLine, false);
 });
 
 test("the header's button says what a click on it would do, in each state", () => {
@@ -110,7 +110,7 @@ test("the strip's button, the header's and the checkbox stay in step", () => {
   const [all, hidden] = [["Showing all 40 dependencies", "Hide 2", "showing all", true, true], ["2 of 40 dependencies hidden", "Show all", "2 hidden", false, false]];
   page["strip-switch"].onclick();
   assert.deepEqual(said(), all);
-  assert.equal(saved["archview.options"].everyLine, true);
+  assert.equal(saved["archkeep.options"].everyLine, true);
   page["strip-switch"].onclick();
   assert.deepEqual(said(), hidden);
   page["show-lines"].onclick();

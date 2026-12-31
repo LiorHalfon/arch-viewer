@@ -2,8 +2,8 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
-import { openAbout } from "../../src/archview/ui/report.js";
-import { state } from "../../src/archview/ui/state.js";
+import { openAbout } from "../../src/archkeep/ui/report.js";
+import { state } from "../../src/archkeep/ui/state.js";
 
 let page;
 

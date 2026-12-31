@@ -10,10 +10,10 @@ import { createRequire } from "node:module";
 
 import { JSDOM } from "jsdom";
 
-import { snapshotKey } from "../../src/archview/ui/snapshot.js";
+import { snapshotKey } from "../../src/archkeep/ui/snapshot.js";
 
 const require = createRequire(import.meta.url);
-const UI = new URL("../../src/archview/ui/", import.meta.url);
+const UI = new URL("../../src/archkeep/ui/", import.meta.url);
 const GOLDEN = new URL("../golden/shop-answers.json", import.meta.url);
 
 export const shopAnswers = () => JSON.parse(fs.readFileSync(GOLDEN, "utf8"));
@@ -74,11 +74,11 @@ function standIns(window, { narrow }) {
 // Starts the viewer and waits for its first view. `answers` are the server's, `hash` the
 // link it was opened with, `narrow` a phone's width, `options` what localStorage held,
 // `snapshot` the note of a static site, which then answers instead of the server.
-export async function openViewer({ answers = shopAnswers(), hash = "", narrow = false, options = null, snapshot = null, hljs = null } = {}) {
+export async function openViewer({ answers = shopAnswers(), hash = "", narrow = false, options = null, optionsKey = "archkeep.options", snapshot = null, hljs = null } = {}) {
   const html = fs.readFileSync(new URL("index.html", UI), "utf8").replace(/<script .*<\/script>/g, "");
-  const meta = snapshot === null ? "" : '<meta name="archview-snapshot" content="snapshot.json">';
+  const meta = snapshot === null ? "" : '<meta name="archkeep-snapshot" content="snapshot.json">';
   const { window } = new JSDOM(html.replace("</head>", `${meta}</head>`), { url: `http://localhost/${hash}`, pretendToBeVisual: true });
-  if (options) window.localStorage.setItem("archview.options", typeof options === "string" ? options : JSON.stringify(options));
+  if (options) window.localStorage.setItem(optionsKey, typeof options === "string" ? options : JSON.stringify(options));
   const requests = [];
   const fake = standIns(window, { narrow });
   const served = snapshot === null ? answers : { "snapshot.json": snapshot };
@@ -86,7 +86,7 @@ export async function openViewer({ answers = shopAnswers(), hash = "", narrow = 
     window, document: window.document, location: window.location, navigator: window.navigator, localStorage: window.localStorage,
     addEventListener: window.addEventListener.bind(window), getComputedStyle: window.getComputedStyle.bind(window),
     matchMedia: fake.matchMedia, ResizeObserver: fake.ResizeObserver, CSS: fake.CSS,
-    Viz: require("../../src/archview/ui/vendor/viz-global.js"), fetch: server(served, requests),
+    Viz: require("../../src/archkeep/ui/vendor/viz-global.js"), fetch: server(served, requests),
   };
   if (hljs) { globals.hljs = hljs; window.hljs = hljs; }
   for (const [name, value] of Object.entries(globals)) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
@@ -99,8 +99,8 @@ export async function openViewer({ answers = shopAnswers(), hash = "", narrow = 
   const size = (id, w, h) => Object.defineProperties($(id), { clientWidth: { value: w, configurable: true }, clientHeight: { value: h, configurable: true } });
   size("stage", 1000, 700);
   size("main", 1400, 700);
-  const { state } = await import("../../src/archview/ui/state.js");
-  await import("../../src/archview/ui/app.js");
+  const { state } = await import("../../src/archkeep/ui/state.js");
+  await import("../../src/archkeep/ui/app.js");
   await until(() => state.view || /Could not start|no answer/.test($("graph").textContent), "the first view");
   await tick();
 

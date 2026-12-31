@@ -1,4 +1,4 @@
-"""Pointing archview at a package's own folder, or one inside it (ADR 0034)."""
+"""Pointing archkeep at a package's own folder, or one inside it (ADR 0034)."""
 
 from __future__ import annotations
 
@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from archview.cli import main
-from archview.project import ProjectError, open_project
-from archview.server.state import ViewerState
+from archkeep.cli import main
+from archkeep.project import ProjectError, open_project
+from archkeep.server.state import ViewerState
 
-RULES = '[archview]\npackage = "{}"\n[archview.allowed]\n'
+RULES = '[archkeep]\npackage = "{}"\n[archkeep.allowed]\n'
 
 
 def write(root: Path, files: dict[str, str]) -> Path:
@@ -121,7 +121,7 @@ def test_graph_shows_the_folder_and_says_so(flat, capsys):
     assert code == 0
     assert out.startswith("shop.orders  2 children, 1 edge")
     assert err == (
-        "archview: this folder is shop.orders, inside the package shop: all of shop is read "
+        "archkeep: this folder is shop.orders, inside the package shop: all of shop is read "
         "and shop.orders is shown; --root shop shows the rest\n"
     )
 
@@ -137,7 +137,7 @@ def test_a_root_wins_over_the_folder(flat, capsys):
 
     assert out.startswith("shop  3 children")
     assert err == (
-        "archview: this folder is shop.orders, inside the package shop: all of shop is read\n"
+        "archkeep: this folder is shop.orders, inside the package shop: all of shop is read\n"
     )
 
 
@@ -195,7 +195,7 @@ def test_the_viewer_watches_when_asked_and_moves_off_a_port_in_use(flat, capsys,
 
 
 def test_a_package_folder_is_checked_by_its_projects_rules(src, capsys):
-    (src / "archview.toml").write_text(RULES.format("shop") + "app = []\norders = []\nusers = []\n")
+    (src / "archkeep.toml").write_text(RULES.format("shop") + "app = []\norders = []\nusers = []\n")
 
     for folder in ("", "src/shop", "src/shop/orders"):
         code, out, _ = run(capsys, "check", src / folder)
@@ -208,15 +208,15 @@ def test_init_writes_where_check_reads(src, capsys):
     """Not into the package folder, where `check .` at the repo would not find it."""
     code, out, _ = run(capsys, "init", src / "src" / "shop")
 
-    assert (code, out) == (0, f"wrote {src / 'archview.toml'}\n")
+    assert (code, out) == (0, f"wrote {src / 'archkeep.toml'}\n")
     assert run(capsys, "check", src / "src" / "shop")[0] == 0
     assert run(capsys, "check", src)[0] == 0
 
 
 def test_a_neighbours_rules_are_not_applied(flat, capsys):
-    """`archview.toml` beside `tests/` rules `shop`, not the tests."""
+    """`archkeep.toml` beside `tests/` rules `shop`, not the tests."""
     write(flat, {"tests/__init__.py": "", "tests/test_a.py": ""})
-    rules = flat / "archview.toml"
+    rules = flat / "archkeep.toml"
     rules.write_text(RULES.format("shop") + "app = []\norders = []\nusers = []\n")
 
     assert open_project(flat / "tests").config_path is None
@@ -225,17 +225,17 @@ def test_a_neighbours_rules_are_not_applied(flat, capsys):
 
         assert code == 2
         assert err == (
-            f"archview: the rules in {rules} are not about tests; "
+            f"archkeep: the rules in {rules} are not about tests; "
             "keep its own in another file, named with --config\n"
         )
 
 
 def test_a_nested_rules_file_does_not_make_its_folder_a_project(flat, capsys):
-    (flat / "archview.toml").write_text(
+    (flat / "archkeep.toml").write_text(
         RULES.format("shop") + 'app = ["orders"]\norders = ["users"]\nusers = []\n'
     )
-    nested = flat / "shop" / "orders" / "archview.toml"
-    nested.write_text("[archview.allowed]\ncart = []\npay = []\n")
+    nested = flat / "shop" / "orders" / "archkeep.toml"
+    nested.write_text("[archkeep.allowed]\ncart = []\npay = []\n")
 
     code, out, _ = run(capsys, "check", flat / "shop" / "orders")
 
@@ -246,14 +246,14 @@ def test_a_nested_rules_file_does_not_make_its_folder_a_project(flat, capsys):
 def test_a_workspace_member_can_be_a_package_folder(flat, capsys, monkeypatch):
     """The workspace's own rules file sits beside it, and is not the member's."""
     monkeypatch.setattr("uvicorn.run", lambda *args, **options: None)
-    (flat / "archview.toml").write_text('[archview.workspace]\npackages = ["shop"]\n')
+    (flat / "archkeep.toml").write_text('[archkeep.workspace]\npackages = ["shop"]\n')
 
     _, drawn, _ = run(capsys, "graph", flat, "--package", "shop")
     code, served, err = run(capsys, "serve", flat, "--package", "shop", "--no-open")
 
     assert drawn.startswith("shop  3 children")
     assert (code, err) == (0, "")
-    assert served.startswith("archview: shop (")
+    assert served.startswith("archkeep: shop (")
 
 
 # ---------- a project folder that happens to have an `__init__.py` ----------
@@ -271,7 +271,7 @@ def test_a_project_folder_with_a_stray_init_still_finds_its_package(tmp_path):
 
 
 def test_rules_in_a_folder_with_a_stray_init_still_hold(tmp_path):
-    repo = stray(tmp_path / "repo", **{"archview.toml": RULES.format("app") + "a = []\nb = []\n"})
+    repo = stray(tmp_path / "repo", **{"archkeep.toml": RULES.format("app") + "a = []\nb = []\n"})
 
     assert (open_project(repo).repo, open_project(repo).package) == (repo, "app")
 
@@ -298,7 +298,7 @@ def test_a_project_folder_that_is_the_package_is_read(tmp_path, capsys):
         ("my-node.a", "a.py"),
         ("my-node.b", "b.py"),
     ]
-    assert run(capsys, "init", repo)[:2] == (0, f"wrote {repo / 'archview.toml'}\n")
+    assert run(capsys, "init", repo)[:2] == (0, f"wrote {repo / 'archkeep.toml'}\n")
     assert run(capsys, "check", repo)[0] == 0
 
 
@@ -344,7 +344,7 @@ def test_code_that_stops_the_analysis_is_one_sentence_and_exit_2(
     code, out, err = run(capsys, command, flat, *(["--no-open"] if command == "serve" else []))
 
     assert (code, out) == (2, "")
-    assert err == "archview: the imports of shop could not be read: ValueError: boom\n"
+    assert err == "archkeep: the imports of shop could not be read: ValueError: boom\n"
 
 
 def test_a_package_of_one_file_says_there_is_nothing_to_draw(tmp_path, capsys):
@@ -353,4 +353,4 @@ def test_a_package_of_one_file_says_there_is_nothing_to_draw(tmp_path, capsys):
     code, _, err = run(capsys, "graph", tmp_path)
 
     assert code == 2
-    assert err == "archview: one is a single file, so there is nothing inside it to draw\n"
+    assert err == "archkeep: one is a single file, so there is nothing inside it to draw\n"

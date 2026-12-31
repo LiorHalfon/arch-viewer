@@ -88,7 +88,7 @@ test("files that arrive after the reader moved on are not shown", async () => {
 });
 
 test("the button and the key t hide and show the drawer, and the browser remembers", async () => {
-  const saved = () => JSON.parse(page.window.localStorage.getItem("archview.options")).tree;
+  const saved = () => JSON.parse(page.window.localStorage.getItem("archkeep.options")).tree;
   page.click("#tree-toggle");
   assert.equal(page.$("tree").hidden, true);
   assert.equal(page.$("tree-toggle").getAttribute("aria-expanded"), "false");

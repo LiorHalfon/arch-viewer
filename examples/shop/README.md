@@ -1,12 +1,12 @@
 # shop
 
-A small online shop's backend to try archview on. Customers order through a FastAPI
+A small online shop's backend to try archkeep on. Customers order through a FastAPI
 API, the business rules price each order and take the payment, and a monthly report
 says how sales went.
 
 ```bash
-archview examples/shop          # the viewer
-archview check examples/shop    # fails, on purpose
+archkeep examples/shop          # the viewer
+archkeep check examples/shop    # fails, on purpose
 ```
 
 Each top-level component has one job:

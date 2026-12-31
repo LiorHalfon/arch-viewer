@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cardHtml, lineCardHtml } from "../../../src/archview/ui/html-builders/card.js";
+import { cardHtml, lineCardHtml } from "../../../src/archkeep/ui/html-builders/card.js";
 import { sampleView } from "../support.mjs";
 
 const short = (id) => id.split(".").pop();
@@ -18,13 +18,13 @@ test("a line's card names the two boxes and its imports", () => {
 
 test("a broken line's card names each rule it breaks and why that matters (ADR 0031)", () => {
   const rules = [
-    { rule: "archview.allowed.boxing", reason: "Boxing gets the pizza from the oven." },
-    { rule: "archview.forbidden", reason: null },
+    { rule: "archkeep.allowed.boxing", reason: "Boxing gets the pizza from the oven." },
+    { rule: "archkeep.forbidden", reason: null },
   ];
   const html = lineCardHtml(edge({ violation: true, rules }), short);
   assert.match(html, /1 import · breaks a rule/);
-  assert.match(html, /<div class="rule">\[archview\.allowed\.boxing\]<\/div><div class="why">Boxing gets the pizza from the oven\.<\/div>/);
-  assert.match(html, /<div class="rule">\[archview\.forbidden\]<\/div>(?!<div class="why">)/);
+  assert.match(html, /<div class="rule">\[archkeep\.allowed\.boxing\]<\/div><div class="why">Boxing gets the pizza from the oven\.<\/div>/);
+  assert.match(html, /<div class="rule">\[archkeep\.forbidden\]<\/div>(?!<div class="why">)/);
 });
 
 test("a reason is text, never markup", () => {
@@ -45,11 +45,11 @@ test("a why of several lines keeps its line breaks in the card", () => {
   assert.ok(html.includes(`<div class="why">${reason}</div>`));
 });
 
-const leads = { rule: "archview.forbidden", reason: null, from: "api", to: "db", chain: ["shop.api.routes", "shop.billing.invoice", "shop.db.session"] };
+const leads = { rule: "archkeep.forbidden", reason: null, from: "api", to: "db", chain: ["shop.api.routes", "shop.billing.invoice", "shop.db.session"] };
 
 test("a line that starts a chain to a forbidden place says where it leads (ADR 0035)", () => {
   const html = lineCardHtml(edge({ violation: true, rules: [leads] }), short);
-  assert.ok(html.includes('<div class="rule">[archview.forbidden]</div><div class="chain">api leads to db: routes → invoice → session</div>'));
+  assert.ok(html.includes('<div class="rule">[archkeep.forbidden]</div><div class="chain">api leads to db: routes → invoice → session</div>'));
 });
 
 test("a line's card says what kind of import it is, under its ids when no names are given", () => {

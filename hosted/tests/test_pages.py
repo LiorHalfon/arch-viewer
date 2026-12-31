@@ -9,19 +9,19 @@ from urllib.parse import unquote
 
 import pytest
 
-from archview_hosted import pages
-from archview_hosted.bake import MAX_MAP
-from archview_hosted.github import MAX_ARCHIVE
-from archview_hosted.names import Ask, Repo
-from archview_hosted.outcomes import NoMap
-from archview_hosted.pages import HomeRepo, Pages, read_home
-from archview_hosted.store import Saved
-from archview_hosted.unpack import DEFAULT_LIMITS
+from archkeep_hosted import pages
+from archkeep_hosted.bake import MAX_MAP
+from archkeep_hosted.github import MAX_ARCHIVE
+from archkeep_hosted.names import Ask, Repo
+from archkeep_hosted.outcomes import NoMap
+from archkeep_hosted.pages import HomeRepo, Pages, read_home
+from archkeep_hosted.store import FORMAT, Saved
+from archkeep_hosted.unpack import DEFAULT_LIMITS
 
 ADDRESS = "https://maps.example"
 REPO = Repo("encode", "uvicorn")
 SITE = Path(pages.__file__).parent / "site"
-ISSUES = "https://github.com/LiorHalfon/arch-viewer/issues/new"
+ISSUES = "https://github.com/LiorHalfon/archkeep/issues/new"
 
 
 def make() -> Pages:
@@ -33,8 +33,8 @@ def saved(**changes: object) -> Saved:
         "repo": Repo("fastapi", "fastapi"),
         "package": "fastapi",
         "commit": "3f2c1ab" + "0" * 33,
-        "archview": "0.9",
-        "format": 1,
+        "archkeep": "0.9",
+        "format": FORMAT,
         "made": 1000.0,
         "checked": 2000.0,
         "boxes": 27,
@@ -122,7 +122,7 @@ def test_home_uses_both_themes_and_the_shared_stylesheet() -> None:
 def test_waiting_names_the_repo_and_works_without_scripts() -> None:
     text = make().waiting(Ask(REPO, "uvicorn"))
     assert "Reading the imports of encode/uvicorn" in text
-    assert "archview reads the code. It never runs it." in text
+    assert "archkeep reads the code. It never runs it." in text
     for step in ("Found the repo", "Downloaded", "Drawing"):
         assert step in text
     assert "<noscript>" in text
@@ -151,7 +151,7 @@ def test_viewer_title_and_sharing_tags() -> None:
     text = make().viewer(saved())
     assert "<title>fastapi/fastapi: 27 parts, 69 dependencies</title>" in text
     assert meta(text, "description") == (
-        "Architecture map of fastapi/fastapi, drawn from its imports by archview."
+        "Architecture map of fastapi/fastapi, drawn from its imports by archkeep."
     )
     assert meta(text, "og:title") == "fastapi/fastapi: 27 parts, 69 dependencies"
     assert meta(text, "og:url") == f"{ADDRESS}/fastapi/fastapi"
@@ -162,14 +162,14 @@ def test_viewer_title_and_sharing_tags() -> None:
 
 def test_viewer_points_at_the_map_and_loads_the_site_script() -> None:
     text = make().viewer(saved(package="libs/core"))
-    assert meta(text, "archview-snapshot") == "/-/map/fastapi/fastapi?package=libs/core"
+    assert meta(text, "archkeep-snapshot") == "/-/map/fastapi/fastapi?package=libs/core"
     assert 'src="/-/site/site.js"' in text and 'type="module"' in text
     assert "/-/site/site.css" in hrefs(text)
     assert '"/-/ui/' in text
 
 
 def test_viewer_carries_the_facts_for_site_js() -> None:
-    value = meta(make().viewer(saved()), "archview-hosted")
+    value = meta(make().viewer(saved()), "archkeep-hosted")
     assert value is not None
     assert json.loads(value) == {
         "repo": "fastapi/fastapi",
@@ -196,11 +196,11 @@ def test_viewer_escapes_everything_from_outside() -> None:
 # --- no map ---
 
 SENTENCES = [
-    (NoMap("not_found"), "GitHub has no public repo called encode/uvicorn.", "uvx arch-viewer ."),
+    (NoMap("not_found"), "GitHub has no public repo called encode/uvicorn.", "uvx archkeep ."),
     (
         NoMap("typescript"),
-        "TypeScript works in archview today, but not here yet.",
-        "uvx arch-viewer .",
+        "TypeScript works in archkeep today, but not here yet.",
+        "uvx archkeep .",
     ),
     (
         NoMap("no_package"),
@@ -209,7 +209,7 @@ SENTENCES = [
     ),
     (
         NoMap("failed", commit="abc123"),
-        "archview could not read this repo.",
+        "archkeep could not read this repo.",
         f"{ISSUES}?template=bug.yml",
     ),
     (
@@ -264,7 +264,7 @@ def test_single_file_without_other_packages_has_no_list() -> None:
 
 def test_another_language_offers_to_ask_for_it() -> None:
     text = make().no_map(REPO, NoMap("language", language="Go"))
-    assert "archview reads Python and TypeScript, and this repo is mostly Go." in text
+    assert "archkeep reads Python and TypeScript, and this repo is mostly Go." in text
     link = next(h for h in hrefs(text) if h.startswith(ISSUES))
     assert "template=idea.yml" in link
     assert "title=" in link and "problem=" in link and "Ask for Go" in text
@@ -300,7 +300,7 @@ def test_too_large_names_the_limit_gone_over() -> None:
     for limit, words in expected.items():
         text = make().no_map(REPO, NoMap("too_large", limit=limit))  # type: ignore[arg-type]
         assert f"This repo is over the limit for the hosted viewer ({words})." in text
-        assert "uvx arch-viewer ." in text
+        assert "uvx archkeep ." in text
 
 
 def test_too_large_without_a_limit_has_no_parenthesis() -> None:
@@ -351,7 +351,7 @@ def test_no_map_page_is_a_whole_page() -> None:
 
 def test_about_gives_the_badge_and_a_feedback_link() -> None:
     text = make().about(REPO)
-    badge = f"[![archview map]({ADDRESS}/-/site/badge.svg)]({ADDRESS}/encode/uvicorn)"
+    badge = f"[![archkeep map]({ADDRESS}/-/site/badge.svg)]({ADDRESS}/encode/uvicorn)"
     assert html.escape(badge) in text
     assert any(h.startswith(ISSUES) for h in hrefs(text))
     parse(text)
@@ -375,7 +375,7 @@ def test_read_home_refuses_a_name_that_is_not_a_repo(monkeypatch: pytest.MonkeyP
 
 def test_the_badge_is_a_static_image() -> None:
     text = (SITE / "badge.svg").read_text()
-    assert text.startswith("<svg") and "archview" in text and "map" in text
+    assert text.startswith("<svg") and "archkeep" in text and "map" in text
     assert "<script" not in text and "http" not in text.replace("http://www.w3.org/2000/svg", "")
 
 
@@ -405,7 +405,7 @@ def test_every_site_file_ships_in_the_wheel(tmp_path: Path) -> None:
     wheel = next(tmp_path.glob("*.whl"))
     names = zipfile.ZipFile(wheel).namelist()
     for name in ("site.css", "badge.svg", "preview.png", "home.json"):
-        assert f"archview_hosted/site/{name}" in names
+        assert f"archkeep_hosted/site/{name}" in names
 
 
 def _contrast(foreground: str, background: str) -> float:
@@ -419,7 +419,7 @@ def _contrast(foreground: str, background: str) -> float:
 
 
 def test_a_button_is_readable_in_both_themes() -> None:
-    css = (Path(__file__).parent.parent / "src/archview_hosted/site/site.css").read_text()
+    css = (Path(__file__).parent.parent / "src/archkeep_hosted/site/site.css").read_text()
     light, dark = css.split("@media (prefers-color-scheme: dark)")
     for theme in (light, dark.split("}")[0]):
         accent = re.search(r"--accent: (#\w+);", theme)

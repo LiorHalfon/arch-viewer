@@ -1,4 +1,4 @@
-// `archview serve --watch`: the viewer asks every two seconds whether the source changed.
+// `archkeep serve --watch`: the viewer asks every two seconds whether the source changed.
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 

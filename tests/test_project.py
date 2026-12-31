@@ -8,22 +8,22 @@ from pathlib import Path
 
 import pytest
 
-from archview.project import (
+from archkeep.project import (
     nested_scopes,
     open_project,
     package_dir,
     project_report,
     scope_dir,
 )
-from archview.rules.baseline import BASELINE_FILE, baseline_of
-from archview.rules.config import ConfigError
-from archview.rules.report import Notice
+from archkeep.rules.baseline import BASELINE_FILE, baseline_of
+from archkeep.rules.config import ConfigError
+from archkeep.rules.report import Notice
 from tests.typescript_support import TS_SAMPLE, requires_typescript
 
 NESTED = Path(__file__).parent / "fixtures" / "nested"
 ORPHAN = (
-    "shop/services/assets/archview.toml is not checked: shop.services.assets is not a "
-    "package archview analyses (excluded, or not a package)"
+    "shop/services/assets/archkeep.toml is not checked: shop.services.assets is not a "
+    "package archkeep analyses (excluded, or not a package)"
 )
 
 
@@ -36,8 +36,8 @@ def test_a_source_root_that_contributes_nothing_says_so(tmp_path):
     (tmp_path / "src" / "pkg" / "a.py").write_text("x = 1\n")
     (tmp_path / "tests" / "__init__.py").write_text("")
     (tmp_path / "tests" / "test_a.py").write_text("from pkg import a\n")
-    (tmp_path / "archview.toml").write_text(
-        '[archview]\npackage = "pkg"\nsource_roots = ["src", "tests"]\n[archview.allowed]\na = []\n'
+    (tmp_path / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "pkg"\nsource_roots = ["src", "tests"]\n[archkeep.allowed]\na = []\n'
     )
     report = project_report(open_project(tmp_path))
     note = next(w for w in report.warnings if w.kind == "empty_source_root")
@@ -48,8 +48,8 @@ def test_a_source_root_that_contributes_modules_is_quiet(tmp_path):
     (tmp_path / "src" / "pkg").mkdir(parents=True)
     (tmp_path / "src" / "pkg" / "__init__.py").write_text("")
     (tmp_path / "src" / "pkg" / "a.py").write_text("x = 1\n")
-    (tmp_path / "archview.toml").write_text(
-        '[archview]\npackage = "pkg"\nsource_roots = ["src"]\n[archview.allowed]\na = []\n'
+    (tmp_path / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "pkg"\nsource_roots = ["src"]\n[archkeep.allowed]\na = []\n'
     )
     report = project_report(open_project(tmp_path))
     assert [w for w in report.warnings if w.kind == "empty_source_root"] == []
@@ -62,8 +62,8 @@ def test_a_dot_source_root_is_not_a_false_positive(tmp_path):
     (tmp_path / "pkg").mkdir()
     (tmp_path / "pkg" / "__init__.py").write_text("")
     (tmp_path / "pkg" / "a.py").write_text("x = 1\n")
-    (tmp_path / "archview.toml").write_text(
-        '[archview]\npackage = "pkg"\nsource_roots = ["."]\n[archview.allowed]\na = []\n'
+    (tmp_path / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "pkg"\nsource_roots = ["."]\n[archkeep.allowed]\na = []\n'
     )
     report = project_report(open_project(tmp_path))
     assert [w for w in report.warnings if w.kind == "empty_source_root"] == []
@@ -76,8 +76,8 @@ def test_a_root_that_never_wins_says_so_even_alongside_one_that_does(tmp_path):
     (tmp_path / "src" / "pkg").mkdir(parents=True)
     (tmp_path / "src" / "pkg" / "__init__.py").write_text("")
     (tmp_path / "src" / "pkg" / "a.py").write_text("x = 1\n")
-    (tmp_path / "archview.toml").write_text(
-        '[archview]\npackage = "pkg"\nsource_roots = [".", "src"]\n[archview.allowed]\na = []\n'
+    (tmp_path / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "pkg"\nsource_roots = [".", "src"]\n[archkeep.allowed]\na = []\n'
     )
     report = project_report(open_project(tmp_path))
     notes = [w.message for w in report.warnings if w.kind == "empty_source_root"]
@@ -99,8 +99,8 @@ def test_a_root_holding_a_sibling_package_is_quiet(tmp_path):
     (tmp_path / "plugins" / "b").mkdir(parents=True)
     (tmp_path / "plugins" / "b" / "__init__.py").write_text("")
     (tmp_path / "plugins" / "b" / "m.py").write_text("x = 1\n")
-    (tmp_path / "archview.toml").write_text(
-        '[archview]\npackage = "a"\nsource_roots = ["src", "plugins"]\n[archview.allowed]\nm = []\n'
+    (tmp_path / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "a"\nsource_roots = ["src", "plugins"]\n[archkeep.allowed]\nm = []\n'
     )
     report = project_report(open_project(tmp_path))
     assert [w for w in report.warnings if w.kind == "empty_source_root"] == []
@@ -112,8 +112,8 @@ def test_a_trailing_dot_slash_root_is_silent(tmp_path):
     (tmp_path / "pkg").mkdir()
     (tmp_path / "pkg" / "__init__.py").write_text("")
     (tmp_path / "pkg" / "a.py").write_text("x = 1\n")
-    (tmp_path / "archview.toml").write_text(
-        '[archview]\npackage = "pkg"\nsource_roots = ["./"]\n[archview.allowed]\na = []\n'
+    (tmp_path / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "pkg"\nsource_roots = ["./"]\n[archkeep.allowed]\na = []\n'
     )
     report = project_report(open_project(tmp_path))
     assert [w for w in report.warnings if w.kind == "empty_source_root"] == []
@@ -124,8 +124,8 @@ def test_a_trailing_slash_root_is_silent(tmp_path):
     (tmp_path / "src" / "pkg").mkdir(parents=True)
     (tmp_path / "src" / "pkg" / "__init__.py").write_text("")
     (tmp_path / "src" / "pkg" / "a.py").write_text("x = 1\n")
-    (tmp_path / "archview.toml").write_text(
-        '[archview]\npackage = "pkg"\nsource_roots = ["src/"]\n[archview.allowed]\na = []\n'
+    (tmp_path / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "pkg"\nsource_roots = ["src/"]\n[archkeep.allowed]\na = []\n'
     )
     report = project_report(open_project(tmp_path))
     assert [w for w in report.warnings if w.kind == "empty_source_root"] == []
@@ -148,8 +148,8 @@ def test_a_typescript_source_root_that_matches_nothing_says_so(tmp_path):
     any file - `_below` just filters, so a typo'd single root still lets it succeed,
     with an almost-empty model, unless something else says so (issue #10)."""
     _ts_project(tmp_path)
-    (tmp_path / "archview.toml").write_text(
-        '[archview]\npackage = "proj"\nsource_roots = ["lib"]\n'
+    (tmp_path / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "proj"\nsource_roots = ["lib"]\n'
     )
     report = project_report(open_project(tmp_path))
     note = next(w for w in report.warnings if w.kind == "empty_source_root")
@@ -159,8 +159,8 @@ def test_a_typescript_source_root_that_matches_nothing_says_so(tmp_path):
 @requires_typescript
 def test_a_typescript_source_root_that_matches_is_quiet(tmp_path):
     _ts_project(tmp_path)
-    (tmp_path / "archview.toml").write_text(
-        '[archview]\npackage = "proj"\nsource_roots = ["src"]\n'
+    (tmp_path / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "proj"\nsource_roots = ["src"]\n'
     )
     report = project_report(open_project(tmp_path))
     assert [w for w in report.warnings if w.kind == "empty_source_root"] == []
@@ -174,9 +174,9 @@ def _repo(tmp_path, roots: str) -> Path:
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "__init__.py").write_text("")
     (tmp_path / "tests" / "test_api.py").write_text("from pkg import api\n")
-    (tmp_path / "archview.toml").write_text(
-        f'[archview]\npackage = "pkg"\nsource_roots = {roots}\n'
-        '[archview.allowed]\napi = []\ntests = ["api"]\n'
+    (tmp_path / "archkeep.toml").write_text(
+        f'[archkeep]\npackage = "pkg"\nsource_roots = {roots}\n'
+        '[archkeep.allowed]\napi = []\ntests = ["api"]\n'
     )
     return tmp_path
 
@@ -191,9 +191,9 @@ def test_a_package_under_another_root_becomes_a_component(tmp_path):
 
 def test_a_rule_reaches_test_code(tmp_path):
     root = _repo(tmp_path, '["src", "."]')
-    (root / "archview.toml").write_text(
-        '[archview]\npackage = "pkg"\nsource_roots = ["src", "."]\n'
-        "[archview.allowed]\napi = []\ntests = []\n"
+    (root / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "pkg"\nsource_roots = ["src", "."]\n'
+        "[archkeep.allowed]\napi = []\ntests = []\n"
     )
     report = project_report(open_project(root))
     assert [(p.kind, p.components) for p in report.problems if p.fails] == [
@@ -241,8 +241,8 @@ def test_a_zero_config_sibling_package_is_not_graphed_as_internal(tmp_path):
     (tmp_path / "src" / "b").mkdir(parents=True)
     (tmp_path / "src" / "b" / "__init__.py").write_text("")
     (tmp_path / "src" / "b" / "y.py").write_text("z = 1\n")
-    (tmp_path / "archview.toml").write_text(
-        '[archview]\npackage = "a"\n[archview.allowed]\nx = []\n'
+    (tmp_path / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "a"\n[archkeep.allowed]\nx = []\n'
     )
     report = project_report(open_project(tmp_path))
     assert report.components == ("x",)
@@ -263,7 +263,7 @@ def _unchecked(report) -> list[str]:
 def test_a_nested_rules_file_checks_the_children_of_its_package(tmp_path):
     report = project_report(open_project(_nested(tmp_path)))
 
-    assert [shown for shown, _ in report.scopes] == ["shop/services/archview.toml"]
+    assert [shown for shown, _ in report.scopes] == ["shop/services/archkeep.toml"]
     scope = report.scopes[0][1]
     assert scope.project == "shop.services"
     assert [(p.kind, p.components) for p in scope.problems] == [("not_allowed", ("print", "users"))]
@@ -285,8 +285,8 @@ def test_a_scope_maps_to_its_directory_and_back(tmp_path):
     assert [(s.id, s.rules, s.shown) for s in scopes] == [
         (
             "shop.services",
-            copy / "shop" / "services" / "archview.toml",
-            "shop/services/archview.toml",
+            copy / "shop" / "services" / "archkeep.toml",
+            "shop/services/archkeep.toml",
         )
     ]
     assert scope_dir(project, "shop.services") == package_dir(project) / "services"
@@ -294,12 +294,12 @@ def test_a_scope_maps_to_its_directory_and_back(tmp_path):
 
 def test_a_rules_file_in_the_package_directory_is_not_a_scope(tmp_path):
     copy = _nested(tmp_path)
-    (copy / "shop" / "archview.toml").write_text("[archview.allowed]\napi = []\n")
+    (copy / "shop" / "archkeep.toml").write_text("[archkeep.allowed]\napi = []\n")
 
     report = project_report(open_project(copy))
 
     assert _unchecked(report) == [
-        "shop/archview.toml is not checked: the rules for shop are read from archview.toml",
+        "shop/archkeep.toml is not checked: the rules for shop are read from archkeep.toml",
         ORPHAN,
     ]
 
@@ -308,7 +308,7 @@ def test_an_excluded_package_does_not_check_its_rules_file(tmp_path):
     """The root's `exclude` drops the package from the model, so its rules have nothing
     to check: say so rather than check an empty scope (Review Focus 1)."""
     copy = _nested(tmp_path)
-    rules = copy / "archview.toml"
+    rules = copy / "archkeep.toml"
     rules.write_text(
         rules.read_text().replace(
             'package = "shop"\n', 'package = "shop"\nexclude = ["shop/services/**"]\n'
@@ -319,8 +319,8 @@ def test_an_excluded_package_does_not_check_its_rules_file(tmp_path):
 
     assert report.scopes == ()
     assert _unchecked(report) == [
-        "shop/services/archview.toml is not checked: shop.services is not a package "
-        "archview analyses (excluded, or not a package)",
+        "shop/services/archkeep.toml is not checked: shop.services is not a package "
+        "archkeep analyses (excluded, or not a package)",
         ORPHAN,
     ]
 
@@ -331,15 +331,15 @@ def test_rules_outside_the_repo_are_shown_in_full(tmp_path):
     copy = _nested(tmp_path)
     elsewhere = tmp_path / "elsewhere" / "rules.toml"
     elsewhere.parent.mkdir()
-    (copy / "archview.toml").rename(elsewhere)
-    (copy / "shop" / "archview.toml").write_text("[archview.allowed]\napi = []\n")
+    (copy / "archkeep.toml").rename(elsewhere)
+    (copy / "shop" / "archkeep.toml").write_text("[archkeep.allowed]\napi = []\n")
 
     report = project_report(open_project(copy, config_path=elsewhere))
 
     assert _unchecked(report)[0] == (
-        f"shop/archview.toml is not checked: the rules for shop are read from {elsewhere}"
+        f"shop/archkeep.toml is not checked: the rules for shop are read from {elsewhere}"
     )
-    assert [shown for shown, _ in report.scopes] == ["shop/services/archview.toml"]
+    assert [shown for shown, _ in report.scopes] == ["shop/services/archkeep.toml"]
 
 
 def test_a_scope_applies_the_baseline_next_to_its_rules_file(tmp_path):
@@ -358,8 +358,8 @@ def test_a_scope_applies_the_baseline_next_to_its_rules_file(tmp_path):
 
 def test_a_scope_baseline_that_is_missing_is_a_config_error(tmp_path):
     copy = _nested(tmp_path)
-    rules = copy / "shop" / "services" / "archview.toml"
-    rules.write_text('[archview]\nbaseline = "missing.json"\n' + rules.read_text())
+    rules = copy / "shop" / "services" / "archkeep.toml"
+    rules.write_text('[archkeep]\nbaseline = "missing.json"\n' + rules.read_text())
 
     with pytest.raises(ConfigError, match=r"baseline .*services/missing\.json does not exist"):
         project_report(open_project(copy))
@@ -371,5 +371,5 @@ def test_a_broken_scope_baseline_is_named_by_its_path_in_the_repo(tmp_path, text
     copy = _nested(tmp_path)
     (copy / "shop" / "services" / BASELINE_FILE).write_text(text)
 
-    with pytest.raises(ConfigError, match=r"shop/services/archview-baseline\.json"):
+    with pytest.raises(ConfigError, match=r"shop/services/archkeep-baseline\.json"):
         project_report(open_project(copy))

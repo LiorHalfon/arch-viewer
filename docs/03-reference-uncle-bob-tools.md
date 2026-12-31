@@ -100,7 +100,7 @@ Per component: fan-in (Ca), fan-out (Ce), instability `I = Ce / (Ca + Ce)`, abst
                      :main-opts ["-m" "arch-view.core" "--project-path" "."]}
 ```
 
-Plus a tiny runner namespace so `clj -M:check-dependencies` works from the project root. The Python equivalent is a dev dependency in `pyproject.toml` and two commands: `archview` and `archview check`.
+Plus a tiny runner namespace so `clj -M:check-dependencies` works from the project root. The Python equivalent is a dev dependency in `pyproject.toml` and two commands: `archkeep` and `archkeep check`.
 
 ## 3. The architect role in swarm-forge (what the checker is enforcing *for*)
 
@@ -112,7 +112,7 @@ Plus a tiny runner namespace so `clj -M:check-dependencies` works from the proje
 - Add lightweight automated architecture checks when practical: dependency-direction checks, forbidden-import checks, import-cycle checks, adapter-boundary checks.
 - Review phases: UI/core separation → dependency rule → information hiding/encapsulation → local code quality.
 
-`constitution/articles/engineering.prompt` shows the pattern for the *other* deterministic tools (CRAP, mutation, DRY per language): agents install the latest version from GitHub at startup, run tools one at a time, never substitute home-grown proxies. The Python arch-viewer should be installable and runnable the same way (`uv tool install` / `uvx`), and its checker should be something an agent prompt can simply require to pass.
+`constitution/articles/engineering.prompt` shows the pattern for the *other* deterministic tools (CRAP, mutation, DRY per language): agents install the latest version from GitHub at startup, run tools one at a time, never substitute home-grown proxies. The Python archkeep should be installable and runnable the same way (`uv tool install` / `uvx`), and its checker should be something an agent prompt can simply require to pass.
 
 ## 4. Gaps in Bob's tools that the Python version can improve on
 

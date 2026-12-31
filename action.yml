@@ -1,11 +1,11 @@
-# `archview check` as one line in a GitHub workflow (ADR 0036):
+# `archkeep check` as one line in a GitHub workflow (ADR 0036):
 #
 #   - uses: actions/checkout@v7
-#   - uses: LiorHalfon/arch-viewer@latest
+#   - uses: LiorHalfon/archkeep@latest
 #
-# See docs/06-using-archview-in-a-repo.md.
-name: archview check
-description: Fail the job when an import breaks the dependency rules in archview.toml.
+# See docs/06-using-archkeep-in-a-repo.md.
+name: archkeep check
+description: Fail the job when an import breaks the dependency rules in archkeep.toml.
 author: Lior Halfon
 branding:
   icon: layers
@@ -17,7 +17,7 @@ inputs:
     default: "."
   version:
     description: >-
-      The arch-viewer release to run, such as 0.11.0, or latest. By default it is the
+      The archkeep release to run, such as 0.12.0, or latest. By default it is the
       release the action itself comes from, so one ref pins both.
     default: ""
 
@@ -36,11 +36,11 @@ runs:
       with:
         enable-cache: false
     # The inputs arrive as environment variables, so nothing in them runs as shell.
-    - name: archview check
+    - name: archkeep check
       shell: bash
       env:
         CHECK_PATH: ${{ inputs.path }}
         VERSION: ${{ inputs.version }}
       run: |
         own=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$GITHUB_ACTION_PATH/pyproject.toml")
-        uvx --python '>=3.12' "arch-viewer@${VERSION:-$own}" check "$CHECK_PATH"
+        uvx --python '>=3.12' "archkeep@${VERSION:-$own}" check "$CHECK_PATH"

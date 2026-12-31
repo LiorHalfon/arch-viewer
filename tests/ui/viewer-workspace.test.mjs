@@ -22,7 +22,7 @@ const answers = {
   "tree?package=shop": shop["tree?root=shop"],
   "tree?package=tools": { id: "tools", name: "tools", kind: "package", children: [{ id: "tools.log", name: "log", kind: "module", children: [] }] },
   "source?module=shop.main&package=shop": { module: "shop.main", file: "shop/main.py", abstract: false, text: "", imports: [], warnings: [] },
-  "check?package=shop": report({ scopes: [report({ project: "shop.orders", rules: "orders/archview.toml" })] }),
+  "check?package=shop": report({ scopes: [report({ project: "shop.orders", rules: "orders/archkeep.toml" })] }),
   check: { between: report({ problems: [problem] }), packages: [{ package: "shop", ...report({ problems: [{ ...problem, fails: false }] }) }, { package: "tools", ...report({ scopes: [report({ project: "tools.x", rules: "x.toml", problems: [problem] })] }) }] },
 };
 const page = await openViewer({ answers });

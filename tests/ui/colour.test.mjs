@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { CLASSES, classOf, contrast, fillToken, inkFor, legendRows, LIGHT, roles, schemeFromOptions } from "../../src/archview/ui/colour.js";
-import { drawSvg } from "../../src/archview/ui/draw.js";
+import { CLASSES, classOf, contrast, fillToken, inkFor, legendRows, LIGHT, roles, schemeFromOptions } from "../../src/archkeep/ui/colour.js";
+import { drawSvg } from "../../src/archkeep/ui/draw.js";
 import { sampleView } from "./support.mjs";
 
 const box = (id, fields = {}) => ({ ...sampleView().nodes[0], id, name: id, ...fields });
@@ -63,7 +63,7 @@ test("an old zones option becomes the Zone scheme", () => {
 
 // The light :root block and the dark block of app.css, as {token: value}.
 function cssTokens() {
-  const css = readFileSync(new URL("../../src/archview/ui/app.css", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../../src/archkeep/ui/app.css", import.meta.url), "utf8");
   const block = (start) => {
     const open = css.indexOf("{", css.indexOf(":root", start));
     return Object.fromEntries([...css.slice(open, css.indexOf("}", open)).matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));

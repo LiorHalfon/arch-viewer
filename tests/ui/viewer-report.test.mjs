@@ -231,17 +231,17 @@ const rules = async () => {
   await until(() => /Rules pass|failing problem/.test(page.text("#panel-title")));
 };
 const report = (fields) => ({ project: "shop", ok: true, components: ["a", "b"], problems: [], warnings: [], unused_allowances: [], scopes: [], ...fields });
-const problem = (fields) => ({ kind: "not_allowed", rule: "archview.allowed.a", components: ["a", "b"], count: 1, fails: true, baselined: 0, reason: null, hint: "move it", imports: [], ...fields });
+const problem = (fields) => ({ kind: "not_allowed", rule: "archkeep.allowed.a", components: ["a", "b"], count: 1, fails: true, baselined: 0, reason: null, hint: "move it", imports: [], ...fields });
 const imported = { importer: `${CHECKOUT}.receipt`, imported: `${CHECKOUT}.cart`, file: "receipt.py", line: 3, text: "from cart import Cart", type_checking: false, lazy: false, violation: true };
 
 test("the rules panel lists what check says, under each rules file", async () => {
   await rules();
   assert.equal(page.text("#panel-title h2"), "2 failing problems");
-  assert.equal(page.text("#panel-title .sub"), "archview.toml · 7 components");
+  assert.equal(page.text("#panel-title .sub"), "archkeep.toml · 7 components");
   assert.deepEqual(items("#panel h3.group"), ["shop.orders.checkout"]);
   assert.deepEqual(items("#panel .problem .head"), ["not allowed: receipt → cart", "cycle: discounts → shipping → discounts"]);
   assert.match(page.text("#panel .problem .reason"), /^Why: receipt changes when/);
-  assert.match(page.text("#panel .problem .sub"), /^archview.allowed.receipt · 1 import$/);
+  assert.match(page.text("#panel .problem .sub"), /^archkeep.allowed.receipt · 1 import$/);
 
   page.click("#panel .imports li");
   await until(() => page.find("#panel .source"));
@@ -252,7 +252,7 @@ test("a project without problems says so, with its warnings and unused allowance
   page.answers.check = report({ warnings: [{ message: "b has no rule" }], unused_allowances: [{ from: "a", to: "b" }] });
   await rules();
   assert.equal(page.text("#panel-title h2"), "Rules pass");
-  assert.equal(page.text("#panel-title .sub"), "archview.toml · 2 components");
+  assert.equal(page.text("#panel-title .sub"), "archkeep.toml · 2 components");
   assert.equal(page.text("#panel-body"), "No problems.Allowed but unuseda → bWarningsb has no rule");
 });
 
@@ -264,7 +264,7 @@ test("known problems come after the failing ones, and say why they pass", async 
   ] });
   await rules();
   assert.deepEqual(items("#panel .head"), ["not allowed: a → b", "cycle: a → b → a (reported only)", "not allowed: a → b (known)"]);
-  assert.deepEqual(items("#panel .problem > .sub"), ["archview.allowed.a · 1 import", "archview.allowed.a · 2 edges", "archview.allowed.a · 4 imports · 3 in the baseline"]);
+  assert.deepEqual(items("#panel .problem > .sub"), ["archkeep.allowed.a · 1 import", "archkeep.allowed.a · 2 edges", "archkeep.allowed.a · 4 imports · 3 in the baseline"]);
   assert.equal(page.all("#panel .problem.known").length, 2);
 });
 

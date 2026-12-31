@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from archview.server import state as viewer
-from archview.server.app import create_app
-from archview.server.state import NotFound, ViewerState, source_files
+from archkeep.server import state as viewer
+from archkeep.server.app import create_app
+from archkeep.server.state import NotFound, ViewerState, source_files
 from tests.typescript_support import TS_SAMPLE, requires_typescript
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -104,13 +104,13 @@ def test_a_module_or_unknown_root_is_not_a_view(client):
 
 
 def test_unknown_package_error_names_the_repos_own_table(repo):
-    """A plain (non-workspace) repo whose rules live under `[tool.archview]` must name
-    that table in the "not a package" message, not a hardcoded "archview" (a review
+    """A plain (non-workspace) repo whose rules live under `[tool.archkeep]` must name
+    that table in the "not a package" message, not a hardcoded "archkeep" (a review
     fix)."""
-    (repo / "pyproject.toml").write_text('[tool.archview]\npackage = "sample"\n')
+    (repo / "pyproject.toml").write_text('[tool.archkeep]\npackage = "sample"\n')
     state = ViewerState(repo)
 
-    with pytest.raises(NotFound, match=r"\[tool\.archview\.workspace\]"):
+    with pytest.raises(NotFound, match=r"\[tool\.archkeep\.workspace\]"):
         state.view(package="bogus")
 
 
@@ -200,10 +200,10 @@ def test_reanalyze_picks_up_new_code(client, repo):
 
 
 def rules_with_one_violation(repo):
-    from archview.cli import main
+    from archkeep.cli import main
 
     main(["init", str(repo)])
-    rules = repo / "archview.toml"
+    rules = repo / "archkeep.toml"
     rules.write_text(
         rules.read_text().replace(
             'api = ["domain", "infra", "services"]', 'api = ["domain", "infra"]'
@@ -212,13 +212,13 @@ def rules_with_one_violation(repo):
 
 
 def test_the_view_carries_the_zone_threshold(repo, capsys):
-    from archview.cli import main
+    from archkeep.cli import main
 
     assert client_for(repo).get("/api/view").json()["threshold"] == 0.3
 
     main(["init", str(repo)])
-    rules = repo / "archview.toml"
-    rules.write_text(rules.read_text() + "\n[archview.metrics]\nthreshold = 0.4\n")
+    rules = repo / "archkeep.toml"
+    rules.write_text(rules.read_text() + "\n[archkeep.metrics]\nthreshold = 0.4\n")
 
     assert client_for(repo).get("/api/view").json()["threshold"] == 0.4
     assert client_for(WORKSPACE).get("/api/view").json()["threshold"] == 0.3
@@ -234,15 +234,15 @@ def test_marks_edges_and_imports_that_break_the_rules(repo, capsys):
     broken = [(e["source"], e["target"]) for e in view["edges"] if e["violation"]]
     assert broken == [("sample.api", "sample.services")]
     assert 'class="violation"' in client.get("/api/export", params={"format": "dot"}).text
-    assert (summary["rules"], summary["failing"]) == ("archview.toml", 1)
+    assert (summary["rules"], summary["failing"]) == ("archkeep.toml", 1)
 
 
 def test_shows_a_violating_outside_package_without_externals(repo, capsys):
-    from archview.cli import main
+    from archkeep.cli import main
 
     main(["init", str(repo)])
-    rules = repo / "archview.toml"
-    rules.write_text(rules.read_text() + "\n[archview.externals]\napi = []\n")
+    rules = repo / "archkeep.toml"
+    rules.write_text(rules.read_text() + "\n[archkeep.externals]\napi = []\n")
     client = TestClient(create_app(ViewerState(repo)))
 
     view = client.get("/api/view").json()
@@ -269,7 +269,7 @@ def test_exports_the_view_as_mermaid_or_dot(client):
     mermaid = client.get("/api/export", params={"format": "mermaid"})
     dot = client.get("/api/export", params={"format": "dot", "root": "sample.infra"})
 
-    assert mermaid.text.startswith("%% archview: sample\nflowchart TB")
+    assert mermaid.text.startswith("%% archkeep: sample\nflowchart TB")
     assert dot.text.startswith('digraph "sample.infra"')
     assert client.get("/api/export", params={"format": "png"}).status_code == 404
 
@@ -479,9 +479,9 @@ def test_the_api_checks_the_whole_workspace_and_one_package():
 
 
 def test_the_top_view_marks_a_cross_package_violation(workspace_repo):
-    (workspace_repo / "archview.toml").write_text(
-        '[archview.workspace]\npackages = ["core", "plugin"]\n\n'
-        "[archview.workspace.allowed]\ncore = []\nplugin = []\n"
+    (workspace_repo / "archkeep.toml").write_text(
+        '[archkeep.workspace]\npackages = ["core", "plugin"]\n\n'
+        "[archkeep.workspace.allowed]\ncore = []\nplugin = []\n"
     )
     client = client_for(workspace_repo)
 
@@ -497,11 +497,11 @@ def test_a_workspace_members_violating_outside_package_shows_without_externals(w
     """Mirrors test_shows_a_violating_outside_package_without_externals, but for a
     workspace member: `_view`'s `keep = outside_targets(analysis.report)` must apply
     per package inside a workspace too, not only for a single-project repo."""
-    from archview.cli import main
+    from archkeep.cli import main
 
     main(["init", str(workspace_repo / "plugin")])
-    rules = workspace_repo / "plugin" / "archview.toml"
-    rules.write_text(rules.read_text() + "\n[archview.externals]\nadapter = []\n")
+    rules = workspace_repo / "plugin" / "archkeep.toml"
+    rules.write_text(rules.read_text() + "\n[archkeep.externals]\nadapter = []\n")
     client = client_for(workspace_repo)
 
     view = client.get("/api/view", params={"package": "plugin", "root": "plugin"}).json()
@@ -558,7 +558,7 @@ def test_watch_notices_a_nested_rules_file_appearing(nested_repo):
     state = ViewerState(nested_repo)
     before = state._signature()
 
-    (nested_repo / "shop" / "api" / "archview.toml").write_text("[archview]\n")
+    (nested_repo / "shop" / "api" / "archkeep.toml").write_text("[archkeep]\n")
 
     assert state._signature() != before
 
@@ -576,9 +576,9 @@ def test_watch_skips_a_dangling_symlink(nested_repo):
 
 
 def test_watch_notices_a_broken_nested_rules_file_being_fixed(nested_repo):
-    rules = nested_repo / "shop" / "services" / "archview.toml"
+    rules = nested_repo / "shop" / "services" / "archkeep.toml"
     good = rules.read_text()
-    rules.write_text("[archview\n")
+    rules.write_text("[archkeep\n")
     state = ViewerState(nested_repo)
     before = state._signature()
 
@@ -592,9 +592,9 @@ def test_watch_notices_a_broken_nested_rules_file_being_fixed(nested_repo):
 
 def test_a_broken_line_names_its_rule_and_reason(repo, capsys):
     rules_with_one_violation(repo)
-    rules = repo / "archview.toml"
+    rules = repo / "archkeep.toml"
     rules.write_text(
-        rules.read_text() + "\n[archview.change_reason]\n"
+        rules.read_text() + "\n[archkeep.change_reason]\n"
         'api = "when the HTTP API changes"\nservices = "when the business changes"\n'
     )
     reason = (
@@ -607,7 +607,7 @@ def test_a_broken_line_names_its_rule_and_reason(repo, capsys):
 
     by_pair = {(e["source"], e["target"]): e["rules"] for e in view["edges"]}
     assert by_pair[("sample.api", "sample.services")] == [
-        {"rule": "archview.allowed.api", "reason": reason}
+        {"rule": "archkeep.allowed.api", "reason": reason}
     ]
     assert all(r == [] for pair, r in by_pair.items() if pair != ("sample.api", "sample.services"))
 
@@ -618,28 +618,28 @@ def test_a_broken_line_without_a_reason_still_names_its_rule(repo, capsys):
     view = client_for(repo).get("/api/view").json()
 
     [broken] = [e for e in view["edges"] if e["violation"]]
-    assert broken["rules"] == [{"rule": "archview.allowed.api", "reason": None}]
+    assert broken["rules"] == [{"rule": "archkeep.allowed.api", "reason": None}]
 
 
 def test_a_nested_scopes_broken_line_carries_its_reason(nested_repo):
-    rules = nested_repo / "shop" / "services" / "archview.toml"
+    rules = nested_repo / "shop" / "services" / "archkeep.toml"
     rules.write_text(
-        rules.read_text() + '\n[archview.change_reason]\nprint = "when the print layout changes"\n'
+        rules.read_text() + '\n[archkeep.change_reason]\nprint = "when the print layout changes"\n'
     )
 
     view = client_for(nested_repo).get("/api/view", params={"root": "shop.services"}).json()
 
     [broken] = [e for e in view["edges"] if e["violation"]]
     assert broken["rules"] == [
-        {"rule": "archview.allowed.print", "reason": "print changes when the print layout changes."}
+        {"rule": "archkeep.allowed.print", "reason": "print changes when the print layout changes."}
     ]
 
 
 def test_the_top_view_names_a_cross_package_rule_and_reason(workspace_repo):
-    (workspace_repo / "archview.toml").write_text(
-        '[archview.workspace]\npackages = ["core", "plugin"]\n\n'
-        "[archview.workspace.allowed]\ncore = []\nplugin = []\n\n"
-        '[archview.workspace.change_reason]\nplugin = "when a plugin\'s host changes"\n'
+    (workspace_repo / "archkeep.toml").write_text(
+        '[archkeep.workspace]\npackages = ["core", "plugin"]\n\n'
+        "[archkeep.workspace.allowed]\ncore = []\nplugin = []\n\n"
+        '[archkeep.workspace.change_reason]\nplugin = "when a plugin\'s host changes"\n'
     )
 
     view = client_for(workspace_repo).get("/api/view").json()
@@ -647,20 +647,20 @@ def test_the_top_view_names_a_cross_package_rule_and_reason(workspace_repo):
     rules = {(e["source"], e["target"]): e["rules"] for e in view["edges"]}
     assert rules[("plugin", "core")] == [
         {
-            "rule": "archview.workspace.allowed.plugin",
+            "rule": "archkeep.workspace.allowed.plugin",
             "reason": "plugin changes when a plugin's host changes.",
         }
     ]
 
 
 def test_a_line_that_breaks_an_externals_rule_is_drawn_broken_with_its_why(repo, capsys):
-    from archview.cli import main
+    from archkeep.cli import main
 
     main(["init", str(repo)])
-    rules = repo / "archview.toml"
+    rules = repo / "archkeep.toml"
     rules.write_text(
-        rules.read_text() + "\n[archview.externals]\napi = []\n"
-        '\n[archview.change_reason]\ngrimp = "when we replace the import graph library"\n'
+        rules.read_text() + "\n[archkeep.externals]\napi = []\n"
+        '\n[archkeep.change_reason]\ngrimp = "when we replace the import graph library"\n'
     )
 
     view = client_for(repo).get("/api/view").json()
@@ -669,7 +669,7 @@ def test_a_line_that_breaks_an_externals_rule_is_drawn_broken_with_its_why(repo,
     assert edge["violation"] is True
     assert edge["rules"] == [
         {
-            "rule": "archview.externals.api",
+            "rule": "archkeep.externals.api",
             "reason": "grimp changes when we replace the import graph library.\n"
             "With this import, api may have to change when we replace the import graph library.",
         }
@@ -698,9 +698,9 @@ def chained_repo(tmp_path):
         path = tmp_path / "app" / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
-    (tmp_path / "archview.toml").write_text(
-        '[archview]\n[[archview.forbidden]]\nfrom = "api"\nto = "db"\nindirect = true\n'
-        '[archview.change_reason]\ndb = "when the storage changes"\n'
+    (tmp_path / "archkeep.toml").write_text(
+        '[archkeep]\n[[archkeep.forbidden]]\nfrom = "api"\nto = "db"\nindirect = true\n'
+        '[archkeep.change_reason]\ndb = "when the storage changes"\n'
     )
     return tmp_path
 
@@ -711,7 +711,7 @@ def test_the_line_that_starts_a_chain_is_broken_and_gives_the_shortest_chain(cha
     broken = {(e["source"], e["target"]): e["rules"] for e in view["edges"] if e["violation"]}
     assert set(broken) == {("app.api", "app.billing"), ("app.api", "app.web")}
     [rule] = broken[("app.api", "app.web")]
-    assert (rule["rule"], rule["from"], rule["to"]) == ("archview.forbidden", "api", "db")
+    assert (rule["rule"], rule["from"], rule["to"]) == ("archkeep.forbidden", "api", "db")
     assert rule["chain"] == [
         "app.api.orders",
         "app.web.forms",
@@ -745,13 +745,13 @@ def test_a_line_shows_a_chain_at_runtime_before_a_shorter_type_only_one(chained_
 
 
 def workspace_rules(repo, text: str) -> None:
-    (repo / "archview.toml").write_text(
-        f'[archview.workspace]\npackages = ["core", "plugin"]\n{text}\n'
+    (repo / "archkeep.toml").write_text(
+        f'[archkeep.workspace]\npackages = ["core", "plugin"]\n{text}\n'
     )
 
 
 def test_a_workspace_with_broken_rules_is_drawn_and_says_what_is_wrong(workspace_repo):
-    workspace_rules(workspace_repo, '[archview.workspace.allowed]\nplugin = ["core.nope"]')
+    workspace_rules(workspace_repo, '[archkeep.workspace.allowed]\nplugin = ["core.nope"]')
     client = client_for(workspace_repo)
 
     assert "core.nope" in client.get("/api/project").json()["rules_error"]
@@ -766,9 +766,9 @@ def test_the_workspace_top_level_has_no_file_tree():
     assert refused.status_code == 404 and "pick a package" in refused.json()["detail"]
 
 
-@pytest.mark.parametrize("changed", ["archview.toml", "known.json"])
+@pytest.mark.parametrize("changed", ["archkeep.toml", "known.json"])
 def test_watch_notices_a_workspaces_rules_and_baseline_changing(workspace_repo, changed):
-    (workspace_repo / "known.json").write_text('{"archview_baseline": 1, "entries": []}')
+    (workspace_repo / "known.json").write_text('{"archkeep_baseline": 1, "entries": []}')
     workspace_rules(workspace_repo, 'baseline = "known.json"')
     state = ViewerState(workspace_repo)
     before = state._signature()
@@ -782,7 +782,7 @@ def test_watch_keeps_the_last_good_analysis_when_the_code_stops_opening(repo):
     state = ViewerState(repo)
     state.watch(interval=0.01)
 
-    (repo / "archview.toml").write_text("[archview\n")
+    (repo / "archkeep.toml").write_text("[archkeep\n")
     (repo / "sample" / "api" / "views.py").write_text("")
     deadline = time.monotonic() + 5
     while state.error is None and time.monotonic() < deadline:

@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from archview_hosted import bake as bake_module
-from archview_hosted.bake import Map, bake
-from archview_hosted.names import Repo
-from archview_hosted.outcomes import NoMap
-from archview_hosted.worker import run
+from archkeep_hosted import bake as bake_module
+from archkeep_hosted.bake import Map, bake
+from archkeep_hosted.names import Repo
+from archkeep_hosted.outcomes import NoMap
+from archkeep_hosted.worker import run
 
 REPO = Repo("o", "r")
 
@@ -65,9 +65,9 @@ def test_the_same_input_gives_the_same_bytes(tmp_path):
     assert bake(tmp_path, "p", REPO, "c").data == bake(tmp_path, "p", REPO, "c").data
 
 
-@pytest.mark.parametrize("name", ["fastapi", "networkx", "grimp", "archview"])
+@pytest.mark.parametrize("name", ["fastapi", "networkx", "grimp", "archkeep"])
 def test_nothing_in_the_repo_runs(tmp_path, name):
-    """Names of things installed here, or that archview itself uses, still give a map."""
+    """Names of things installed here, or that archkeep itself uses, still give a map."""
     marker = tmp_path / "marker"
     code = f"open({str(marker)!r}, 'w').write('ran')\n"
     package(tmp_path, name, {"__init__.py": code, "applications.py": code})
@@ -154,7 +154,7 @@ def test_too_much_memory(tmp_path, scratch):
 
 
 def test_an_import_that_climbs_out_is_not_a_failure(tmp_path, scratch):
-    """archview and grimp both cope with it, so it is a map like any other."""
+    """archkeep and grimp both cope with it, so it is a map like any other."""
     package(tmp_path, "p", {"__init__.py": "", "a.py": "from .... import x\n"})
     made = bake(tmp_path, "p", REPO, "c")
     assert "source?module=p.a" in saved(made)["answers"]
@@ -251,11 +251,11 @@ def test_a_package_with_one_importable_module_is_a_single_file(tmp_path, caplog)
 
 
 def test_a_package_named_like_the_standard_library_never_runs(tmp_path):
-    # The code could only run while grimp builds the graph, which is before archview gives
+    # The code could only run while grimp builds the graph, which is before archkeep gives
     # up on a standard library name; the bake may end as NoMap, and still must not run it.
     marker = tmp_path / "marker"
     code = f"open({str(marker)!r}, 'a').write('ran')\n"
     package(tmp_path, "encodings", {"__init__.py": code, "cp1250.py": code, "aliases.py": code})
-    with contextlib.suppress(NoMap):  # archview may treat it as the standard library
+    with contextlib.suppress(NoMap):  # archkeep may treat it as the standard library
         bake(tmp_path, "encodings", REPO, "c")
     assert not marker.exists()

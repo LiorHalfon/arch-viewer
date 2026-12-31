@@ -2,7 +2,7 @@
 (ADR 0047). "Notes" is a language that exists only here: a module is a `.note` file, and
 each of its `use a.b.c` lines is an import.
 
-It is like neither language archview reads. Its ids have dots and drop the extension, as
+It is like neither language archkeep reads. Its ids have dots and drop the extension, as
 Python's do, but a folder has no file of its own, as in TypeScript.
 """
 
@@ -13,17 +13,17 @@ from pathlib import Path
 
 import pytest
 
-from archview.cli import main
-from archview.extract.errors import ExtractionError
-from archview.extract.extractor import Extraction, Source
-from archview.extract.registry import EXTRACTORS
-from archview.model.filter import without_tests
-from archview.model.graph import Import, Model, Node
-from archview.model.language import LANGUAGES, Language
-from archview.model.plan import apply_plan, parse_plan
-from archview.project import open_project, project_report
-from archview.server.state import ViewerState
-from archview.workspace import check_workspace, open_workspace
+from archkeep.cli import main
+from archkeep.extract.errors import ExtractionError
+from archkeep.extract.extractor import Extraction, Source
+from archkeep.extract.registry import EXTRACTORS
+from archkeep.model.filter import without_tests
+from archkeep.model.graph import Import, Model, Node
+from archkeep.model.language import LANGUAGES, Language
+from archkeep.model.plan import apply_plan, parse_plan
+from archkeep.project import open_project, project_report
+from archkeep.server.state import ViewerState
+from archkeep.workspace import check_workspace, open_workspace
 
 NOTES = Language(
     name="notes",
@@ -101,7 +101,7 @@ def garden(tmp_path) -> Path:
 
 
 def rules(garden: Path, text: str) -> None:
-    (garden / "archview.toml").write_text(f'[archview]\npackage = "garden"\n{text}')
+    (garden / "archkeep.toml").write_text(f'[archkeep]\npackage = "garden"\n{text}')
 
 
 def test_the_file_that_marks_a_repo_opens_it_in_that_language(garden):
@@ -120,10 +120,10 @@ def test_graph_draws_it(garden, capsys):
 
 
 def test_check_holds_it_to_its_rules(garden, capsys):
-    rules(garden, "[archview.allowed]\nbeds = []\ntools = ['beds']\n")
+    rules(garden, "[archkeep.allowed]\nbeds = []\ntools = ['beds']\n")
     assert main(["check", str(garden)]) == 0
 
-    rules(garden, "[archview.allowed]\nbeds = []\ntools = []\n")
+    rules(garden, "[archkeep.allowed]\nbeds = []\ntools = []\n")
     assert main(["check", str(garden)]) == 1
     assert "garden/tools/spade.note:1" in capsys.readouterr().out
 
@@ -150,7 +150,7 @@ def test_the_command_line_can_name_the_language(garden, capsys):
 
 
 def test_a_rule_cannot_name_its_standard_library(garden, capsys):
-    forbidden = "[[archview.forbidden]]\nfrom = 'tools'\nto = '{}'\n"
+    forbidden = "[[archkeep.forbidden]]\nfrom = 'tools'\nto = '{}'\n"
     rules(garden, 'language = "notes"\n' + forbidden.format("weather"))
     assert main(["check", str(garden)]) == 2
     assert "names 'weather', a stdlib module" in capsys.readouterr().err
@@ -161,7 +161,7 @@ def test_a_rule_cannot_name_its_standard_library(garden, capsys):
 
 def test_init_writes_rules_that_pass(garden, capsys):
     assert main(["init", str(garden)]) == 0
-    assert 'language = "notes"' in (garden / "archview.toml").read_text()
+    assert 'language = "notes"' in (garden / "archkeep.toml").read_text()
 
     (garden / "notes.txt").unlink()
     assert main(["check", str(garden)]) == 0
@@ -172,7 +172,7 @@ def test_an_extractors_error_is_one_sentence_for_the_user(garden, capsys):
     assert f"no notebook 'attic' in {garden}" in capsys.readouterr().err
 
 
-def test_a_repo_with_no_code_is_told_what_archview_looks_for(tmp_path, capsys):
+def test_a_repo_with_no_code_is_told_what_archkeep_looks_for(tmp_path, capsys):
     assert main(["graph", str(tmp_path)]) == 2
     assert "and no tsconfig.json or notes.txt in" in capsys.readouterr().err
 
@@ -209,13 +209,13 @@ def test_the_viewer_watches_its_files(garden):
 
 
 def test_a_rules_file_inside_a_package_is_checked(garden):
-    rules(garden, "[archview.allowed]\nbeds = []\ntools = ['beds']\n")
-    (garden / "garden/beds/archview.toml").write_text(
-        "[archview.allowed]\nsoil = []\ntrial_soil = []\n"
+    rules(garden, "[archkeep.allowed]\nbeds = []\ntools = ['beds']\n")
+    (garden / "garden/beds/archkeep.toml").write_text(
+        "[archkeep.allowed]\nsoil = []\ntrial_soil = []\n"
     )
     report = project_report(open_project(garden))
 
-    assert [shown for shown, _ in report.scopes] == ["garden/beds/archview.toml"]
+    assert [shown for shown, _ in report.scopes] == ["garden/beds/archkeep.toml"]
     [problem] = report.scopes[0][1].problems
     assert problem.components == ("trial_soil", "soil")
 
@@ -228,12 +228,12 @@ def test_a_project_can_be_a_folder_inside_a_folder(tmp_path):
             "notes.txt": "acme.garden",
             "acme/garden/beds/soil.note": "",
             "acme/garden/beds/seed.note": "use acme.garden.beds.soil\n",
-            "acme/garden/beds/archview.toml": "[archview.allowed]\nseed = []\nsoil = []\n",
-            "archview.toml": "[archview.allowed]\nbeds = []\n",
+            "acme/garden/beds/archkeep.toml": "[archkeep.allowed]\nseed = []\nsoil = []\n",
+            "archkeep.toml": "[archkeep.allowed]\nbeds = []\n",
         },
     )
     [(shown, scope)] = project_report(open_project(tmp_path)).scopes
-    assert shown == "acme/garden/beds/archview.toml"
+    assert shown == "acme/garden/beds/archkeep.toml"
     assert [p.components for p in scope.problems] == [("seed", "soil")]
 
     state = ViewerState(tmp_path)
@@ -250,9 +250,9 @@ def test_a_source_root_that_gives_nothing_is_reported(garden):
 
 def test_a_workspace_knows_a_package_by_its_other_names(garden, tmp_path):
     write(tmp_path, {"other/notes.txt": "shed", "other/shed/door.note": "use the-garden\n"})
-    (tmp_path / "archview.toml").write_text(
-        '[archview.workspace]\npackages = ["other", "repo"]\n'
-        "[archview.workspace.allowed]\ngarden = []\nshed = []\n"
+    (tmp_path / "archkeep.toml").write_text(
+        '[archkeep.workspace]\npackages = ["other", "repo"]\n'
+        "[archkeep.workspace.allowed]\ngarden = []\nshed = []\n"
     )
     report = check_workspace(open_workspace(tmp_path)).between
     assert [p.components for p in report.problems if p.fails] == [("shed", "garden")]

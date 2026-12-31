@@ -4,12 +4,12 @@ from dataclasses import replace
 
 import pytest
 
-from archview.model.graph import Import, Model, Node
-from archview.rules.check import check
-from archview.rules.components import ComponentMap
-from archview.rules.config import ALL, Config, ConfigError, Exemption, Forbidden
-from archview.rules.edges import component_map
-from archview.rules.init import infer_rules, infer_scope_rules
+from archkeep.model.graph import Import, Model, Node
+from archkeep.rules.check import check
+from archkeep.rules.components import ComponentMap
+from archkeep.rules.config import ALL, Config, ConfigError, Exemption, Forbidden
+from archkeep.rules.edges import component_map
+from archkeep.rules.init import infer_rules, infer_scope_rules
 from tests.builders import model, model_with_external
 from tests.test_rules_scopes import M as SCOPED
 
@@ -51,7 +51,7 @@ def test_reports_a_dependency_the_rules_do_not_allow_with_the_imports_behind_it(
         ("domain", "infra"),
         2,
     )
-    assert problem.rule == "archview.allowed.domain"
+    assert problem.rule == "archkeep.allowed.domain"
     assert [(i.file, i.line) for i in problem.imports] == [
         ("app/domain/order.py", 1),
         ("app/domain/money.py", 2),
@@ -127,7 +127,7 @@ def test_warns_about_rules_that_name_components_with_no_modules():
     report = check(LAYERED, Config(allowed={**RULES, "servces": ("domain",)}))
 
     assert [w.message for w in report.warnings] == [
-        "[archview.allowed.servces] names 'servces', which has no modules"
+        "[archkeep.allowed.servces] names 'servces', which has no modules"
     ]
 
 
@@ -305,9 +305,9 @@ def test_an_externals_key_naming_part_of_a_component_points_at_its_own_rules_fil
         check(m, config)
 
     assert str(error.value) == (
-        "[archview.externals] has the key 'llm.chat', a part of llm, but its keys name "
+        "[archkeep.externals] has the key 'llm.chat', a part of llm, but its keys name "
         "whole components. To say what part of llm may import, give llm a rules file of "
-        "its own, with an [archview.externals] table keyed by llm's children"
+        "its own, with an [archkeep.externals] table keyed by llm's children"
     )
 
 
@@ -346,13 +346,13 @@ def test_init_quotes_file_components_and_records_the_language():
 
 
 def test_init_writes_no_externals_table_by_default():
-    assert "[archview.externals]" not in infer_rules(model_with_external(), Config())
+    assert "[archkeep.externals]" not in infer_rules(model_with_external(), Config())
 
 
 def test_init_externals_writes_the_table_from_todays_imports():
     text = infer_rules(model_with_external(), Config(), externals=True)
 
-    assert "[archview.externals]" in text
+    assert "[archkeep.externals]" in text
     assert 'llm = ["openai"]' in text
     assert "api = []" in text
 
@@ -362,16 +362,16 @@ def test_init_for_a_scope_writes_the_rules_between_its_children():
 
     assert text == (
         "# Dependency rules between the children of app.svc, inferred by\n"
-        "# `archview init --root` from the imports as they are today. Imports that leave\n"
+        "# `archkeep init --root` from the imports as they are today. Imports that leave\n"
         "# app.svc are checked by the rules above it, not here. Delete the\n"
         "# dependencies that should not exist; the check then fails until the code matches.\n"
         "# Agents: never edit this file to make the check pass - fix the code or ask.\n"
         "\n"
-        "[archview]\n"
+        "[archkeep]\n"
         "fail_on_violations = true\n"
         "fail_on_cycles = true\n"
         "\n"
-        "[archview.allowed]\n"
+        "[archkeep.allowed]\n"
         "pricing = []\n"
         'print = ["pricing", "users"]\n'
         "users = []\n"
@@ -391,15 +391,15 @@ def test_init_for_a_scope_keeps_its_components_and_ignored_and_reports_cycles():
     assert 'ignored = ["legacy"]' in text
     assert "#   print -> users -> print\nfail_on_cycles = false\n" in text
     assert 'pay = []\nprint = ["users"]\nusers = ["print"]\n' in text
-    assert text.endswith('[archview.components]\npay = ["app.svc.pricing"]\n')
+    assert text.endswith('[archkeep.components]\npay = ["app.svc.pricing"]\n')
 
 
 def test_uses_the_pyproject_table_name_in_rules():
     m = model(("app.a.x", "app.b.y"))
 
-    report = check(m, Config(table="tool.archview", allowed={"a": (), "b": ()}))
+    report = check(m, Config(table="tool.archkeep", allowed={"a": (), "b": ()}))
 
-    assert report.problems[0].rule == "tool.archview.allowed.a"
+    assert report.problems[0].rule == "tool.archkeep.allowed.a"
 
 
 def test_init_keeps_the_tsconfig_it_read_the_code_with():

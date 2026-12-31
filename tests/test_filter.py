@@ -2,9 +2,9 @@
 
 from dataclasses import replace
 
-from archview.model.cycles import describe_cycle
-from archview.model.filter import scoped_model, without_files
-from archview.model.graph import ExtractionWarning, Import, Node
+from archkeep.model.cycles import describe_cycle
+from archkeep.model.filter import scoped_model, without_files
+from archkeep.model.graph import ExtractionWarning, Import, Node
 from tests.builders import model, model_with_external
 
 
@@ -47,7 +47,7 @@ def test_names_a_two_member_cycle_as_a_path_and_a_bigger_one_as_a_tangle():
 
 
 def test_hides_tests_by_their_conventional_names():
-    from archview.model.filter import without_tests
+    from archkeep.model.filter import without_tests
 
     m = model(
         ("app.api.routes", "app.domain.order"),
@@ -64,7 +64,7 @@ def test_hides_tests_by_their_conventional_names():
 
 
 def test_hides_typescript_tests_by_their_conventional_names():
-    from archview.model.filter import without_tests
+    from archkeep.model.filter import without_tests
 
     m = model(
         ("app/services/pricing.ts", "app/domain/order.ts"),

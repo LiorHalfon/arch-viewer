@@ -36,11 +36,11 @@ jobs:
       - name: Tests, with coverage (fails under 95%)
         run: uv run pytest --cov
         env:
-          ARCHVIEW_REQUIRE_TS: "1"
+          ARCHKEEP_REQUIRE_TS: "1"
       - name: No function is complex and untested (CRAP at most 8)
         run: uv run scripts/crap.py
       - name: The tool passes its own rules
-        run: uv run archview check
+        run: uv run archkeep check
 
   # The hosted viewer, a separate service in hosted/ with its own environment.
   hosted:
@@ -73,7 +73,7 @@ jobs:
       - name: No function over 8 CRAP (ADR 0038)
         run: uv run python ../scripts/crap.py
       - name: The service passes its own rules
-        run: uv run archview check
+        run: uv run archkeep check
 
   # The hosted viewer's image, run the way Railway runs it: a root-owned volume, no network.
   image:
@@ -89,20 +89,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # `latest`, because a release's own version reaches PyPI only after this job passes.
+      - uses: astral-sh/setup-uv@v10.1.0
+      # A release reaches PyPI only after this job passes, so the action finds its version in
+      # a wheel built here instead.
+      - name: Build the version the action asks for
+        run: |
+          uv build --wheel
+          echo "UV_FIND_LINKS=$PWD/dist" >> "$GITHUB_ENV"
       - name: The action passes a repo that keeps its rules
         uses: ./
         with:
           path: tests/fixtures/workspace/core
-          version: latest
       - name: The action fails a repo that breaks them
         id: broken
         continue-on-error: true
         uses: ./
         with:
           path: examples/shop
-          version: latest
       - name: It did fail
         run: test "${{ steps.broken.outcome }}" = failure
       - name: The pre-commit hook installs and passes here
-        run: uvx pre-commit try-repo . archview --all-files --verbose
+        run: uvx pre-commit try-repo . archkeep --all-files --verbose

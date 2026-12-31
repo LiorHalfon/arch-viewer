@@ -1,0 +1,28 @@
+# The old name on PyPI (ADR 0049): installs archkeep, with the two commands arch-viewer had.
+# The version stays as it is. The release workflow publishes it once and then skips it, and
+# an upgrade still brings the newest archkeep.
+[project]
+name = "arch-viewer"
+version = "0.12.0"
+description = "Renamed to archkeep: install that instead"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+authors = [{ name = "Lior Halfon" }]
+classifiers = ["Development Status :: 7 - Inactive"]
+dependencies = ["archkeep>=0.12.0"]
+
+[project.urls]
+Homepage = "https://github.com/LiorHalfon/archkeep"
+
+[project.scripts]
+archview = "archkeep.cli:main"
+arch-viewer = "archkeep.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# There is no code here, only the dependency and the commands.
+[tool.hatch.build.targets.wheel]
+bypass-selection = true

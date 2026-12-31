@@ -221,7 +221,7 @@
       "violation": true,
       "rules": [
         {
-          "rule": "archview.allowed",
+          "rule": "archkeep.allowed",
           "reason": null
         }
       ],
@@ -305,7 +305,7 @@
       "violation": true,
       "rules": [
         {
-          "rule": "archview.allowed.receipt",
+          "rule": "archkeep.allowed.receipt",
           "reason": "receipt changes when what we show after payment changes."
         }
       ],

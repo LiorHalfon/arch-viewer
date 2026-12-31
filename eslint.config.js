@@ -1,4 +1,4 @@
-// ESLint for archview's JavaScript (ADR 0028): `npm ci`, then `npm run lint:js`.
+// ESLint for archkeep's JavaScript (ADR 0028): `npm ci`, then `npm run lint:js`.
 // The recommended rules, no rule turned off, and no eslint-disable comments: a finding
 // is fixed in the code.
 
@@ -8,8 +8,8 @@ import globals from "globals";
 
 export default defineConfig([
   globalIgnores([
-    "src/archview/ui/vendor/",  // third-party, minified
-    "tests/fixtures/",          // code archview analyses, not archview's own
+    "src/archkeep/ui/vendor/",  // third-party, minified
+    "tests/fixtures/",          // code archkeep analyses, not archkeep's own
     ".claude/", "**/.venv/", "_site/", "dist/",
   ]),
   {
@@ -19,12 +19,12 @@ export default defineConfig([
   {
     // The viewer runs in the browser. index.html loads vendor/viz-global.js (Viz) and
     // vendor/highlight.min.js (hljs) before it.
-    files: ["src/archview/ui/**/*.js"],
+    files: ["src/archkeep/ui/**/*.js"],
     languageOptions: { globals: { ...globals.browser, Viz: "readonly", hljs: "readonly" } },
   },
   {
     // The hosted viewer's pages run in the browser too.
-    files: ["hosted/src/archview_hosted/site/**/*.js"],
+    files: ["hosted/src/archkeep_hosted/site/**/*.js"],
     languageOptions: { globals: globals.browser },
   },
   {
@@ -33,7 +33,7 @@ export default defineConfig([
       "tests/ui/**/*.mjs",
       "hosted/tests/site/**/*.mjs",
       "scripts/**/*.mjs",
-      "src/archview/extract/**/*.mjs",
+      "src/archkeep/extract/**/*.mjs",
       "video/scripts/**/*.mjs",
       "eslint.config.js",
     ],
