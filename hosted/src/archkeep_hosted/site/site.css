@@ -1,31 +1,31 @@
-/* The site's own pages are black, white and grey: colour is left to the maps. Scoped to
-   body.site, so a map's page keeps the viewer's colours (app.css). */
+/* The site's own pages use four colours, black, #1f150c, #412d15 and #e1dcc9, and tints of
+   them. Scoped to body.site, so a map's page keeps the viewer's colours (app.css). */
 body.site {
   color-scheme: light dark;
-  --bg: #f5f5f5;
-  --surface: #ffffff;
-  --border: #dcdcdc;
-  --text: #111111;
-  --muted: #5c5c5c;
-  --accent: #111111;
-  --on-accent: #ffffff;
-  --code-fill: #ebebeb;
-  --danger: #c62828;
-  --violation: #b83c0a;
-  --added: #1a7f37;
+  --bg: #e1dcc9;
+  --surface: #f3f0e6;
+  --border: #c6bda3;
+  --text: #1f150c;
+  --muted: #5c4a33;
+  --accent: #412d15;
+  --on-accent: #f3f0e6;
+  --code-fill: #d3ccb4;
+  --danger: #a81f1f;
+  --violation: #9c3006;
+  --added: #1b6330;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --shade: 0 1px 2px rgb(0 0 0 / .08), 0 12px 32px rgb(0 0 0 / .12);
+  --shade: 0 1px 2px rgb(31 21 12 / .1), 0 12px 32px rgb(31 21 12 / .18);
 }
 @media (prefers-color-scheme: dark) {
   body.site {
     --bg: #000000;
-    --surface: #0b0b0b;
-    --border: #2a2a2a;
-    --text: #ededed;
-    --muted: #a1a1a1;
-    --accent: #f2f2f2;
-    --on-accent: #000000;
-    --code-fill: #1f1f1f;
+    --surface: #1f150c;
+    --border: #412d15;
+    --text: #e1dcc9;
+    --muted: #aba28c;
+    --accent: #e1dcc9;
+    --on-accent: #1f150c;
+    --code-fill: #412d15;
     --danger: #ff6b6b;
     --violation: #ff8c42;
     --added: #4ac26b;
@@ -116,7 +116,7 @@ a.shot:hover img { border-color: var(--accent); }
 .home figure { margin: 0 0 20px; }
 .home figure:last-child { margin-bottom: 0; }
 .home figcaption { margin-bottom: 8px; font-weight: 600; font-size: 15px; }
-.home pre { margin: 0; background: var(--bg); line-height: 1.6; }
+body.home pre { margin: 0; background: var(--bg); line-height: 1.6; }
 .home pre ins { color: var(--added); text-decoration: none; }
 .home pre b { color: var(--violation); }
 .home .plan { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: center; }
@@ -127,7 +127,7 @@ a.shot:hover img { border-color: var(--accent); }
 .home .repos .name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .home .repos .muted { font-size: 14px; }
 .setup { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 32px; }
-.home .setup pre { background: var(--surface); }
+body.home .setup pre { background: var(--surface); }
 body.home .setup p { margin: 12px 0 0; }
 .home .end { padding-block: 32px; border-top: 1px solid var(--border); }
 .home .end .foot { margin: 0; }
