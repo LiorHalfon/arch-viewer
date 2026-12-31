@@ -18,7 +18,7 @@ from archkeep_hosted.store import Saved, Store
 
 POLICY = (
     "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' "
-    "'unsafe-inline'; img-src 'self' data:; connect-src 'self' "
+    "'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self' "
     "https://raw.githubusercontent.com; form-action 'self'; base-uri 'none'; "
     "frame-ancestors 'none'"
 )

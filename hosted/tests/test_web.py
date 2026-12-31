@@ -544,10 +544,19 @@ def test_the_policy_and_headers_are_on_every_response(site: Site):
 def test_the_policy_text():
     assert POLICY == (
         "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' "
-        "'unsafe-inline'; img-src 'self' data:; connect-src 'self' "
+        "'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self' "
         "https://raw.githubusercontent.com; form-action 'self'; base-uri 'none'; "
         "frame-ancestors 'none'"
     )
+
+
+def test_the_video_can_be_read_in_parts(site: Site):
+    """Safari plays a video only from a server that answers a range."""
+    response = site.client.get("/-/site/demo.mp4", headers={"Range": "bytes=0-99"})
+
+    assert response.status_code == 206
+    assert response.headers["content-type"] == "video/mp4"
+    assert len(response.content) == 100
 
 
 def test_health_says_ok_and_is_not_counted(site: Site):

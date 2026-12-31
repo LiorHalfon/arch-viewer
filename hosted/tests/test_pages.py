@@ -23,6 +23,7 @@ ADDRESS = "https://maps.example"
 REPO = Repo("encode", "uvicorn")
 SITE = Path(pages.__file__).parent / "site"
 ISSUES = "https://github.com/LiorHalfon/archkeep/issues/new"
+VIDEO = ("demo.mp4", "demo-poster.jpg")
 PICTURES = [f"home-{n}-{t}.png" for n in ("map", "rule", "plan") for t in ("light", "dark")]
 
 
@@ -129,6 +130,16 @@ def test_home_shows_every_picture_in_both_themes() -> None:
     for name in PICTURES:
         assert f'"/-/site/{name}"' in text
         assert (SITE / name).is_file()
+
+
+def test_home_loads_the_video_only_when_it_is_played() -> None:
+    text = make().home()
+    player = text[text.index("<video") : text.index("</video>")]
+    assert 'preload="none"' in player and "controls" in player and "autoplay" not in player
+    for name in VIDEO:
+        assert f'"/-/site/{name}"' in player
+        assert (SITE / name).is_file()
+    assert (SITE / "demo.mp4").stat().st_size < 4_000_000
 
 
 def test_home_has_the_tags_a_shared_link_shows() -> None:
@@ -434,7 +445,15 @@ def test_every_site_file_ships_in_the_wheel(tmp_path: Path) -> None:
     subprocess.run(["uv", "build", "--wheel", "--out-dir", str(tmp_path)], cwd=root, check=True)
     wheel = next(tmp_path.glob("*.whl"))
     names = zipfile.ZipFile(wheel).namelist()
-    for name in ("site.css", "badge.svg", "preview.png", "home.json", "home.html", *PICTURES):
+    for name in (
+        "site.css",
+        "badge.svg",
+        "preview.png",
+        "home.json",
+        "home.html",
+        *PICTURES,
+        *VIDEO,
+    ):
         assert f"archkeep_hosted/site/{name}" in names
 
 
