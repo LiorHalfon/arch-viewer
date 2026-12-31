@@ -11,4 +11,4 @@ uv tool install archkeep
 ```
 
 Rules in `archview.toml` still work. What to rename, and when, is in
-[Moving from archview](https://github.com/LiorHalfon/archkeep/blob/main/docs/06-using-archkeep-in-a-repo.md#moving-from-archview).
+[Moving from archview](https://liorhalfon.github.io/archkeep/docs/guide/moving-from-archview/).

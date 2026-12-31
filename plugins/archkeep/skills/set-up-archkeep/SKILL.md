@@ -17,10 +17,9 @@ you write them down.
 - A TypeScript repo needs its own packages installed first (`npm ci`).
 - Run `archkeep init` at the root of the repo. If it already has rules, in `archkeep.toml`
   or under `[tool.archkeep]` in `pyproject.toml`, keep them and go on.
-- If the repo has several packages, or one component holds most of the code, read "Workspace
-  mode" and "Rules inside a sub-package" in
-  https://github.com/LiorHalfon/archkeep/blob/main/docs/06-using-archkeep-in-a-repo.md
-  before you go on.
+- If the repo has several packages, or one component holds most of the code, read
+  https://github.com/LiorHalfon/archkeep/blob/main/docs/rules/workspaces.md and
+  https://github.com/LiorHalfon/archkeep/blob/main/docs/rules/sub-packages.md before you go on.
 
 ## 2. Show the structure
 

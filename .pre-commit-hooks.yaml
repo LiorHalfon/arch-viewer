@@ -1,6 +1,6 @@
 # `archkeep check` for pre-commit (ADR 0036). A repo that uses it writes only `repo`,
 # `rev` and `id: archkeep` in its .pre-commit-config.yaml; see
-# docs/06-using-archkeep-in-a-repo.md.
+# docs/guide/run-the-check.md.
 - &hook
   id: archkeep
   name: archkeep check

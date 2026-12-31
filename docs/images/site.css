@@ -1,0 +1,26 @@
+/* The palette of archkeep.dev (ADR 0051): black, two browns, a cream and tints of them. */
+[data-md-color-scheme="default"] {
+  --md-default-bg-color: #faf8f2;
+  --md-default-fg-color: #1f150c;
+  --md-default-fg-color--light: #5c4a33;
+  --md-typeset-color: #1f150c;
+  --md-typeset-a-color: #7a4a12;
+  --md-accent-fg-color: #412d15;
+  --md-accent-fg-color--transparent: #412d151a;
+  --md-primary-fg-color: #faf8f2;
+  --md-primary-bg-color: #1f150c;
+  --md-code-bg-color: #efebde;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #000000;
+  --md-default-fg-color: #e1dcc9;
+  --md-default-fg-color--light: #aba28c;
+  --md-typeset-color: #e1dcc9;
+  --md-typeset-a-color: #d9b072;
+  --md-accent-fg-color: #f0d9ae;
+  --md-accent-fg-color--transparent: #f0d9ae26;
+  --md-primary-fg-color: #000000;
+  --md-primary-bg-color: #e1dcc9;
+  --md-code-bg-color: #1f150c;
+}

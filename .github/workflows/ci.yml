@@ -41,6 +41,8 @@ jobs:
         run: uv run scripts/crap.py
       - name: The tool passes its own rules
         run: uv run archkeep check
+      - name: The docs site builds, with no broken link in it
+        run: uv run --group docs zensical build --strict
 
   # The hosted viewer, a separate service in hosted/ with its own environment.
   hosted:

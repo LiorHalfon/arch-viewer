@@ -1,6 +1,7 @@
 name: Pages
 
-# The public demo: the viewer on examples/shop as a static site (ADR 0022).
+# The public demo, the viewer on examples/shop as a static site (ADR 0022), and the docs
+# under docs/ on it (ADR 0052).
 on:
   push:
     branches: [main]
@@ -30,6 +31,10 @@ jobs:
         run: uv sync --locked
       - name: Build the demo
         run: uv run scripts/build_pages.py _site
+      - name: Build the docs
+        run: |
+          uv run --group docs zensical build --strict
+          cp -r site _site/docs
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
