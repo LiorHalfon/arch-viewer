@@ -39,15 +39,18 @@ pixels tall, and a recording can only show the page at the size it was recorded.
 - The capture uses Inter and JetBrains Mono instead of the system fonts the viewer asks
   for, so macOS and Linux render the same frames. The screenshots stay out of git: they
   differ by a pixel between systems, and CI makes them fresh before it renders.
-- The other scenes animate the drawing through its own classes and data attributes
-  (`g.edge.violation`), and a selected line shows the sentence from ADR 0023, so the
-  video also demonstrates what an agent receives.
+- The check's output is explained part by part: the import, the reasons beside the rules
+  file they come from, what the import can cause, and the hint. (Until 2026-12-31 a scene
+  after it selected a line and showed the sentence from ADR 0023.)
+- One scene opens a public repo's map on archkeep.dev. Its two pictures are in git, since
+  they show a live site and somebody else's code, and `npm run capture-repo` retakes them.
 - The rules file is shown as it is in the repo, `pizzeria/kitchen/stations/archview.toml`
   without its comments, taken by `npm run assets` like the check's output. The rule the
   check then reports as broken is lit.
 - Captions say what the reader gets, in a few words, not how the drawing works. The
   check's says that it is deterministic and that agents run it before they finish.
-- The music is a 34-second track made for the video. The video runs exactly as long, and
+- The music is a 48-second track made for the video (a 34-second one until 2026-12-31, when
+  some of its bars were repeated to make time to explain the check's message). The video runs exactly as long, and
   each cut falls on one of its bars.
 - It renders in three frames: 1920x1080, 1080x1350 for feeds and 1080x1920 for
   stories. Captions are at least 38 px and the terminal's code at least 30 px in each.

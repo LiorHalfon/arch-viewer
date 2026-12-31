@@ -5,7 +5,7 @@ import { AbsoluteFill, interpolate, staticFile, useCurrentFrame } from "remotion
 import { App } from "./scenes/App";
 import { Check } from "./scenes/Check";
 import { End } from "./scenes/End";
-import { Select } from "./scenes/Select";
+import { Repo } from "./scenes/Repo";
 import { Title } from "./scenes/Title";
 import { colour } from "./theme";
 import { DURATION, FADE, SCENES, type SceneName } from "./timeline";
@@ -15,7 +15,7 @@ const RENDER: Record<SceneName, () => ReactNode> = {
   Title: () => <Title />,
   App: () => <App />,
   Check: () => <Check />,
-  Select: () => <Select />,
+  Repo: () => <Repo />,
   End: () => <End />,
 };
 

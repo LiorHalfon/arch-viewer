@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "assets": "uv run --project .. python scripts/assets.py",
+    "capture-repo": "node scripts/capture-repo.mjs",
     "studio": "remotion studio src/index.ts",
     "render": "node scripts/render.mjs",
     "publish-gif": "node scripts/publish-gif.mjs",

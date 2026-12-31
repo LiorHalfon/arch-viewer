@@ -7,8 +7,10 @@ viewer changes, instead of being recorded by hand.
 It walks through `examples/shop` in the real viewer: into the business rules and their
 checkout, back up and Find, a glance at a file's source, then most of its time on the
 metrics (a box's card, the graph coloured by zone, the metrics table). Then the rules
-file the check reads, with the rule that breaks lit, the real `archkeep check` output,
-and a selected line handing the agent its sentence. Everything it shows comes from archkeep itself:
+file the check reads, with the rule that breaks lit, the real `archkeep check` output
+explained part by part (the import, the reasons and where the rules file gives them, what
+the import can cause, the hint), and the map archkeep.dev draws of a public repo (`npm run capture-repo` takes its
+picture from the live site; it stays in git). Everything it shows comes from archkeep itself:
 
 - `npm run assets` analyses the shop and draws each view with the viewer's own
   `draw.js` into `src/generated/archkeep.ts`, with the check's output and the checkout's
@@ -20,7 +22,8 @@ and a selected line handing the agent its sentence. Everything it shows comes fr
   leans in on what there is to read. These files stay out of git, since another system
   draws the text a pixel differently; `npm run assets` makes them again.
 
-The music is `public/music/glossy-funk-pocket.m4a`, made for this video with Suno. The
+The music is `public/music/glossy-funk-pocket.m4a`, made for this video with Suno,
+with a few of its bars repeated to give the check's message the time it needs. The
 video runs as long as it does, and its cuts fall on the song's bars (`src/timeline.ts`).
 
 ```bash

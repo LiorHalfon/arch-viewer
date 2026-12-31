@@ -1,7 +1,7 @@
 // How long each scene runs, in frames at 30 per second. Plain data with no imports, so
 // scripts/render.mjs can read it with Node's type stripping to pick frames to check.
 //
-// The whole runs as long as the music (public/music, 34.4 s at about 103 beats a minute),
+// The whole runs as long as the music (public/music, 48.2 s at about 103 beats a minute),
 // and each cut's midpoint falls on one of its bars, every 2.32 s or about 70 frames.
 
 export const FADE = 12; // frames each cut cross-fades; a transition shortens the timeline by this
@@ -9,8 +9,8 @@ export const FADE = 12; // frames each cut cross-fades; a transition shortens th
 export const SCENES = [
   { name: "Title", length: 92 },
   { name: "App", length: 639 },
-  { name: "Check", length: 117 },
-  { name: "Select", length: 134 },
+  { name: "Check", length: 497 }, // walks through the check's message, part by part
+  { name: "Repo", length: 169 },
   { name: "End", length: 96 },
 ] as const;
 
