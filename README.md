@@ -19,7 +19,7 @@ You write down which parts of your code may import which. `archkeep check` reads
 real imports and fails, with the file and the line, as soon as a change crosses that
 line. It holds an agent on its fortieth edit to the same rules as you on your first.
 
-![The demo on examples/shop: the viewer goes from the components into the business rules and their checkout, finds a module, opens its source, shows a box's metrics, colours the graph by zone and lists every component's metrics; then the rules file, archkeep check failing on the rule that breaks, and the sentence the agent gets for the selected line](https://raw.githubusercontent.com/LiorHalfon/archkeep/media/demo.gif)
+![The demo on examples/shop: the viewer goes from the components into the business rules and their checkout, finds a module, opens its source, shows a box's metrics, colours the graph by zone and lists every component's metrics; then the rules file, archkeep check failing on an import, explained part by part: the import, the reasons from the rules file, what it can cause and the hint; and a public repo's map on archkeep.dev](https://raw.githubusercontent.com/LiorHalfon/archkeep/media/demo.gif)
 
 [Try it in your browser](https://liorhalfon.github.io/archkeep/): the same demo, live,
 with nothing to install.
