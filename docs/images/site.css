@@ -28,3 +28,24 @@
 [data-md-color-scheme="slate"][data-md-color-primary] {
   --md-typeset-a-color: #d9b072;
 }
+
+/* The link to archkeep.dev in the header (docs-theme/partials/header.html). */
+.site-link {
+  flex-shrink: 0;
+  margin: 0 .4rem;
+  font-size: .7rem;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.site-link:hover {
+  color: var(--md-accent-fg-color);
+}
+
+/* On a narrow phone, leave room for the whole title. */
+@media (max-width: 30em) {
+  .site-link {
+    margin: 0;
+    font-size: .6rem;
+  }
+}

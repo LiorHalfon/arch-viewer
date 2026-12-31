@@ -33,4 +33,6 @@ contents, no search, and the rename from archview came before how to adopt the t
   follow.
 - Zensical is young, before 1.0. The pages are plain Markdown that GitHub shows too, so moving
   to another generator means rewriting `zensical.toml` only.
+- `docs-theme/partials/header.html` is a copy of Zensical's header with two links added, since
+  no setting does it. After an upgrade of Zensical, compare it with the new original.
 - The site shows the docs of `main`, not of a release.
