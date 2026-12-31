@@ -17,10 +17,14 @@
   --md-default-fg-color: #e1dcc9;
   --md-default-fg-color--light: #aba28c;
   --md-typeset-color: #e1dcc9;
-  --md-typeset-a-color: #d9b072;
   --md-accent-fg-color: #f0d9ae;
   --md-accent-fg-color--transparent: #f0d9ae26;
   --md-primary-fg-color: #000000;
   --md-primary-bg-color: #e1dcc9;
   --md-code-bg-color: #1f150c;
+}
+
+/* The theme sets this one per primary colour, so it takes both attributes to replace it. */
+[data-md-color-scheme="slate"][data-md-color-primary] {
+  --md-typeset-a-color: #d9b072;
 }
