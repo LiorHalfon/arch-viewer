@@ -14,13 +14,13 @@ UVICORN = Repo("encode", "uvicorn")
         "github.com/encode/uvicorn",
         "https://github.com/encode/uvicorn/tree/master/uvicorn?tab=readme#install",
         "git@github.com:encode/uvicorn.git",
-        "https://gitarch.dev/encode/uvicorn",
-        "gitarch.dev/encode/uvicorn",
+        "https://archkeep.dev/encode/uvicorn",
+        "archkeep.dev/encode/uvicorn",
         "https://www.github.com/encode/uvicorn.git",
     ],
 )
 def test_repo_from_text(text):
-    assert repo_from_text(text, "gitarch.dev") == UVICORN
+    assert repo_from_text(text, "archkeep.dev") == UVICORN
 
 
 @pytest.mark.parametrize(
@@ -44,12 +44,12 @@ def test_repo_from_text(text):
     ],
 )
 def test_refuses_what_github_could_not_name(text):
-    assert repo_from_text(text, "gitarch.dev") is None
+    assert repo_from_text(text, "archkeep.dev") is None
 
 
 def test_the_own_host_comes_from_the_setting():
     assert repo_from_text("https://other.test/a/b", "other.test") == Repo("a", "b")
-    assert repo_from_text("https://gitarch.dev/a/b", "other.test") is None
+    assert repo_from_text("https://archkeep.dev/a/b", "other.test") is None
 
 
 def test_a_repo_is_compared_without_its_case():
