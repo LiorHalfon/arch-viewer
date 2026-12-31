@@ -159,6 +159,31 @@ def test_home_quotes_what_the_check_really_says() -> None:
     assert len(quoted) == 3 and set(quoted) <= set(real)
 
 
+# --- the visit counter ---
+
+
+def test_only_home_and_saved_maps_carry_the_visit_counter() -> None:
+    counted = Pages(ADDRESS, (), analytics='a"b')
+    for text in (counted.home(), counted.viewer(saved())):
+        found = re.search(r'<script type="module" src="([^"]+)" data-cf-beacon="([^"]+)">', text)
+        assert found and found[1] == pages.BEACON
+        assert json.loads(html.unescape(found[2])) == {"token": 'a"b', "spa": False}
+        parse(text)
+    for text in (
+        counted.home(filled="someone/"),
+        counted.home(message="That is not a GitHub repo."),
+        counted.waiting(Ask(REPO, None)),
+        counted.no_map_page(REPO, NoMap("blocked")),
+    ):
+        assert "cf-beacon" not in text
+
+
+def test_home_says_what_is_counted_only_when_it_is() -> None:
+    assert 'id="privacy"' in Pages(ADDRESS, (), analytics="abc").home()
+    assert 'id="privacy"' not in make().home()
+    assert "cf-beacon" not in make().home() + make().viewer(saved())
+
+
 # --- the waiting page ---
 
 

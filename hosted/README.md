@@ -40,6 +40,7 @@ All come from the environment.
 | `HOSTED_HOST` | `127.0.0.1` | The address to listen on. The Docker image sets `0.0.0.0`. |
 | `HOSTED_VISITOR_HEADER` | none | A header that holds the visitor's address, when a proxy sits in front. |
 | `HOSTED_MAPS_GB` | `4` | The most saved maps (`.json.gz`) to keep, in GB. Oldest-opened go first. Leave room on the disk for the counts and temporary files. |
+| `HOSTED_ANALYTICS_TOKEN` | none | The site's token from Cloudflare Web Analytics. With it, the home page and the saved maps count visits (ADR 0053). It is not a secret: it is in the page. |
 
 The service contacts `api.github.com` and `codeload.github.com` only. Those addresses are
 not settings.
@@ -101,6 +102,8 @@ Then set these variables:
 - `HOSTED_VISITOR_HEADER=X-Real-IP`: without it every visitor looks like one visitor.
 - `GITHUB_TOKEN`: a token that can read public data only.
 - `HOSTED_DATA=/data`.
+- `HOSTED_ANALYTICS_TOKEN`: from the snippet Cloudflare shows for `archkeep.dev` under Web
+  Analytics. Remove it to stop counting; the privacy note goes with it.
 - `HOSTED_MAPS_GB`: the default of `4` suits Railway's Hobby volume, which is capped at 5 GB.
 
 The domain's DNS is at Cloudflare. Keep its record for the site on "DNS only": behind

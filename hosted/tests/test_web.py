@@ -15,7 +15,7 @@ from archkeep_hosted.names import Ask, Repo, parse_repo
 from archkeep_hosted.outcomes import NoMap, Say
 from archkeep_hosted.pages import HomeRepo, Pages
 from archkeep_hosted.store import FORMAT, Saved, Store
-from archkeep_hosted.web import HEALTH, POLICY, create_app
+from archkeep_hosted.web import COUNTED_HEADERS, HEALTH, POLICY, create_app
 
 COMMIT = "3f2c1ab" + "0" * 33
 OWN = "maps.example"
@@ -48,7 +48,11 @@ class Site:
     def __init__(self, tmp_path: Path, **options: object) -> None:
         self.store = Store(tmp_path / "maps")
         self.drawer = Drawer()
-        self.pages = Pages("https://maps.example", (HomeRepo(Repo("pallets", "flask"), "web"),))
+        self.pages = Pages(
+            "https://maps.example",
+            (HomeRepo(Repo("pallets", "flask"), "web"),),
+            analytics=options.pop("analytics", None),  # type: ignore[arg-type]
+        )
         self.jobs = Jobs(self.drawer, per_hour=int(options.pop("per_hour", 10)))  # type: ignore[call-overload]
         blocked = frozenset(options.pop("blocked", ()))  # type: ignore[call-overload]
         header = options.pop("visitor_header", None)
@@ -548,6 +552,29 @@ def test_the_policy_text():
         "https://raw.githubusercontent.com; form-action 'self'; base-uri 'none'; "
         "frame-ancestors 'none'"
     )
+
+
+def test_only_the_counted_pages_let_the_visit_counter_in(tmp_path: Path):
+    site = Site(tmp_path, analytics="abc123")
+    site.save(UVICORN)
+    policy = COUNTED_HEADERS["Content-Security-Policy"]
+    assert (
+        policy.replace(" https://static.cloudflareinsights.com/beacon.min.js", "").replace(
+            " https://cloudflareinsights.com", ""
+        )
+        == POLICY
+    )
+
+    for address in ("/", "/encode/uvicorn"):
+        response = site.client.get(address)
+        assert "cf-beacon" in response.text, address
+        assert response.headers["content-security-policy"] == policy, address
+        assert response.headers["referrer-policy"] == "strict-origin", address
+    for address in ("/someone", "/someone/private", "/-/go?repo=x", "/nope%20nope/x"):
+        response = site.client.get(address)
+        assert "cf-beacon" not in response.text, address
+        assert response.headers["content-security-policy"] == POLICY, address
+        assert response.headers["referrer-policy"] == "no-referrer", address
 
 
 def test_the_video_can_be_read_in_parts(site: Site):

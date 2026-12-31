@@ -57,17 +57,29 @@ def test_the_settings_are_read_from_the_environment():
         "PORT": "9100",
         "HOSTED_HOST": "0.0.0.0",
         "HOSTED_VISITOR_HEADER": "X-Real-IP",
+        "HOSTED_ANALYTICS_TOKEN": "abc123",
     }
 
     found = read_settings(env)
 
     assert found == Settings(
-        "https://maps.example", Path("/var/maps"), TOKEN, 9100, "0.0.0.0", "X-Real-IP"
+        "https://maps.example",
+        Path("/var/maps"),
+        TOKEN,
+        9100,
+        "0.0.0.0",
+        "X-Real-IP",
+        analytics="abc123",
     )
 
 
 def test_the_default_address_follows_the_port():
     assert read_settings({"PORT": "9100"}).address == "http://localhost:9100"
+
+
+def test_visits_are_counted_only_with_a_token():
+    assert read_settings({}).analytics is None
+    assert read_settings({"HOSTED_ANALYTICS_TOKEN": ""}).analytics is None
 
 
 def test_an_empty_token_is_no_token():
