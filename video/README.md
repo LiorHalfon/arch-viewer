@@ -20,7 +20,8 @@ and a selected line handing the agent its sentence. Everything it shows comes fr
   leans in on what there is to read. These files stay out of git, since another system
   draws the text a pixel differently; `npm run assets` makes them again.
 
-The music is `public/music/glossy-funk-pocket.m4a`, made for this video with Suno. The
+The music is `public/music/glossy-funk-pocket.m4a`, made for this video with Suno,
+with four of its bars repeated near the end so the check's message stays up long enough to read. The
 video runs as long as it does, and its cuts fall on the song's bars (`src/timeline.ts`).
 
 ```bash

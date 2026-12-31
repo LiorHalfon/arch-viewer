@@ -47,7 +47,8 @@ pixels tall, and a recording can only show the page at the size it was recorded.
   check then reports as broken is lit.
 - Captions say what the reader gets, in a few words, not how the drawing works. The
   check's says that it is deterministic and that agents run it before they finish.
-- The music is a 34-second track made for the video. The video runs exactly as long, and
+- The music is a 44-second track made for the video (a 34-second one until 2026-12-31, when
+  four of its bars were repeated to hold the check's message longer). The video runs exactly as long, and
   each cut falls on one of its bars.
 - It renders in three frames: 1920x1080, 1080x1350 for feeds and 1080x1920 for
   stories. Captions are at least 38 px and the terminal's code at least 30 px in each.
