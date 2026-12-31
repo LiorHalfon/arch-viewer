@@ -13,19 +13,30 @@ from archkeep.server.app import UI
 from archkeep_hosted.jobs import Jobs, Status
 from archkeep_hosted.names import Ask, Repo, is_package_path, parse_repo, repo_from_text
 from archkeep_hosted.outcomes import NoMap
-from archkeep_hosted.pages import Pages
+from archkeep_hosted.pages import BEACON, Pages
 from archkeep_hosted.store import Saved, Store
 
-POLICY = (
-    "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' "
-    "'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self' "
-    "https://raw.githubusercontent.com; form-action 'self'; base-uri 'none'; "
-    "frame-ancestors 'none'"
-)
+
+def _policy(script: str = "", connect: str = "") -> str:
+    return (
+        f"default-src 'none'; script-src 'self' 'wasm-unsafe-eval'{script}; style-src 'self' "
+        "'unsafe-inline'; img-src 'self' data:; media-src 'self'; connect-src 'self' "
+        f"https://raw.githubusercontent.com{connect}; form-action 'self'; base-uri 'none'; "
+        "frame-ancestors 'none'"
+    )
+
+
+POLICY = _policy()
 _HEADERS = {
     "Content-Security-Policy": POLICY,
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
+}
+# For the pages that carry the visit counter. It ignores a report with no Referer, so they send
+# the site's own address, never the page's path.
+COUNTED_HEADERS = {
+    "Content-Security-Policy": _policy(f" {BEACON}", " https://cloudflareinsights.com"),
+    "Referrer-Policy": "strict-origin",
 }
 # Not under /-/: Railway's health check takes only letters, digits, "/" and "_". No GitHub
 # owner starts with "_", so it hides no repo.
@@ -66,7 +77,8 @@ async def _with_headers(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
     response = await call_next(request)
-    response.headers.update(_HEADERS)
+    for name, value in _HEADERS.items():
+        response.headers.setdefault(name, value)
     if request.url.path.startswith(_REVALIDATED):
         response.headers["Cache-Control"] = "no-cache"  # a redeploy must not mix old and new files
     return response
@@ -113,7 +125,7 @@ class _Web:
         return PlainTextResponse("ok")
 
     def home(self) -> Response:
-        return HTMLResponse(self._pages.home())
+        return self._countable(self._pages.home())
 
     def owner(self, owner: str) -> Response:
         if parse_repo(owner, "x") is None:
@@ -138,7 +150,11 @@ class _Web:
         if str(saved.repo) != str(ask.repo):
             return RedirectResponse(_address(saved.repo, ask.package), status_code=302)
         self._store.opened(saved.repo)
-        return HTMLResponse(self._pages.viewer(saved))
+        return self._countable(self._pages.viewer(saved))
+
+    def _countable(self, page: str) -> Response:
+        """Only for a page whose address names no repo without a map."""
+        return HTMLResponse(page, headers=COUNTED_HEADERS if self._pages.counted else None)
 
     def _unsaved(self, ask: Ask) -> Response:
         moved = self._store.moved(ask.repo)

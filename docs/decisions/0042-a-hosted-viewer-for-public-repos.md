@@ -4,7 +4,7 @@ Date: 2026-12-21
 
 ## Status
 
-Accepted. Amends N3 (local and offline) and adds V25. Host and Privacy corrected on 2026-12-29, after the first deploy.
+Accepted. Amends N3 (local and offline) and adds V25. Host and Privacy corrected on 2026-12-29, after the first deploy. ADR 0053 changes "no third-party analytics".
 
 ## Context
 

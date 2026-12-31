@@ -23,6 +23,14 @@ HOME_SAID = (
 # The viewer's own icon. Its page already links it, so only the site's pages add ICON.
 ICON = '<link rel="icon" href="/-/ui/icon.svg" type="image/svg+xml">'
 MARK = '<img src="/-/ui/icon.svg" alt="" width="22" height="22">'
+# Cloudflare's visit counter (ADR 0053). Its docs ask for type="module", and give no fixed version
+# to pin with `integrity`. Moving inside a map is not a new visit, hence "spa": false.
+BEACON = "https://static.cloudflareinsights.com/beacon.min.js"
+PRIVACY = (
+    '<p class="foot" id="privacy">Cloudflare Web Analytics counts visits to this page and to '
+    "finished maps, without cookies. It is never told the name of a repo that has no map here. "
+    "Our host, Railway, keeps a log of requests and their addresses for 7 days.</p>"
+)
 RETRY = '<button type="button" class="retry">Retry</button>'
 # Each limit, in words. A test ties every number here to the constant that enforces it.
 LIMIT_WORDS: dict[Limit, str] = {
@@ -182,15 +190,31 @@ _CASES: dict[str, Callable[[Repo, NoMap], tuple[str, str]]] = {
 }
 
 
+def _beacon(token: str | None) -> str:
+    if token is None:
+        return ""
+    facts = _e(json.dumps({"token": token, "spa": False}))
+    return f'\n  <script type="module" src="{BEACON}" data-cf-beacon="{facts}"></script>'
+
+
 def _head(title: str, extra: str = "") -> str:
     return f'<title>{_e(title)}</title>\n  <link rel="stylesheet" href="/-/site/site.css">' + extra
 
 
 class Pages:
-    def __init__(self, address: str, home: Sequence[HomeRepo]):
+    """With an `analytics` token, the home page and the saved maps carry the visit counter.
+
+    No other page does: its address may hold the name of a private repo."""
+
+    def __init__(self, address: str, home: Sequence[HomeRepo], analytics: str | None = None):
         self._address = address
         self._home = tuple(home)
+        self._beacon = _beacon(analytics)
         self._landing = Template(_site_text("home.html"))
+
+    @property
+    def counted(self) -> bool:
+        return bool(self._beacon)
 
     def home(self, filled: str = "", message: str = "") -> str:
         host = urlsplit(self._address).netloc or self._address
@@ -201,9 +225,11 @@ class Pages:
             search=_search(filled),
             repos=self._repos(),
             install=_e(INSTALL),
+            privacy=PRIVACY if self.counted else "",
             footer=_footer(),
         )
-        head = _head(HOME_TITLE, _tags(self._home_tags()))
+        beacon = "" if filled or message else self._beacon
+        head = _head(HOME_TITLE, _tags(self._home_tags()) + beacon)
         return _document(f"{head}\n  {ICON}", f'<body class="site home">{body}</body>')
 
     def _home_tags(self) -> list[tuple[str, str, str]]:
@@ -252,7 +278,7 @@ class Pages:
             "packages": list(saved.packages),
         }
         head = _head(title, self._sharing(title, said, repo, facts))
-        head += '\n  <script type="module" src="/-/site/site.js"></script>'
+        head += '\n  <script type="module" src="/-/site/site.js"></script>' + self._beacon
         return viewer_page(head, ui="/-/ui/", snapshot=_e(_map_address(saved)))
 
     def _sharing(self, title: str, said: str, repo: Repo, facts: dict[str, object]) -> str:

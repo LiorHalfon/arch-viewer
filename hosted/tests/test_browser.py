@@ -9,6 +9,7 @@ import socket
 import threading
 import time
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -66,12 +67,11 @@ def _free_port() -> int:
         return int(probe.getsockname()[1])
 
 
-@pytest.fixture(scope="module")
-def service(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+@contextmanager
+def _serving(data: Path, analytics: str | None = None) -> Iterator[str]:
     port = _free_port()
-    settings = Settings(
-        f"http://127.0.0.1:{port}", tmp_path_factory.mktemp("data"), None, port, "127.0.0.1", None
-    )
+    address = f"http://127.0.0.1:{port}"
+    settings = Settings(address, data, None, port, "127.0.0.1", None, analytics=analytics)
     with FakeGitHub(REPO, FILES) as fake:
         app = build(settings, GitHub(api=fake.address, archives=fake.address))
         server = uvicorn.Server(server_config(app, settings))
@@ -84,6 +84,12 @@ def service(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
         yield settings.address
         server.should_exit = True
         thread.join(10)
+
+
+@pytest.fixture(scope="module")
+def service(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
+    with _serving(tmp_path_factory.mktemp("data")) as address:
+        yield address
 
 
 def _raw(route: Route) -> None:
@@ -237,6 +243,42 @@ def test_the_home_pages_video_plays(page: Page, service: str):
     )
 
     assert played is True
+
+
+def test_the_visit_counter_reports_home_and_maps_but_no_repo_without_one(
+    page: Page, context: BrowserContext, tmp_path: Path
+):
+    """A stand-in for Cloudflare's script, sent and answered the way the real one is."""
+    script = """
+      const { token } = JSON.parse(document.querySelector("[data-cf-beacon]").dataset.cfBeacon);
+      fetch("https://cloudflareinsights.com/cdn-cgi/rum", {
+        method: "POST", keepalive: true, headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token, path: location.pathname }) });
+    """
+    allow = {"access-control-allow-origin": "*", "access-control-allow-headers": "content-type"}
+    seen: list[tuple[str | None, str | None]] = []
+
+    def report(route: Route) -> None:
+        if route.request.method == "POST":
+            seen.append((route.request.post_data, route.request.header_value("referer")))
+        route.fulfill(status=204, headers=allow)
+
+    context.route(
+        "https://static.cloudflareinsights.com/beacon.min.js",
+        lambda route: route.fulfill(body=script, content_type="text/javascript", headers=allow),
+    )
+    context.route("https://cloudflareinsights.com/cdn-cgi/rum", report)
+
+    with _serving(tmp_path, analytics="abc123") as address:
+        page.goto(f"{address}/nobody/nothing")
+        expect(page.locator("#waiting-message")).to_contain_text("no public repo")
+        page.goto(f"{address}/")
+        page.wait_for_load_state("networkidle")
+        _open_map(page, address)
+        page.wait_for_load_state("networkidle")
+
+    paths = ["/", f"/{REPO}"]
+    assert seen == [(f'{{"token":"abc123","path":"{p}"}}', f"{address}/") for p in paths]
 
 
 def test_the_policy_watch_reports_a_violation(context: BrowserContext, service: str):

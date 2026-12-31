@@ -33,6 +33,7 @@ class Settings:
     host: str
     visitor_header: str | None
     maps_gb: float = 4.0  # the store's limit for saved maps, in GB of .json.gz
+    analytics: str | None = None  # the site's Cloudflare Web Analytics token; it is public
 
 
 def read_settings(env: Mapping[str, str]) -> Settings:
@@ -46,6 +47,7 @@ def read_settings(env: Mapping[str, str]) -> Settings:
         env.get("HOSTED_HOST", "127.0.0.1"),
         env.get("HOSTED_VISITOR_HEADER") or None,
         float(env.get("HOSTED_MAPS_GB", "4")),
+        env.get("HOSTED_ANALYTICS_TOKEN") or None,
     )
 
 
@@ -69,7 +71,7 @@ def build(settings: Settings, github: GitHub) -> FastAPI:
     """The app and its parts. GitHub's addresses belong to `github`, never to a setting."""
     store = Store(settings.data, limit=int(settings.maps_gb * 1_000_000_000))
     blocked = read_blocked()
-    pages = Pages(settings.address, read_home())
+    pages = Pages(settings.address, read_home(), settings.analytics)
     drawer = Drawer(github, store, blocked=blocked, about=pages.about)
     # `path` takes no store lock: `jobs.ask` holds its own lock while it asks.
     jobs = Jobs(drawer, present=lambda saved: store.path(saved).is_file())
