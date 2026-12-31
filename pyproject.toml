@@ -37,7 +37,7 @@ dependencies = [
 [project.urls]
 Homepage = "https://github.com/LiorHalfon/archkeep"
 Demo = "https://liorhalfon.github.io/archkeep/"
-Documentation = "https://github.com/LiorHalfon/archkeep/tree/main/docs"
+Documentation = "https://liorhalfon.github.io/archkeep/docs/"
 Issues = "https://github.com/LiorHalfon/archkeep/issues"
 Changelog = "https://github.com/LiorHalfon/archkeep/releases"
 
@@ -55,6 +55,8 @@ dev = [
     "pyyaml>=6",
     "radon>=6.0.1",
 ]
+# The docs site (ADR 0052).
+docs = ["zensical>=0.1.8"]
 
 [build-system]
 requires = ["hatchling"]

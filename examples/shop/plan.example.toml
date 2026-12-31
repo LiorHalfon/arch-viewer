@@ -3,7 +3,7 @@
 #   archkeep check examples/shop --plan examples/shop/plan.example.toml
 #
 # A real plan lives outside the repo, such as /tmp/plan-<feature>.toml, so two sessions
-# never share one (docs/06-using-archkeep-in-a-repo.md, "Planning with an agent").
+# never share one (docs/guide/agents.md, "Planning with an agent").
 
 [[component]]
 id = "shop.orders.checkout.loyalty"

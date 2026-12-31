@@ -54,7 +54,8 @@ Read in this order:
 3. `docs/decisions/`: one ADR per decision that shaped the code; the file names say which
 4. `docs/03-reference-uncle-bob-tools.md`: the original design (arch-view, dependency-checker)
 5. `docs/04-research-tool-landscape.md`: what exists; why grimp, why not X
-6. `docs/06-using-archkeep-in-a-repo.md`: adoption, the CLAUDE.md paragraph, hooks, workspace mode
+6. `docs/guide/` and `docs/rules/`: how to use archkeep, one short page per subject. They are
+   the docs site, with `docs/index.md`, `docs/metrics.md` and `docs/comparison.md` (ADR 0052)
 7. `docs/metrics.md`: Ca, Ce, I, A, D and the zones
 8. `docs/01-video-notes.md`: the talk that started this
 
@@ -87,6 +88,8 @@ Read in this order:
 - Work in vertical slices (extract → model → CLI → UI), one feature at a time. Dogfood on `examples/shop` and on any real repo you have.
 - Never edit a rules file to make `archkeep check` pass; fix the code or ask.
 - A viewer change that needs a new field in the hosted viewer's saved answers must raise `FORMAT` in `hosted/src/archkeep_hosted/store.py`, or saved maps break.
+- A new page of the docs site goes in the `nav` of `zensical.toml`. From those pages, link to files outside
+  the site, such as ADRs, by their full GitHub address.
 - Update `docs/02-requirements.md` when a requirement changes; record decisions in `docs/decisions/` (ADR style, one file each). Specs and plans are working notes in `docs/superpowers/`, which git ignores.
 - A pull request that changes what the viewer shows has before and after screenshots in its description, not in git.
 - The README's video is made in code in `video/` (ADR 0024). When a change alters what it shows (the shop's views, how the viewer draws them, the check's output), run `npm run assets` in `video/` and commit `src/generated/archkeep.ts`; CI fails until you do. The same command captures the real viewer for the video's longest scene, so a change to the viewer's page can move what its mouse points at: look at the stills. The README's GIF is on the `media` branch, so `main`'s history does not grow with it. When the change is visible in the video and is on `main`, run `npm run render`, look at `video/out/demo.gif`, then `npm run publish-gif`; the README shows it within minutes. Never replace or delete `docs/images/demo.gif`: the README pages already on PyPI link to it.
@@ -125,6 +128,8 @@ UPDATE_GOLDEN=1 uv run pytest                      # accept new golden files, th
 (cd video && npm run render)                       # render the video and the README's GIF into video/out/
 (cd video && npm run publish-gif -- --dry-run)     # show what publishing that GIF would push; drop --dry-run to publish
 uv run scripts/build_pages.py _site                # the public demo as a static site (ADR 0022)
+uv run --group docs zensical serve                 # the docs site, on localhost (ADR 0052)
+uv run --group docs zensical build --strict        # fails on a broken link between its pages
 ```
 
 Releasing: bump `version` in `pyproject.toml`, run `uv lock` in `hosted/` (its `uv.lock`

@@ -1,0 +1,85 @@
+# The docs site (ADR 0052): uv run --group docs zensical serve
+[project]
+site_name = "archkeep"
+site_url = "https://liorhalfon.github.io/archkeep/docs/"
+site_description = "Write down which parts of your code may import which, and archkeep holds you and your AI agents to it."
+repo_url = "https://github.com/LiorHalfon/archkeep"
+repo_name = "LiorHalfon/archkeep"
+edit_uri = "edit/main/docs/"
+extra_css = ["images/site.css"]
+# The numbered files and the decisions are for people working on archkeep itself.
+exclude_docs = """
+/0*.md
+/decisions/
+/superpowers/
+"""
+nav = [
+  { "Home" = "index.md" },
+  { "Start here" = [
+    { "Get started" = "guide/getting-started.md" },
+    { "Run the check" = "guide/run-the-check.md" },
+  ] },
+  { "Every day" = [
+    { "Use the viewer" = "guide/viewer.md" },
+    { "Work with agents" = "guide/agents.md" },
+    { "Commands" = "guide/commands.md" },
+  ] },
+  { "Writing rules" = [
+    { "Rules reference" = "rules/reference.md" },
+    { "Say why a rule matters" = "rules/reasons.md" },
+    { "Choose what a rule names" = "rules/components.md" },
+    { "Forbid indirect imports" = "rules/indirect.md" },
+    { "Test code" = "rules/tests.md" },
+    { "Rules inside a sub-package" = "rules/sub-packages.md" },
+    { "Several packages" = "rules/workspaces.md" },
+  ] },
+  { "Your setup" = [
+    { "Which folder to point it at" = "guide/folders.md" },
+    { "TypeScript" = "guide/typescript.md" },
+    { "Moving from archview" = "guide/moving-from-archview.md" },
+  ] },
+  { "Background" = [
+    { "Metrics and zones" = "metrics.md" },
+    { "Compared with other tools" = "comparison.md" },
+  ] },
+]
+
+[project.theme]
+language = "en"
+logo = "images/mark.svg"
+favicon = "images/mark.svg"
+features = [
+  "content.action.edit",
+  "content.code.copy",
+  "navigation.footer",
+  "navigation.sections",
+  "navigation.top",
+  "search.highlight",
+]
+# System fonts, as in the viewer: nothing is fetched from Google.
+font = false
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[project.markdown_extensions]
+attr_list = {}
+tables = {}
+toc.permalink = true
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.superfences = {}

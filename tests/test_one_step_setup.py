@@ -279,14 +279,14 @@ def test_the_skill_names_only_commands_that_exist(name):
 
 
 def test_the_rules_skill_says_what_the_documented_paragraph_says():
-    docs = (ROOT / "docs" / "06-using-archkeep-in-a-repo.md").read_text()
+    docs = (ROOT / "docs" / "guide" / "agents.md").read_text()
     paragraph = re.search(r"```markdown\n## Architecture rules\n\n(.*?)```", docs, re.DOTALL)
 
     assert paragraph and paragraph[1] in SKILLS["architecture-rules"]
 
 
 def test_the_setup_skill_adds_the_check_the_way_the_docs_do():
-    docs = (ROOT / "docs" / "06-using-archkeep-in-a-repo.md").read_text()
+    docs = (ROOT / "docs" / "guide" / "run-the-check.md").read_text()
     action, pre_commit = re.findall(r"```yaml\n(.*?)```", SKILLS["set-up-archkeep"], re.DOTALL)
 
     assert action in docs

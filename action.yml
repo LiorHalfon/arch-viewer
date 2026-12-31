@@ -3,7 +3,7 @@
 #   - uses: actions/checkout@v7
 #   - uses: LiorHalfon/archkeep@latest
 #
-# See docs/06-using-archkeep-in-a-repo.md.
+# See docs/guide/run-the-check.md.
 name: archkeep check
 description: Fail the job when an import breaks the dependency rules in archkeep.toml.
 author: Lior Halfon

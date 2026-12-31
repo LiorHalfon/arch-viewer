@@ -10,6 +10,7 @@
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
 [![Typed with mypy](https://img.shields.io/badge/typed-mypy-blue)](pyproject.toml)
 [![Coverage 95%+](https://img.shields.io/badge/coverage-95%25%2B-brightgreen)](.github/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-read-blue)](https://liorhalfon.github.io/archkeep/docs/)
 [![MIT licence](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
 
 AI agents can't quietly break your architecture.
@@ -61,7 +62,7 @@ cd your-repo && archkeep .
 `uvx archkeep .`
 
 archkeep used to be called archview (`arch-viewer` on PyPI). The old names of the rules
-files still work: [moving from archview](docs/06-using-archkeep-in-a-repo.md#moving-from-archview).
+files still work: [moving from archview](https://liorhalfon.github.io/archkeep/docs/guide/moving-from-archview/).
 For the latest from main, before it is released:
 `uv tool install git+https://github.com/LiorHalfon/archkeep`
 
@@ -114,7 +115,7 @@ writes your answers into the rules and adds the check to your CI. By hand, it is
    it can finish.
 
    TypeScript needs Node and an `npm ci` first, and each has a few options:
-   [docs/06](docs/06-using-archkeep-in-a-repo.md#run-the-check-in-one-step).
+   [Run the check](https://liorhalfon.github.io/archkeep/docs/guide/run-the-check/).
 
 In the demo, the rules for the checkout say the `receipt` takes the order from
 `payment` only, and each step says what makes it change. The code disagrees, and
@@ -138,41 +139,41 @@ shop.orders.checkout (shop/orders/checkout/archkeep.toml)  2 problems
 2 problems in 7 components and 1 nested scope. exit 1
 ```
 
-Each problem names the file, the line and a way out, and the hint is written for an
-agent: fix the code, or ask a human to change the rule. Give each component its one
-reason to change, and `check` tells the agent what a broken rule would tie together.
-A short paragraph in your `CLAUDE.md` or `AGENTS.md` says the same, and points the agent
+Each problem names the file, the line and a way out. The hint is written for an agent: fix
+the code, or ask a human to change the rule. The `why` lines come from the one reason to
+change you give each component, so the agent sees what a broken rule would tie together.
+
+A short paragraph in your `CLAUDE.md` or `AGENTS.md` says the same. It also points the agent
 at questions it can ask instead of guessing: `archkeep why A B`, `archkeep deps X`,
-`archkeep rdeps X`, `archkeep cycles`. The plugin brings that paragraph as a skill. The
-paragraph and the full rules reference are in
-[docs/06-using-archkeep-in-a-repo.md](docs/06-using-archkeep-in-a-repo.md).
+`archkeep rdeps X` and `archkeep cycles`. The plugin brings that paragraph as a skill, and you
+can copy it from [Work with agents](https://liorhalfon.github.io/archkeep/docs/guide/agents/).
 
 ## What the viewer shows
 
-- Packages and modules as boxes in layers, with arrows from importer to imported and
-  the import count on each line.
-- Click a package to go inside it, click a module to read its source, and use the
-  breadcrumb to go back up.
-- Cycles in their main direction: the boxes take an order that leaves few imports going up,
-  and only those are red. A panel breaks each cycle into its loops. A package with a cycle
-  somewhere inside it gets a red name, so you can follow it down.
-- On a map of more than 30 lines, the ones a longer chain already makes are hidden. The
-  header says how many, and a click there draws them. Point at a box to see all of its
-  lines.
-- Broken rules as dashed lines. Click one to see the imports behind it.
-- Boxes coloured by role, instability or zone ([what those mean](docs/metrics.md)).
-  Drag boxes around, find any module with `/`, export SVG, PNG, Mermaid or DOT.
-- Scroll to pan and Cmd or Ctrl with the wheel (or a pinch) to zoom, as in Figma and
-  Miro; Space and drag pans too. `?` lists the shortcuts.
-- `archkeep serve --watch` redraws as the code changes.
-- Every box and line describes itself in a sentence, such as `receipt imports cart: 1 import,
-  breaks a rule (shop.orders.checkout.receipt → shop.orders.checkout.cart)`. Select
-  one in an agent's browser, say what is wrong with it, and the agent knows exactly what you
-  mean.
-- A plan before the code: `archkeep . --plan /tmp/plan-<feature>.toml` draws the
-  components and imports an agent means to add in purple, and the imports it will remove
-  faded, on the real graph, with the rules applied. Review it, then let the agent build it
-  ([planning with an agent](docs/06-using-archkeep-in-a-repo.md#planning-with-an-agent)).
+**The map.** Packages and modules are boxes in layers, with arrows from importer to imported
+and the import count on each line. Click a package to go inside it, click a module to read
+its source, and press `/` to find any module.
+
+**What is wrong.** Red lines are the few imports that go against the flow in a cycle, and a
+panel breaks each cycle into its loops. Broken rules are dashed lines: click one to see the
+imports behind it. A package with a cycle somewhere inside it has a red name, so you can
+follow it down.
+
+**Which parts are risky to change.** Colour the boxes by role, instability or zone
+([what those mean](https://liorhalfon.github.io/archkeep/docs/metrics/)).
+
+**A plan before the code.** `archkeep . --plan /tmp/plan-<feature>.toml` draws the components
+and imports an agent means to add in purple, and the ones it will remove faded, on the real
+graph, with the rules applied. Review it, then let the agent build it
+([planning with an agent](https://liorhalfon.github.io/archkeep/docs/guide/agents/#planning-with-an-agent)).
+
+**A way to point at things.** Every box and line describes itself in a sentence, such as
+`receipt imports cart: 1 import, breaks a rule (shop.orders.checkout.receipt →
+shop.orders.checkout.cart)`. Select one in an agent's browser, say what is wrong with it, and
+the agent knows exactly what you mean.
+
+`archkeep serve --watch` redraws as the code changes, and you can export SVG, PNG, Mermaid or
+DOT. Moving around, colours and hidden lines are in [Use the viewer](https://liorhalfon.github.io/archkeep/docs/guide/viewer/).
 
 archkeep works at the code level: its boxes are your packages and modules, and its
 arrows are their imports. If you want to understand the high-level architecture instead,
@@ -197,10 +198,10 @@ you.
 
 archkeep reads Python and TypeScript today: Python with
 [grimp](https://github.com/seddonym/grimp) and an `ast` pass, TypeScript with the repo's
-own compiler. Both land in the same language-agnostic model, so the viewer and the rules
-work the same way for each, and another language needs a new extractor, not a new tool. A monorepo can check several packages
-as one architecture, each with its own rules file and a declared public surface
-([workspace mode](docs/06-using-archkeep-in-a-repo.md#workspace-mode)).
+own compiler. The viewer and the rules work the same way for both.
+
+A monorepo can check several packages as one architecture, each with its own rules file and a
+list of the parts it publishes ([workspace mode](https://liorhalfon.github.io/archkeep/docs/rules/workspaces/)).
 
 archkeep never runs your code and never touches the network. The one exception is
 TypeScript, where it runs the repo's installed `typescript` package to resolve imports.
@@ -221,11 +222,16 @@ language, a view that did not make sense. Questions, and maps of your own code, 
 
 ## Docs
 
-- [Using archkeep in a repo](docs/06-using-archkeep-in-a-repo.md): adoption, the rules reference, a baseline for legacy code, hooks
-- [Metrics](docs/metrics.md): instability, abstractness, distance and the zones
-- [Comparison](docs/comparison.md): tach, import-linter, Ruff and Grimp, and when to use which
-- [Architecture](docs/05-architecture.md) and [decisions](docs/decisions/): how archkeep itself is built
-- [Requirements](docs/02-requirements.md)
+[**Read the docs**](https://liorhalfon.github.io/archkeep/docs/). Good places to start:
+
+- [Get started](https://liorhalfon.github.io/archkeep/docs/guide/getting-started/): install it, write your first rules, and set a
+  baseline for legacy code
+- [Rules reference](https://liorhalfon.github.io/archkeep/docs/rules/reference/): every key in `archkeep.toml`
+- [Metrics](https://liorhalfon.github.io/archkeep/docs/metrics/): instability, abstractness, distance and the zones
+- [Comparison](https://liorhalfon.github.io/archkeep/docs/comparison/): tach, import-linter, Ruff and Grimp, and when to use which
+
+How archkeep itself is built is in this repo: the [architecture](docs/05-architecture.md), the
+[decisions](docs/decisions/) and the [requirements](docs/02-requirements.md).
 
 ## Credits
 

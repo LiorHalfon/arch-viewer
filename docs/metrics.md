@@ -35,7 +35,7 @@ reports    1   1   0.50  0.00  0.50  pain
 Both counts are distinct modules across the whole project, so a component's numbers do
 not change with the level you are looking at in the viewer, or with the rules file that
 checks it
-([ADR 0046](decisions/0046-instability-counts-the-whole-project.md)). The
+([ADR 0046](https://github.com/LiorHalfon/archkeep/blob/main/docs/decisions/0046-instability-counts-the-whole-project.md)). The
 lines are about the boxes on screen, so a box can have no lines and still have an
 instability.
 
@@ -60,9 +60,9 @@ the viewer shows as "no dependencies".
 ## Abstractness, A
 
 A is the share of a component's public classes, interfaces and functions that are
-abstract ([ADR 0045](decisions/0045-abstractness-counts-definitions.md)). Only code that
+abstract ([ADR 0045](https://github.com/LiorHalfon/archkeep/blob/main/docs/decisions/0045-abstractness-counts-definitions.md)). Only code that
 does something counts, so exceptions and plain data are left out
-([ADR 0048](decisions/0048-data-and-exceptions-do-not-count-towards-abstractness.md)).
+([ADR 0048](https://github.com/LiorHalfon/archkeep/blob/main/docs/decisions/0048-data-and-exceptions-do-not-count-towards-abstractness.md)).
 
 | | Counted | Abstract |
 |---|---|---|
@@ -118,16 +118,19 @@ can. If the code changes often, put an interface in front of the part that chang
 it rarely changes, such as shared utilities or business rules, leave it alone: an
 interface added only to improve the number is more code that protects nobody.
 
-In the shop, `orders` is in the zone of pain at D = 0.83: 9 modules import the
-business rules, they import nothing, and only 2 of the 12 definitions that count are
-interfaces (A = 0.17). That is expected of business rules, which change rarely; the two
-interfaces are where the database and the payment provider plug in. `analytics`, `db`,
-`payments` and `reports` sit just inside the zone, at D = 0.33 to 0.50: each is imported
-once and offers no abstraction to import instead. `analytics` used to sit at D = 1.00,
-when 5 modules of the API imported it directly; now it implements the API's `Tracker`
-interface and only `main` imports it. `api` is on the main sequence: unstable and mostly
-concrete, near the top of the app, where change belongs. Nothing here is in the
-zone of uselessness; that takes abstract code that nothing imports.
+In the shop:
+
+- **`orders` is in the zone of pain**, at D = 0.83. 9 modules import the business rules, they
+  import nothing, and only 2 of the 12 definitions that count are interfaces (A = 0.17). That
+  is expected: business rules change rarely. The two interfaces are where the database and
+  the payment provider plug in.
+- **`analytics`, `db`, `payments` and `reports` sit just inside the zone**, at D = 0.33 to
+  0.50. Each is imported once and offers no abstraction to import instead. `analytics` used
+  to be at D = 1.00, when 5 modules of the API imported it directly. Now it implements the
+  API's `Tracker` interface and only `main` imports it.
+- **`api` is on the main sequence.** It is unstable and mostly concrete, near the top of the
+  app, where change belongs.
+- **Nothing is in the zone of uselessness.** That takes abstract code that nothing imports.
 
 ## How this differs from Martin
 

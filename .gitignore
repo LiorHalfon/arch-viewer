@@ -39,5 +39,9 @@ video/node_modules/
 
 # The demo site (uv run scripts/build_pages.py _site); GitHub Actions publishes it
 _site/
+
+# The docs site (uv run --group docs zensical serve)
+/site/
+/.cache/
 .coverage
 .coverage-js/

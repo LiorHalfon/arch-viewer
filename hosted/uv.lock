@@ -67,6 +67,7 @@ dev = [
     { name = "radon", specifier = ">=6.0.1" },
     { name = "ruff", specifier = ">=0.14" },
 ]
+docs = [{ name = "zensical", specifier = ">=0.1.8" }]
 
 [[package]]
 name = "archkeep-hosted"

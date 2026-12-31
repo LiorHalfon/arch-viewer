@@ -19,4 +19,4 @@ does nothing.
   to ask archkeep about the structure instead of guessing, and to show you a plan before
   it changes the architecture.
 
-More in [Using archkeep in a repo](https://github.com/LiorHalfon/archkeep/blob/main/docs/06-using-archkeep-in-a-repo.md).
+More in [the docs](https://liorhalfon.github.io/archkeep/docs/).
