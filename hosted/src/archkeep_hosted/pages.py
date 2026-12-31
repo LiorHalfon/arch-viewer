@@ -5,6 +5,7 @@ import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from importlib import resources
+from string import Template
 from urllib.parse import quote, urlencode, urlsplit
 
 from archkeep.server.snapshot import page as viewer_page
@@ -14,6 +15,11 @@ from archkeep_hosted.store import Saved
 
 INSTALL = "uvx archkeep ."
 ISSUES = "https://github.com/LiorHalfon/archkeep/issues/new"
+HOME_TITLE = "archkeep: AI agents can't quietly break your architecture"
+HOME_SAID = (
+    "See your code as a map of its parts and their imports, write down which part may import "
+    "which, and fail the change that breaks a rule."
+)
 # The viewer's own icon. Its page already links it, so only the site's pages add ICON.
 ICON = '<link rel="icon" href="/-/ui/icon.svg" type="image/svg+xml">'
 MARK = '<img src="/-/ui/icon.svg" alt="" width="22" height="22">'
@@ -35,8 +41,12 @@ class HomeRepo:
     caption: str
 
 
+def _site_text(name: str) -> str:
+    return (resources.files("archkeep_hosted") / "site" / name).read_text("utf-8")
+
+
 def read_home() -> tuple[HomeRepo, ...]:
-    text = (resources.files("archkeep_hosted") / "site" / "home.json").read_text("utf-8")
+    text = _site_text("home.json")
     found = []
     for item in json.loads(text):
         owner, _, name = item["repo"].partition("/")
@@ -180,20 +190,27 @@ class Pages:
     def __init__(self, address: str, home: Sequence[HomeRepo]):
         self._address = address
         self._home = tuple(home)
+        self._landing = Template(_site_text("home.html"))
 
     def home(self, filled: str = "", message: str = "") -> str:
         host = urlsplit(self._address).netloc or self._address
-        said = (
-            "Open the map of any public Python repo on GitHub. "
-            "On a repo's page, swap <code>github.com</code> "
-            f"for <code>{_e(host)}</code> in the address."
-        )
         shown = f'<p class="message" role="alert">{_e(message)}</p>' if message else ""
-        body = (
-            f"<h1>See the architecture of a Python repo</h1><p>{said}</p>"
-            f"{shown}{_search(filled)}{self._repos()}{_foot()}"
+        body = self._landing.substitute(
+            host=_e(host),
+            message=shown,
+            search=_search(filled),
+            repos=self._repos(),
+            install=_e(INSTALL),
+            footer=_footer(),
         )
-        return self._shell("archkeep: the architecture of a GitHub repo", body)
+        head = _head(HOME_TITLE, _tags(self._home_tags()))
+        return _document(f"{head}\n  {ICON}", f'<body class="site home">{body}</body>')
+
+    def _home_tags(self) -> list[tuple[str, str, str]]:
+        return [
+            ("name", "description", HOME_SAID),
+            *_card(HOME_TITLE, HOME_SAID, f"{self._address}/", self._address),
+        ]
 
     def _repos(self) -> str:
         items = "".join(
@@ -241,17 +258,10 @@ class Pages:
     def _sharing(self, title: str, said: str, repo: Repo, facts: dict[str, object]) -> str:
         pairs = [
             ("name", "description", said),
-            ("property", "og:title", title),
-            ("property", "og:description", said),
-            ("property", "og:type", "website"),
-            ("property", "og:url", f"{self._address}/{repo}"),
-            ("property", "og:image", f"{self._address}/-/site/preview.png"),
-            ("property", "og:image:width", "1200"),
-            ("property", "og:image:height", "630"),
-            ("name", "twitter:card", "summary_large_image"),
+            *_card(title, said, f"{self._address}/{repo}", self._address),
             ("name", "archkeep-hosted", json.dumps(facts, separators=(",", ":"))),
         ]
-        return "".join(f'\n  <meta {k}="{_e(n)}" content="{_e(v)}">' for k, n, v in pairs)
+        return _tags(pairs)
 
     def no_map(self, repo: Repo, problem: NoMap) -> str:
         said, step = _CASES[problem.case](repo, problem)
@@ -273,14 +283,38 @@ class Pages:
         )
 
     def _shell(self, title: str, body: str, extra: str = "") -> str:
-        return (
-            '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n'
-            '  <meta name="viewport" content="width=device-width, initial-scale=1">\n'
-            f"  {_head(title)}\n  {ICON}{extra}\n</head>\n"
+        return _document(
+            f"{_head(title)}\n  {ICON}{extra}",
             f'<body class="site"><main class="site-main">'
             f'<a class="site-brand" href="/">{MARK}archkeep</a>'
-            f"{body}{_footer()}</main></body>\n</html>\n"
+            f"{body}{_footer()}</main></body>",
         )
+
+
+def _document(head: str, body: str) -> str:
+    return (
+        '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n'
+        '  <meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        f"  {head}\n</head>\n{body}\n</html>\n"
+    )
+
+
+def _card(title: str, said: str, url: str, address: str) -> list[tuple[str, str, str]]:
+    """The tags a shared link's preview is made from."""
+    return [
+        ("property", "og:title", title),
+        ("property", "og:description", said),
+        ("property", "og:type", "website"),
+        ("property", "og:url", url),
+        ("property", "og:image", f"{address}/-/site/preview.png"),
+        ("property", "og:image:width", "1200"),
+        ("property", "og:image:height", "630"),
+        ("name", "twitter:card", "summary_large_image"),
+    ]
+
+
+def _tags(pairs: Sequence[tuple[str, str, str]]) -> str:
+    return "".join(f'\n  <meta {k}="{_e(n)}" content="{_e(v)}">' for k, n, v in pairs)
 
 
 def _footer() -> str:

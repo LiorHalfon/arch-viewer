@@ -17,6 +17,16 @@ uv run archkeep-hosted stats      # the counts, as JSON
 
 At the start it queues a map for each repo on the home page that has none.
 
+## The home page
+
+`src/archkeep_hosted/site/home.html` holds its words and `site.css` its looks. Its pictures
+come from the real viewer on `examples/shop`. When the viewer or the shop looks different, take
+them again and look at them:
+
+```
+uv run scripts/capture_home.py
+```
+
 ## Settings
 
 All come from the environment.
