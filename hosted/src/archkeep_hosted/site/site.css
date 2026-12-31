@@ -112,22 +112,24 @@ body.home p { text-wrap: pretty; }
 a.shot { text-decoration: none; }
 a.shot:hover img { border-color: var(--accent); }
 .caption { display: block; margin-top: 14px; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
+.home .film { max-width: 1000px; }
+.film video { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shade); }
 .story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 48px); align-items: center; }
 .home figure { margin: 0 0 20px; }
 .home figure:last-child { margin-bottom: 0; }
 .home figcaption { margin-bottom: 8px; font-weight: 600; font-size: 15px; }
-body.home pre { margin: 0; background: var(--bg); line-height: 1.6; }
+body.home pre { margin: 0; line-height: 1.6; }
+/* A box takes the colour its band does not have. */
+body.home .plain pre, .home .plain .repos li { background: var(--bg); }
 .home pre ins { color: var(--added); text-decoration: none; }
 .home pre b { color: var(--violation); }
 .home .plan { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: center; }
 .home .repos { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; margin: 0; }
-.home .repos li { background: var(--bg); }
 .home .repos li:hover { border-color: var(--accent); }
 .home .repos a { flex-direction: column; gap: 2px; padding: 14px 16px; }
 .home .repos .name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .home .repos .muted { font-size: 14px; }
 .setup { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 32px; }
-body.home .setup pre { background: var(--surface); }
 body.home .setup p { margin: 12px 0 0; }
 .home .end { padding-block: 32px; border-top: 1px solid var(--border); }
 .home .end .foot { margin: 0; }

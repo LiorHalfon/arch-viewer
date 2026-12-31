@@ -27,8 +27,14 @@ It never said that archkeep also holds code to rules, which is what sets it apar
 - The site's own pages use four colours Lior picked: black, two browns (`#1f150c`, `#412d15`)
   and a cream (`#e1dcc9`). Dark mode is on pure black, light mode on lighter
   tints of the cream. The maps keep the viewer's colours.
+- The demo video (ADR 0024) has its own band under the first screen, about 1000 px wide, where its
+  captions can be read. It has music, so it never starts by itself, and it loads only when played.
+- The page serves its own copy, `site/demo.mp4`, compressed to less than 4 MB. GitHub's raw files do
+  not come as a video, and another host would need a place in the content security policy.
 
 ## Consequences
 
+- Each new `demo.mp4` stays in the history that every clone downloads, unlike the README's GIF.
+  Replace it when what it shows is wrong, not at every render.
 - When the viewer or the shop looks different, someone has to run the script again. No test
   notices an old picture.

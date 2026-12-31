@@ -222,6 +222,23 @@ def test_at_375_px_the_header_is_reachable_and_nothing_overflows(page: Page, ser
     assert _overflowing(page) == []
 
 
+def test_the_home_pages_video_plays(page: Page, service: str):
+    page.goto(f"{service}/")
+
+    # Waited for in the page: wait_for_function needs an eval, which the policy refuses.
+    played = page.evaluate(
+        """() => new Promise((done) => {
+            const video = document.querySelector("video");
+            video.muted = true;
+            video.ontimeupdate = () => video.currentTime > 0 && done(true);
+            video.play().catch((error) => done(String(error)));
+            setTimeout(() => done("no progress"), 15000);
+        })"""
+    )
+
+    assert played is True
+
+
 def test_the_policy_watch_reports_a_violation(context: BrowserContext, service: str):
     """The watch itself works, so a quiet run means something."""
     own = context.new_page()
