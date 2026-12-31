@@ -15,7 +15,9 @@ It never said that archkeep also holds code to rules, which is what sets it apar
 
 - The home page of the hosted viewer is the landing page. There is no second site, so
   `archkeep.dev/owner/repo` and the page that explains it stay one service and one deploy.
-- The headline is about the checker, and the picture beside it is the map. The box for a repo
+- The headline is about the checker, and the picture beside it is the map. The motto, "Keep the
+  architecture", is beside the logo and in the page's title. Lior chose that over making it the
+  headline. The box for a repo
   stays in the first screen, since trying it is the fastest way to understand it.
 - The page is `hosted/src/archkeep_hosted/site/home.html`, plain HTML with a few `$names` that
   `pages.py` fills in. It has no script, and the content security policy does not change.

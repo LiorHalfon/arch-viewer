@@ -131,6 +131,8 @@ body.home .setup pre { background: var(--surface); }
 body.home .setup p { margin: 12px 0 0; }
 .home .end { padding-block: 32px; border-top: 1px solid var(--border); }
 .home .end .foot { margin: 0; }
+body.home .motto { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; margin: 0; font-size: 15px; color: var(--muted); }
+body.home .end .motto { margin-bottom: 16px; }
 .home .end .site-footer { margin-top: 16px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; }
 @media (max-width: 860px) {
   .hero .wrap, .story, .home .plan { grid-template-columns: minmax(0, 1fr); }

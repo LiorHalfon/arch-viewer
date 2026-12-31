@@ -81,7 +81,7 @@ def test_home_page(site: Site):
     response = site.client.get("/")
 
     assert response.status_code == 200
-    assert "quietly break your architecture" in response.text
+    assert "quietly break your architecture</h1>" in response.text
 
 
 def test_owner_page_fills_the_owner(site: Site):
@@ -95,7 +95,7 @@ def test_a_bad_owner_is_a_404_home_page_with_a_message(site: Site):
     response = site.client.get("/favicon.ico")
 
     assert response.status_code == 404
-    assert "quietly break your architecture" in response.text
+    assert "quietly break your architecture</h1>" in response.text
     assert 'role="alert"' in response.text
 
 

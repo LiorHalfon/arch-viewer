@@ -472,5 +472,6 @@ def test_every_shell_page_gives_two_next_steps() -> None:
         assert "The same view for private code. Nothing leaves your machine." in footer
         feedback = [h for h in hrefs(footer) if "template=idea.yml" in h]
         assert feedback and feedback[0].startswith(ISSUES)
+        assert unquote(feedback[0]).endswith("title=Feedback on archkeep")
         assert "\u2014" not in footer and "Claude" not in footer
         parse(text)
