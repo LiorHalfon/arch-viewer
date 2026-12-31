@@ -2,7 +2,7 @@ name: Release
 
 # Push a tag like v0.2.0 after bumping `version` in pyproject.toml. The release is
 # created only if the tag matches that version and the CI checks pass. The same tag then
-# goes to PyPI as archkeep (ADR 0029). Last, the floating tag v0.2 moves to it, so
+# goes to PyPI as archkeep (ADRs 0029, 0049). Last, the floating tag v0.2 moves to it, so
 # `@v0.2` always means the latest 0.2.x, and the tag `latest` too, so `@latest` is the
 # newest release for a git install and for the GitHub Action (ADR 0036).
 on:
@@ -66,6 +66,27 @@ jobs:
         uses: pypa/gh-action-pypi-publish@v1.14.3
         with:
           # a rerun of the workflow for the same tag leaves the files already there
+          skip-existing: true
+
+  # The name from before 0.12.0 (ADR 0049). Its version never changes, so every release after
+  # the first finds it there and skips it.
+  pypi-old-name:
+    needs: pypi
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/arch-viewer/
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.1.0
+      - name: Build
+        run: uv build compat/arch-viewer --out-dir dist
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@v1.14.3
+        with:
           skip-existing: true
 
   # After PyPI, because the GitHub Action at `@v0.2` or `@latest` installs this version

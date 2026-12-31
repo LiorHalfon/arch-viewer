@@ -124,13 +124,14 @@ Both read the *actual* imports from the source. Guidance never overrides reality
 | G3 | A ready-made snippet for `CLAUDE.md` / a hook so that `archkeep check` must pass before an agent hands off; checker messages are written to be read by an agent with a small context budget (terse, no decoration in `--format json`). | MVP | 12:33–15:14 (deterministic tools beat steering) |
 | G4 | The checker never auto-fixes; it reports. The agent (or human) decides how to restore the dependency direction. | MVP | 27:48–28:06 |
 | G5 | Another repo runs `archkeep check` in one step: a pre-commit hook (`id: archkeep`), a GitHub Action (`uses: LiorHalfon/archkeep@latest`) and a Claude Code plugin with G3's Stop hook, its paragraph as a skill, and a skill that sets archkeep up in a repo with the human. All three ship from this repository. | MVP | LH (2026-12-19); ADR 0036 |
+| G6 | The names from before the rename keep working: `archview.toml`, `[archview]`, `[tool.archview]`, `archview-baseline.json`, the pre-commit id `archview`, and `arch-viewer` on PyPI with its two commands. `check` lists the files to rename (`old_name`) and does not fail for them. | MVP | Rename, ADR 0049 |
 
 ## 8. Non-functional requirements
 
 - **N1 Deterministic.** Same source → byte-identical JSON and identical layout; sorting is by name everywhere ties exist. Required for CI diffs and for agents.
 - **N2 Static only.** Never import or execute the analysed project's own source (safety, speed, no side effects). One carve-out: to read TypeScript, archkeep loads and runs the **compiler** from the analysed repo's `node_modules` (`typescript`), because tsc's resolution is what makes a tsconfig mean what it says. The repo's sources are parsed, never executed, but analysing an untrusted repo does run that repo's installed `typescript`.
 - **N3 Local & offline.** The installed tool makes no network calls. The hosted viewer is a separate service that reads public GitHub repos only, and the installed tool never contacts it.
-- **N4 Python target.** Analyse Python 3.11+ code; the tool itself runs on 3.12+. Install from PyPI as `archkeep` with `uv tool install` / `uvx` or as a dev dependency; the command is `archkeep` (ADR 0029).
+- **N4 Python target.** Analyse Python 3.11+ code; the tool itself runs on 3.12+. Install from PyPI as `archkeep` with `uv tool install` / `uvx` or as a dev dependency; the command is `archkeep` (ADR 0049).
 - **N5 Permissive dependencies only** (MIT/BSD/Apache/EPL-2.0 for ELK); no GPL/AGPL/non-commercial libraries in the runtime path.
 - **N6 Tested the way Bob builds tools**: unit tests for the core, a small fixture project with relative imports, re-exports, `TYPE_CHECKING` imports, a dynamic import and a cycle; golden JSON tests; high coverage; small functions (his notes: cyclomatic complexity ≤ 5 where practical), and no function over 8 CRAP, in Python or JavaScript, which CI checks (ADRs 0038 and 0041).
 - **N7 Dogfooding.** Run it on real repos, read-only, like Bob's empire-2025, and on `examples/shop`, the demo the README's video is made from.
@@ -145,7 +146,7 @@ Call graphs and class diagrams (pyan3/pyreverse territory), runtime tracing, git
 1. **Viewer stack**: Graphviz-in-the-browser (fastest, matches import-linter's `explore`) vs React + ELK + React Flow (more app-like, better for V2 interactions). See `05-architecture.md`.
 2. **Rules format**: a minimal `allowed`-map (DC style, agent-friendly) vs adopting import-linter contract semantics so existing `.importlinter` files work. Recommendation: DC-style first, import-linter import/export later.
 3. **Edge granularity for `__init__` re-exports**: attribute to the package (grimp default) vs resolve to the defining module (needs symbol resolution, e.g. scip-python). Start with grimp's behaviour; revisit if re-exports hide real dependencies.
-4. **Name**: decided in ADR 0029. The command and import package stay `archkeep`; on PyPI, where `archkeep` is taken, the distribution is `archkeep`.
+4. **Name**: decided in ADR 0049. Everything is called `archkeep`; before 0.12.0 it was `archview`, and `arch-viewer` on PyPI (ADR 0029).
 5. **Component definition for flat packages**: default = sub-packages; decide on the pattern syntax for explicit components (glob vs regex).
 
 ## 11. Acceptance for the MVP (definition of done)

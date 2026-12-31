@@ -1,7 +1,8 @@
 # `archkeep check` for pre-commit (ADR 0036). A repo that uses it writes only `repo`,
 # `rev` and `id: archkeep` in its .pre-commit-config.yaml; see
 # docs/06-using-archkeep-in-a-repo.md.
-- id: archkeep
+- &hook
+  id: archkeep
   name: archkeep check
   description: Fail when an import breaks the dependency rules in archkeep.toml.
   entry: archkeep check
@@ -10,4 +11,8 @@
   pass_filenames: false
   # What can change the answer: the code, the rules and what resolves the imports. By
   # name and not `types_or`, because pre-commit has no type for .mts and .cts files.
-  files: '(\.(py|pyi|ts|tsx|mts|cts|js|jsx|mjs|cjs)|(^|/)(archkeep\.toml|archkeep-baseline\.json|pyproject\.toml|package\.json|tsconfig[^/]*\.json))$'
+  files: '(\.(py|pyi|ts|tsx|mts|cts|js|jsx|mjs|cjs)|(^|/)(arch(keep|view)\.toml|arch(keep|view)-baseline\.json|pyproject\.toml|package\.json|tsconfig[^/]*\.json))$'
+
+# The id from before the rename (ADR 0049), for a config that still names it.
+- <<: *hook
+  id: archview

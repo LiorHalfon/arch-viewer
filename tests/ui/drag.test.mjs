@@ -33,6 +33,14 @@ test("boxes saved for the old layout are not read, and are left where they are",
   assert.deepEqual(storage.data, { "archkeep.layout.v1": old, "archkeep.layout.v2": JSON.stringify({ v: { a: [7, 8] } }) });
 });
 
+test("boxes saved before the rename to archkeep are read until something is saved", () => {
+  const old = JSON.stringify({ v: { a: [1, 2] } });
+  const storage = memory({ "archview.layout.v2": old });
+  assert.deepEqual([...loadMoved(storage, "v", new Set(["a"]))], [["a", { x: 1, y: 2 }]]);
+  saveMoved(storage, "v", new Map([["a", { x: 7, y: 8 }]]));
+  assert.deepEqual([...loadMoved(storage, "v", new Set(["a"]))], [["a", { x: 7, y: 8 }]]);
+});
+
 test("storage that throws or holds junk loads nothing", () => {
   const throwing = { getItem: () => { throw new Error("blocked"); } };
   assert.equal(loadMoved(throwing, "v", new Set(["a"])).size, 0);

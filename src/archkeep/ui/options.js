@@ -1,7 +1,7 @@
 // The viewer's options, remembered per browser in localStorage under
 // `archkeep.options`: the two filters, whether every line is drawn, the colour scheme,
 // the legend, the file drawer and the side panel's width. The viewer writes nothing into
-// the repo it analyses.
+// the repo it analyses. Options saved before the rename to archkeep are still read (ADR 0049).
 
 import { LIGHT, schemeFromOptions } from "./colour.js";
 import { panelWidth } from "./resize.js";
@@ -10,7 +10,7 @@ import { $, state } from "./state.js";
 export function loadOptions() {
   /** @type {Record<string, unknown>} */
   let saved = {};
-  try { saved = JSON.parse(localStorage.getItem("archkeep.options") || "{}") || {}; } catch { /* storage unavailable */ }
+  try { saved = JSON.parse(localStorage.getItem("archkeep.options") || localStorage.getItem("archview.options") || "{}") || {}; } catch { /* storage unavailable */ }
   const { colour, zones, ...kept } = saved;  // before ADR 0017 `zones` was a checkbox; schemeFromOptions reads it
   Object.assign(state.options, kept, { colour: schemeFromOptions({ colour, zones }) });
 }

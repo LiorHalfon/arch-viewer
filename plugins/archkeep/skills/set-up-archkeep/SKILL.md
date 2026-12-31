@@ -12,8 +12,8 @@ you write them down.
 
 ## 1. Write down today's imports
 
-- If `archkeep --help` does not run, ask the human whether you may run
-  `uv tool install archkeep`. The package named `archkeep` on PyPI is a different project.
+- If `command -v archkeep` finds nothing, ask the human whether you may run
+  `uv tool install archkeep`.
 - A TypeScript repo needs its own packages installed first (`npm ci`).
 - Run `archkeep init` at the root of the repo. If it already has rules, in `archkeep.toml`
   or under `[tool.archkeep]` in `pyproject.toml`, keep them and go on.
@@ -102,7 +102,7 @@ For pre-commit, add this to `.pre-commit-config.yaml`, then run
 ```yaml
 repos:
   - repo: https://github.com/LiorHalfon/archkeep
-    rev: v0.11.0
+    rev: v0.12.0
     hooks:
       - id: archkeep
 ```

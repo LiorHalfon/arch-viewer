@@ -3,6 +3,8 @@
 The rules live in `archkeep.toml` under `[archkeep]`, or in `pyproject.toml` under
 `[tool.archkeep]`. Mistakes are reported with the key path and a suggestion, never
 silently ignored: a typo in a rules file would otherwise switch a rule off.
+
+The names from before the rename, `archview.toml` and `[archview]`, still work (ADR 0049).
 """
 
 from __future__ import annotations
@@ -28,6 +30,8 @@ from archkeep.rules.config import (
 )
 
 RULES_FILE = "archkeep.toml"
+OLD_RULES_FILE = "archview.toml"
+TABLES = ("archkeep", "archview")  # today's name for the table, then the old one
 
 ZONES = ("pain", "useless")
 
@@ -89,15 +93,26 @@ NESTED_KEYS = frozenset(
 ROOT_ONLY_KEYS = frozenset(TOP_KEYS) - NESTED_KEYS
 
 
+def rules_in(folder: Path) -> Path | None:
+    """The rules file in `folder`: `archkeep.toml`, or else one under the old name."""
+    paths = (folder / RULES_FILE, folder / OLD_RULES_FILE)
+    return next((path for path in paths if path.is_file()), None)
+
+
 def find_config(repo: Path) -> Path | None:
     """`archkeep.toml` wins; otherwise `pyproject.toml` if it has `[tool.archkeep]`."""
-    rules = repo / RULES_FILE
-    if rules.is_file():
+    rules = rules_in(repo)
+    if rules is not None:
         return rules
     pyproject = repo / "pyproject.toml"
-    if pyproject.is_file() and "archkeep" in read_toml(pyproject).get("tool", {}):
+    if pyproject.is_file() and _table_name(read_toml(pyproject).get("tool", {})):
         return pyproject
     return None
+
+
+def _table_name(tables: dict[str, Any]) -> str | None:
+    """Which of `TABLES` is there, today's name first."""
+    return next((name for name in TABLES if name in tables), None)
 
 
 def config_at(path: Path | None) -> Config:
@@ -106,11 +121,11 @@ def config_at(path: Path | None) -> Config:
 
 
 def load_config(path: Path) -> Config:
-    data = read_toml(path)
+    tables, prefix = read_toml(path), ""
     if path.name == "pyproject.toml":
-        table, where = data.get("tool", {}).get("archkeep"), "tool.archkeep"
-    else:
-        table, where = data.get("archkeep"), "archkeep"
+        tables, prefix = tables.get("tool", {}), "tool."
+    name = _table_name(tables) or TABLES[0]
+    table, where = tables.get(name), f"{prefix}{name}"
     if not isinstance(table, dict):
         raise ConfigError(f"{path.name}: no [{where}] table")
     return parse_config(table, where=where, path=path.name)
@@ -118,10 +133,12 @@ def load_config(path: Path) -> Config:
 
 def load_nested_config(path: Path, root: Config, shown: str, scope: str) -> Config:
     """Read `[archkeep]` from a nested rules file, naming it by `shown` in errors."""
-    table = read_toml(path, shown).get("archkeep")
+    tables = read_toml(path, shown)
+    name = _table_name(tables) or TABLES[0]
+    table = tables.get(name)
     if not isinstance(table, dict):
-        raise ConfigError(f"{shown}: no [archkeep] table")
-    return parse_nested_config(table, root, shown, scope)
+        raise ConfigError(f"{shown}: no [{name}] table")
+    return parse_nested_config(table, root, shown, scope, name)
 
 
 def parse_nested_config(

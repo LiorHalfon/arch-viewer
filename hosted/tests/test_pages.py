@@ -15,7 +15,7 @@ from archkeep_hosted.github import MAX_ARCHIVE
 from archkeep_hosted.names import Ask, Repo
 from archkeep_hosted.outcomes import NoMap
 from archkeep_hosted.pages import HomeRepo, Pages, read_home
-from archkeep_hosted.store import Saved
+from archkeep_hosted.store import FORMAT, Saved
 from archkeep_hosted.unpack import DEFAULT_LIMITS
 
 ADDRESS = "https://maps.example"
@@ -34,7 +34,7 @@ def saved(**changes: object) -> Saved:
         "package": "fastapi",
         "commit": "3f2c1ab" + "0" * 33,
         "archkeep": "0.9",
-        "format": 1,
+        "format": FORMAT,
         "made": 1000.0,
         "checked": 2000.0,
         "boxes": 27,

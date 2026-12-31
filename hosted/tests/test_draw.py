@@ -17,7 +17,7 @@ from archkeep_hosted.github import GitHub
 from archkeep_hosted.names import Ask, Repo
 from archkeep_hosted.outcomes import NoMap
 from archkeep_hosted.pages import Pages
-from archkeep_hosted.store import Store
+from archkeep_hosted.store import FORMAT, Store
 
 REPO = Repo("o", "r")
 SHA = "a" * 40
@@ -143,7 +143,7 @@ def test_a_new_repo_is_drawn_saved_and_said_in_order(site, store, scratch, monke
     assert said == [("found", None), ("downloaded", 3), ("drawing", 3)]
     assert (saved.repo, saved.package, saved.commit) == (REPO, "r", SHA)
     assert (saved.boxes, saved.dependencies, saved.packages) == (2, 1, ("r",))
-    assert saved.format == 1
+    assert saved.format == FORMAT
     assert saved.archkeep == draw_module.archkeep_version()
     assert saved.made == saved.checked > 0
     assert store.find(Ask(REPO, None)) == saved

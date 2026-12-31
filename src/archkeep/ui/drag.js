@@ -6,6 +6,7 @@ export const DRAG_THRESHOLD = 4;
 // v2: positions saved before the boxes were placed by the main lines would land in the
 // wrong places, so they are not read.
 export const STORE_KEY = "archkeep.layout.v2";
+const OLD_STORE_KEY = "archview.layout.v2";  // read until something is saved (ADR 0049)
 
 // Past 4 px it is a drag; anything less is a click and keeps its meaning.
 /** @type {(start: { x: number, y: number }, now: { x: number, y: number }) => boolean} */
@@ -22,13 +23,16 @@ export function layoutKey({ repo, project, package: pkg, root, externals, hideTe
 }
 
 // `storage` is null where the page may not keep anything (diagram.js).
+/** @param {Pick<Storage, "getItem"> | null} storage */
+const stored = (storage) => storage?.getItem(STORE_KEY) ?? storage?.getItem(OLD_STORE_KEY);
+
 /**
  * @param {Storage | null} storage
  * @returns {Record<string, unknown>}
  */
 function readAll(storage) {
   try {
-    const all = JSON.parse(storage?.getItem(STORE_KEY) ?? "{}");
+    const all = JSON.parse(stored(storage) ?? "{}");
     return all && typeof all === "object" && !Array.isArray(all) ? all : {};
   } catch {
     return {};  // no storage, blocked storage, or not JSON

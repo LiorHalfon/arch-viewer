@@ -75,6 +75,7 @@ from archkeep.rules.rules_file import (
     load_config,
     load_nested_config,
     parse_nested_config,
+    rules_in,
 )
 from archkeep.workspace import (
     Workspace,
@@ -545,8 +546,9 @@ def _init_scope(args: argparse.Namespace) -> int:
     _note_unread(project.model.unread)
     scope = _scope_package(project.model, args.root)
     target = scope_dir(project, scope) / RULES_FILE
-    _refuse_to_overwrite(args, target)
-    config = _scope_config(project, scope, target)
+    existing = rules_in(target.parent) or target
+    _refuse_to_overwrite(args, existing)
+    config = _scope_config(project, scope, existing)
     text = infer_scope_rules(project.model, scope, config, externals=args.externals)
     return _write_rules(args, target, text)
 

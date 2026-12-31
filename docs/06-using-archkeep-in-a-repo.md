@@ -7,10 +7,9 @@ uv tool install archkeep
 cd ~/git/some-repo && archkeep .                 # opens the viewer (same as `archkeep serve .`)
 ```
 
-archkeep is on PyPI as `archkeep` (ADR 0029); the command is `archkeep`, or
-`archkeep`, which is the same. To run it without installing, `uvx archkeep check`.
-To stay on one minor line, ask for it: `uv tool install 'archkeep~=0.11.0'` is the
-newest 0.11.x. To move to a newer release:
+To run it without installing, `uvx archkeep check`.
+To stay on one minor line, ask for it: `uv tool install 'archkeep~=0.12.0'` is the
+newest 0.12.x. To move to a newer release:
 
 ```bash
 uv tool upgrade archkeep
@@ -19,14 +18,42 @@ uvx archkeep@latest check
 
 The latest from main, before it is released, installs from GitHub:
 `uv tool install git+https://github.com/LiorHalfon/archkeep`. Each release also moves
-the git tags `latest` and `v0.11` (the newest 0.11.x), for `...archkeep@latest`.
-
-If you installed archkeep from GitHub before it was on PyPI, that tool is called
-`archkeep` and owns the `archkeep` command; remove it first with
-`uv tool uninstall archkeep`.
+the git tags `latest` and `v0.12` (the newest 0.12.x), for `...archkeep@latest`.
 
 From a checkout of this repo, `uv tool install --editable .` puts `archkeep` on the PATH
 with your edits live.
+
+## Moving from archview
+
+archkeep was called archview, and `arch-viewer` on PyPI, before 0.12.0 (ADR 0049). Your rules
+keep working under their old names, and `check` lists the files to rename. A later release
+will stop reading them.
+
+1. Install it under its new name:
+
+   ```bash
+   uv tool uninstall arch-viewer    # or archview, if you installed it from GitHub
+   uv tool install archkeep
+   ```
+
+2. In each repo, rename the files and what is inside them:
+
+   ```bash
+   git ls-files '*archview.toml' '*archview-baseline.json' | while read -r f; do
+     new="$(dirname "$f")/$(basename "$f" | sed 's/archview/archkeep/')"
+     git mv "$f" "$new"
+     perl -pi -e 's/archview/archkeep/g' "$new"
+   done
+   ```
+
+   Rules in `pyproject.toml` stay there: change each `[tool.archview` to `[tool.archkeep`.
+3. In a GitHub workflow, change `LiorHalfon/arch-viewer` to `LiorHalfon/archkeep`. GitHub does
+   not redirect actions, so the old line fails. An action's `version` has to be 0.12.0 or later.
+4. In `.pre-commit-config.yaml`, change the `repo` and the `id`, and run `pre-commit autoupdate`.
+   The old ones still work.
+5. For the Claude Code plugin, run `claude plugin marketplace remove arch-viewer`, then
+   [install it again](#claude-code-plugin).
+6. Change the commands in the repo's `CLAUDE.md` or `AGENTS.md` from `archview` to `archkeep`.
 
 ## Which folder to point it at
 
@@ -149,8 +176,8 @@ TypeScript needs Node and the repo's own packages, so install them between the t
       - run: npm ci
 ```
 
-- The ref picks the version of archkeep too. `@latest` is the newest release, `@v0.11` the
-  newest 0.11.x, and `@v0.11.0` is always that one. Pin one if a new release should not be
+- The ref picks the version of archkeep too. `@latest` is the newest release, `@v0.12` the
+  newest 0.12.x, and `@v0.12.0` is always that one. Pin one if a new release should not be
   able to change the result of a build.
 - `path` checks another directory, such as one package of a monorepo, and `version` runs
   another release:
@@ -159,7 +186,7 @@ TypeScript needs Node and the repo's own packages, so install them between the t
       - uses: LiorHalfon/archkeep@latest
         with:
           path: packages/core
-          version: 0.11.0
+          version: 0.12.0
   ```
 
 ### pre-commit
@@ -169,7 +196,7 @@ In `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/LiorHalfon/archkeep
-    rev: v0.11.0
+    rev: v0.12.0
     hooks:
       - id: archkeep
 ```

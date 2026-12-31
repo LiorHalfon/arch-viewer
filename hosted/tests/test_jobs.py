@@ -8,7 +8,7 @@ import pytest
 from archkeep_hosted.jobs import Jobs, Status
 from archkeep_hosted.names import Ask, Repo
 from archkeep_hosted.outcomes import NoMap, Say
-from archkeep_hosted.store import Saved
+from archkeep_hosted.store import FORMAT, Saved
 
 
 def ask_for(name: str, owner: str = "o", package: str | None = None) -> Ask:
@@ -16,7 +16,7 @@ def ask_for(name: str, owner: str = "o", package: str | None = None) -> Ask:
 
 
 def saved_for(ask: Ask) -> Saved:
-    return Saved(ask.repo, ask.package or "p", "a" * 40, "1", 1, 0.0, 0.0, 3, 2, ("p",))
+    return Saved(ask.repo, ask.package or "p", "a" * 40, "1", FORMAT, 0.0, 0.0, 3, 2, ("p",))
 
 
 def wait_until(check: Callable[[], bool], timeout: float = 5.0) -> None:

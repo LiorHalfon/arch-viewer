@@ -28,8 +28,14 @@ INSTALLED = f"{Path(sys.executable).parent}:{SYSTEM}"  # the environment's own a
 
 @pytest.fixture(scope="module")
 def hook() -> dict:
-    (only,) = yaml.safe_load((ROOT / ".pre-commit-hooks.yaml").read_text())
-    return only
+    hook, _ = yaml.safe_load((ROOT / ".pre-commit-hooks.yaml").read_text())
+    return hook
+
+
+def test_the_hook_still_answers_to_its_old_id(hook):
+    _, old = yaml.safe_load((ROOT / ".pre-commit-hooks.yaml").read_text())
+
+    assert old == hook | {"id": "archview"}
 
 
 def test_the_pre_commit_hook_runs_an_installed_command_once_for_the_whole_repo(hook):
@@ -54,6 +60,8 @@ def test_the_pre_commit_hook_runs_an_installed_command_once_for_the_whole_repo(h
         "archkeep.toml",
         "shop/orders/checkout/archkeep.toml",
         "archkeep-baseline.json",
+        "archview.toml",
+        "archview-baseline.json",
         "pyproject.toml",
         "tsconfig.json",
         "packages/core/tsconfig.build.json",
@@ -219,10 +227,22 @@ def test_nothing_runs_without_archkeep(shop):
     assert stop(shop, path=SYSTEM) == (0, "")
 
 
-def test_another_projects_archkeep_command_is_left_alone(shop, tmp_path):
-    path = fake(tmp_path / "bin", "archkeep", "echo 'No such command: check' >&2; exit 2")
+def test_another_projects_archview_command_is_left_alone(shop, tmp_path):
+    path = fake(tmp_path / "bin", "archview", "echo 'No such command: check' >&2; exit 2")
 
     assert stop(shop, path=path) == (0, "")
+
+
+def test_the_command_from_before_the_rename_still_runs_the_check(shop, tmp_path):
+    path = fake(tmp_path / "bin", "arch-viewer", 'echo "$@" >&2; exit 2')
+
+    assert stop(shop, path=path) == (2, f"check {shop} --stop-hook\n")
+
+
+def test_rules_under_their_old_name_count(shop):
+    (shop / "archkeep.toml").rename(shop / "archview.toml")
+
+    assert stop(shop)[0] == 2
 
 
 def test_a_repo_without_rules_is_never_read(tmp_path):

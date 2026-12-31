@@ -22,5 +22,4 @@ dependencies between them, write the plan to `/tmp/plan-<feature>.toml`, run
 A plan file lists `[[component]]` entries with an `id`, and `[[import]]` and `[[remove]]`
 entries with `from` and `to`. Ids are full, as `archkeep graph` prints them.
 
-If `archkeep` is not installed, ask the human to run `uv tool install archkeep`. On
-PyPI, the package named `archkeep` is a different project.
+If `archkeep` is not installed, ask the human to run `uv tool install archkeep`.

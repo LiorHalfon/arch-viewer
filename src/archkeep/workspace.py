@@ -26,7 +26,14 @@ from archkeep.model.layers import assign_layers
 from archkeep.model.metrics import DEFAULT_THRESHOLD
 from archkeep.model.query import Cycle, cycles_among
 from archkeep.model.view import View, ViewEdge, ViewNode
-from archkeep.project import Project, open_project, package_dir, project_report, rules_files
+from archkeep.project import (
+    Project,
+    old_name_notices,
+    open_project,
+    package_dir,
+    project_report,
+    rules_files,
+)
 from archkeep.rules.baseline import Baseline, apply_baseline, baseline_of, load_baseline
 from archkeep.rules.config import (
     ALL_COMPONENTS,
@@ -54,7 +61,7 @@ from archkeep.rules.qualified import (
     widened,
 )
 from archkeep.rules.report import Notice, Problem, Report, WorkspaceReport
-from archkeep.rules.rules_file import RULES_FILE, config_at, find_config, read_toml
+from archkeep.rules.rules_file import OLD_RULES_FILE, RULES_FILE, config_at, find_config, read_toml
 from archkeep.rules.why import explained
 
 
@@ -349,7 +356,12 @@ def check_workspace(ws: Workspace) -> WorkspaceReport:
     )
     between = _check_between(ws)
     unread = unread_files(ws, [p for p in ws.packages if not p.has_rules])
-    warnings = (*between.warnings, *_unchecked_member_rules(ws), *map(unchecked, unread))
+    warnings = (
+        *between.warnings,
+        *_unchecked_member_rules(ws),
+        *map(unchecked, unread),
+        *old_name_notices([OLD_RULES_FILE] if ws.config.path == OLD_RULES_FILE else []),
+    )
     return WorkspaceReport(ws.name, packages, replace(between, warnings=warnings))
 
 

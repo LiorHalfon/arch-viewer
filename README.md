@@ -55,8 +55,9 @@ cd your-repo && archkeep .
 `archkeep .` opens the viewer in your browser. To run it once without installing:
 `uvx archkeep .`
 
-The package is `archkeep` on PyPI; the command is `archkeep` (or `archkeep`). For
-the latest from main, before it is released:
+archkeep used to be called archview (`arch-viewer` on PyPI). The old names of the rules
+files still work: [moving from archview](docs/06-using-archkeep-in-a-repo.md#moving-from-archview).
+For the latest from main, before it is released:
 `uv tool install git+https://github.com/LiorHalfon/archkeep`
 
 Python needs nothing else. TypeScript needs Node and the repo's own `npm install`,
@@ -99,7 +100,7 @@ writes your answers into the rules and adds the check to your CI. By hand, it is
 
    ```yaml
    - repo: https://github.com/LiorHalfon/archkeep
-     rev: v0.11.0
+     rev: v0.12.0
      hooks:
        - id: archkeep
    ```

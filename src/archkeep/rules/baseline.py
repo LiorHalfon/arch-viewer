@@ -13,11 +13,13 @@ import json
 from dataclasses import dataclass, replace
 from itertools import compress
 from pathlib import Path
+from typing import Any
 
 from archkeep.rules.config import ConfigError
 from archkeep.rules.report import Notice, Problem, Report
 
 BASELINE_FILE = "archkeep-baseline.json"
+OLD_BASELINE_FILE = "archview-baseline.json"  # from before the rename (ADR 0049)
 FORMAT = 1
 
 
@@ -44,6 +46,14 @@ def baseline_of(report: Report) -> Baseline:
     return Baseline(frozenset(fp for p in report.problems if p.fails for fp in _fingerprints(p)))
 
 
+def default_baseline(folder: Path) -> Path:
+    """Where the baseline beside a rules file in `folder` is, unless the rules name another
+    place. One under the old name stays in use until it is renamed."""
+    old = folder / OLD_BASELINE_FILE
+    new = folder / BASELINE_FILE
+    return old if old.is_file() and not new.is_file() else new
+
+
 def load_baseline(path: Path, shown: str | None = None) -> Baseline:
     """The baseline at `path`; errors name it `shown`, or by its file name."""
     name = shown or path.name
@@ -53,9 +63,13 @@ def load_baseline(path: Path, shown: str | None = None) -> Baseline:
         raise ConfigError(f"cannot read baseline {path}: {error.strerror}") from error
     except json.JSONDecodeError as error:
         raise ConfigError(f"baseline {name} is not valid JSON: {error}") from error
-    if not isinstance(data, dict) or data.get("archkeep_baseline") != FORMAT:
+    if not isinstance(data, dict) or _format(data) != FORMAT:
         raise ConfigError(f"{name} is not an archkeep baseline (format {FORMAT})")
     return Baseline(frozenset(tuple(entry) for entry in data["entries"]))
+
+
+def _format(data: dict[str, Any]) -> Any:
+    return data.get("archkeep_baseline", data.get("archview_baseline"))
 
 
 def _covering(problem: Problem, baseline: Baseline) -> set[tuple[str, ...]]:

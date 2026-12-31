@@ -5,13 +5,13 @@ import { beforeEach, test } from "node:test";
 
 import { CHECKOUT, openViewer, shopAnswers, until } from "./page.mjs";
 
-const page = await openViewer({ options: { zones: true, legend: true } });
+const page = await openViewer({ options: { zones: true, legend: true }, optionsKey: "archview.options" });
 const { rulesButton, stats } = await import("../../src/archkeep/ui/toolbar.js");
 const { state } = page;
 const saved = () => JSON.parse(page.window.localStorage.getItem("archkeep.options"));
 const scheme = (name) => page.click(`#legend [data-scheme="${name}"]`);
 
-test("options saved by an older version open their colour scheme", () => {
+test("options saved by an older version, under the project's old name, open their colour scheme", () => {
   assert.equal(state.options.colour, "zone");
   assert.ok(!("zones" in state.options));
   assert.equal(page.find('input[name="colour"][value="zone"]').checked, true);

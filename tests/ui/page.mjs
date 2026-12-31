@@ -74,11 +74,11 @@ function standIns(window, { narrow }) {
 // Starts the viewer and waits for its first view. `answers` are the server's, `hash` the
 // link it was opened with, `narrow` a phone's width, `options` what localStorage held,
 // `snapshot` the note of a static site, which then answers instead of the server.
-export async function openViewer({ answers = shopAnswers(), hash = "", narrow = false, options = null, snapshot = null, hljs = null } = {}) {
+export async function openViewer({ answers = shopAnswers(), hash = "", narrow = false, options = null, optionsKey = "archkeep.options", snapshot = null, hljs = null } = {}) {
   const html = fs.readFileSync(new URL("index.html", UI), "utf8").replace(/<script .*<\/script>/g, "");
   const meta = snapshot === null ? "" : '<meta name="archkeep-snapshot" content="snapshot.json">';
   const { window } = new JSDOM(html.replace("</head>", `${meta}</head>`), { url: `http://localhost/${hash}`, pretendToBeVisual: true });
-  if (options) window.localStorage.setItem("archkeep.options", typeof options === "string" ? options : JSON.stringify(options));
+  if (options) window.localStorage.setItem(optionsKey, typeof options === "string" ? options : JSON.stringify(options));
   const requests = [];
   const fake = standIns(window, { narrow });
   const served = snapshot === null ? answers : { "snapshot.json": snapshot };

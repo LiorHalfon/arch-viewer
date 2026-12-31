@@ -66,8 +66,8 @@ Read in this order:
 - Rules file: `archkeep.toml` with an `allowed` map per component (dependency-checker style); `archkeep init` infers it.
 - Viewer: local web UI, plain ES modules, no build step (weighed again in ADR 0043). Graphviz-WASM (`@viz-js/viz`) lays every view out and the UI draws the SVG from its JSON (ADR 0017); ELK + React Flow only if interactions demand more.
 - Static analysis only: never import or execute the analysed project's sources, though reading TypeScript does run that repo's own `typescript` compiler. No network. Permissive licences only.
-- `archkeep` is the import package and the command; on PyPI the distribution is
-  `archkeep`, which also installs an `archkeep` command (ADR 0029).
+- `archkeep` is the one name, on PyPI too. It was `archview` (`arch-viewer` on PyPI) before
+  0.12.0; the old file names still work, and older ADRs keep the old name (ADR 0049).
 
 ## Conventions
 

@@ -89,19 +89,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # `latest`, because a release's own version reaches PyPI only after this job passes.
+      - uses: astral-sh/setup-uv@v10.1.0
+      # A release reaches PyPI only after this job passes, so the action finds its version in
+      # a wheel built here instead.
+      - name: Build the version the action asks for
+        run: |
+          uv build --wheel
+          echo "UV_FIND_LINKS=$PWD/dist" >> "$GITHUB_ENV"
       - name: The action passes a repo that keeps its rules
         uses: ./
         with:
           path: tests/fixtures/workspace/core
-          version: latest
       - name: The action fails a repo that breaks them
         id: broken
         continue-on-error: true
         uses: ./
         with:
           path: examples/shop
-          version: latest
       - name: It did fail
         run: test "${{ steps.broken.outcome }}" = failure
       - name: The pre-commit hook installs and passes here

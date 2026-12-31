@@ -14,7 +14,7 @@ from archkeep_hosted.jobs import Jobs
 from archkeep_hosted.names import Ask, Repo, parse_repo
 from archkeep_hosted.outcomes import NoMap, Say
 from archkeep_hosted.pages import HomeRepo, Pages
-from archkeep_hosted.store import Saved, Store
+from archkeep_hosted.store import FORMAT, Saved, Store
 from archkeep_hosted.web import HEALTH, POLICY, create_app
 
 COMMIT = "3f2c1ab" + "0" * 33
@@ -29,7 +29,7 @@ def wait_until(check: Callable[[], bool], timeout: float = 5.0) -> None:
 
 
 def saved_for(repo: Repo, package: str = "pkg") -> Saved:
-    return Saved(repo, package, COMMIT, "1", 1, 0.0, 0.0, 3, 2, (package,))
+    return Saved(repo, package, COMMIT, "1", FORMAT, 0.0, 0.0, 3, 2, (package,))
 
 
 class Drawer:
@@ -633,7 +633,7 @@ def test_static_files_are_revalidated(site: Site, path: str):
 def test_a_rebake_at_the_same_commit_gets_the_new_body(site: Site):
     site.save(UVICORN)
     old = site.client.get("/-/map/encode/uvicorn").headers["etag"]
-    rebaked = Saved(UVICORN, "pkg", COMMIT, "2", 1, 5.0, 5.0, 3, 2, ("pkg",))
+    rebaked = Saved(UVICORN, "pkg", COMMIT, "2", FORMAT, 5.0, 5.0, 3, 2, ("pkg",))
     site.store.put(rebaked, gzip.compress(json.dumps({"x": 2}).encode()), True)
 
     response = site.client.get("/-/map/encode/uvicorn", headers={"If-None-Match": old})

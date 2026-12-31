@@ -1,9 +1,8 @@
 [project]
-# On PyPI as archkeep, since "archkeep" is taken there (ADR 0029). The import
-# package and the command stay archkeep; archkeep is a second name for the command,
-# so `uvx archkeep` works.
+# Called archview, and arch-viewer on PyPI, before 0.12.0 (ADR 0049). compat/arch-viewer
+# is what the old name on PyPI installs now.
 name = "archkeep"
-version = "0.11.0"
+version = "0.12.0"
 description = "Architecture viewer and dependency-rules checker for Python and TypeScript code bases"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -44,7 +43,6 @@ Changelog = "https://github.com/LiorHalfon/archkeep/releases"
 
 [project.scripts]
 archkeep = "archkeep.cli:main"
-archkeep = "archkeep.cli:main"
 
 [dependency-groups]
 dev = [
@@ -68,7 +66,7 @@ packages = ["src/archkeep"]
 [tool.hatch.build.targets.sdist]
 # The README shows its GIF from GitHub (ADR 0029); a source build has no use for 2.7 MB of it.
 # hosted/ is a separate service with its own pyproject, not part of the tool.
-exclude = ["docs/images/", "hosted/"]
+exclude = ["docs/images/", "hosted/", "compat/"]
 
 [tool.ruff]
 line-length = 100

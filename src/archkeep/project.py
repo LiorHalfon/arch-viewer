@@ -25,10 +25,11 @@ from archkeep.model.language import DEFAULT, LANGUAGES, PYTHON, TYPESCRIPT, mark
 from archkeep.model.names import stripped_source_root, within
 from archkeep.model.query import Cycle, all_cycles, cycles_among
 from archkeep.rules.baseline import (
-    BASELINE_FILE,
+    OLD_BASELINE_FILE,
     Baseline,
     apply_baseline,
     baseline_of,
+    default_baseline,
     load_baseline,
 )
 from archkeep.rules.check import check
@@ -36,11 +37,13 @@ from archkeep.rules.config import Config, ConfigError
 from archkeep.rules.edges import component_edges, component_map, present_components
 from archkeep.rules.report import Notice, Report
 from archkeep.rules.rules_file import (
+    OLD_RULES_FILE,
     RULES_FILE,
     config_at,
     find_config,
     load_config,
     load_nested_config,
+    rules_in,
 )
 from archkeep.rules.scopes import check_scope
 
@@ -263,8 +266,9 @@ def walk_files(root: Path, keep: Callable[[str], bool]) -> list[Path]:
 
 
 def rules_files(base: Path) -> list[Path]:
-    """Every rules file below `base`."""
-    return walk_files(base, lambda name: name == RULES_FILE)
+    """Every rules file below `base`, one per folder."""
+    found = walk_files(base, lambda name: name in (RULES_FILE, OLD_RULES_FILE))
+    return [path for path in found if path == rules_in(path.parent)]
 
 
 def _not_in_use(project: Project, path: Path) -> list[Notice]:
@@ -292,12 +296,13 @@ def shown_path(project: Project, path: Path) -> str:
 def baseline_path(project: Project) -> Path:
     """Next to the rules file unless `baseline` names another place (relative to it)."""
     base = project.config_path.parent if project.config_path else project.repo
-    return base / (project.config.baseline or BASELINE_FILE)
+    return base / project.config.baseline if project.config.baseline else default_baseline(base)
 
 
 def scope_baseline_path(scope: Scope) -> Path:
     """The same rule as `baseline_path`, with the nested rules file in place of the root's."""
-    return scope.rules.parent / (scope.config.baseline or BASELINE_FILE)
+    base = scope.rules.parent
+    return base / scope.config.baseline if scope.config.baseline else default_baseline(base)
 
 
 def project_report(project: Project, in_workspace: bool = False) -> Report:
@@ -305,11 +310,34 @@ def project_report(project: Project, in_workspace: bool = False) -> Report:
     baseline applied when there is one."""
     scopes, notices = nested_scopes(project)
     report = check(project.model, project.config, in_workspace, planned=project.planned)
-    warnings = (*report.warnings, *_empty_source_root_warnings(project), *notices)
+    old = old_names(project, scopes)
+    warnings = (*report.warnings, *_empty_source_root_warnings(project), *notices, *old)
     report = replace(report, warnings=warnings)
     report = _baselined(report, baseline_path(project), project.config.baseline)
     checked = tuple((scope.shown, _scope_report(project, scope, in_workspace)) for scope in scopes)
     return replace(report, scopes=checked)
+
+
+def old_names(project: Project, scopes: tuple[Scope, ...]) -> list[Notice]:
+    """One notice naming the files still called what they were before the rename."""
+    rules = [project.config_path, *(scope.rules for scope in scopes)]
+    baselines = [baseline_path(project), *map(scope_baseline_path, scopes)]
+    old = {OLD_RULES_FILE, OLD_BASELINE_FILE}
+    named = {path for path in (*rules, *baselines) if path and path.name in old and path.is_file()}
+    return old_name_notices(sorted(shown_path(project, path) for path in named))
+
+
+def old_name_notices(shown: list[str]) -> list[Notice]:
+    """The notice for these files, or none when there are none."""
+    if not shown:
+        return []
+    return [
+        Notice(
+            "old_name",
+            f"archview is now called archkeep: rename {', '.join(shown)}, "
+            "and the [archview] tables inside. A later release will stop reading the old names",
+        )
+    ]
 
 
 def project_cycles(
