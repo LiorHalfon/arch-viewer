@@ -15,10 +15,10 @@ from archkeep_hosted.store import Saved
 
 INSTALL = "uvx archkeep ."
 ISSUES = "https://github.com/LiorHalfon/archkeep/issues/new"
-HOME_TITLE = "archkeep: AI agents can't quietly break your architecture"
+HOME_TITLE = "archkeep: keep the architecture"
 HOME_SAID = (
-    "See your code as a map of its parts and their imports, write down which part may import "
-    "which, and fail the change that breaks a rule."
+    "AI agents can't quietly break your architecture. See your code as a map of its parts and "
+    "their imports, write down which part may import which, and fail the change that breaks a rule."
 )
 # The viewer's own icon. Its page already links it, so only the site's pages add ICON.
 ICON = '<link rel="icon" href="/-/ui/icon.svg" type="image/svg+xml">'
