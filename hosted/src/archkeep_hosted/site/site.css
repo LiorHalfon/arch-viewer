@@ -2,14 +2,14 @@
    them. Scoped to body.site, so a map's page keeps the viewer's colours (app.css). */
 body.site {
   color-scheme: light dark;
-  --bg: #e1dcc9;
-  --surface: #f3f0e6;
-  --border: #c6bda3;
+  --bg: #efebde;
+  --surface: #faf8f2;
+  --border: #d5cdb6;
   --text: #1f150c;
   --muted: #5c4a33;
   --accent: #412d15;
-  --on-accent: #f3f0e6;
-  --code-fill: #d3ccb4;
+  --on-accent: #faf8f2;
+  --code-fill: #e1dcc9;
   --danger: #a81f1f;
   --violation: #9c3006;
   --added: #1b6330;

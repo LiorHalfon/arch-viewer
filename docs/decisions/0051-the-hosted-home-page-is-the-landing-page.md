@@ -23,8 +23,8 @@ It never said that archkeep also holds code to rules, which is what sets it apar
   `hosted/scripts/capture_home.py`. A test checks that the quoted output of `archkeep check`
   is what the check really prints.
 - The site's own pages use four colours Lior picked: black, two browns (`#1f150c`, `#412d15`)
-  and a cream (`#e1dcc9`). Dark mode is on pure black, light mode on the cream. The maps keep
-  the viewer's colours.
+  and a cream (`#e1dcc9`). Dark mode is on pure black, light mode on lighter
+  tints of the cream. The maps keep the viewer's colours.
 
 ## Consequences
 
