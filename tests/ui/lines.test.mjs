@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { lit } from "../../src/archview/ui/focus.js";
-import { edgeKey } from "../../src/archview/ui/layout.js";
-import { FEW_LINES, quietLines, stillHidden, stripText, switchText, switchTitle } from "../../src/archview/ui/lines.js";
+import { lit } from "../../src/archkeep/ui/focus.js";
+import { edgeKey } from "../../src/archkeep/ui/layout.js";
+import { FEW_LINES, quietLines, stillHidden, stripText, switchText, switchTitle } from "../../src/archkeep/ui/lines.js";
 import { edge } from "./support.mjs";
 
 const implied = (source, target, fields = {}) => edge(source, target, 1, { main: false, ...fields });

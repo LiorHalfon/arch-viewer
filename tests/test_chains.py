@@ -2,9 +2,9 @@
 
 from dataclasses import replace
 
-from archview.model.chains import chains, on_the_way
-from archview.model.graph import Import
-from archview.model.names import within
+from archkeep.model.chains import chains, on_the_way
+from archkeep.model.graph import Import
+from archkeep.model.names import within
 from tests.builders import model
 
 

@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from archview.extract.errors import ExtractionError
-from archview.extract.import_graph import import_graph
-from archview.extract.readable import Unread
+from archkeep.extract.errors import ExtractionError
+from archkeep.extract.import_graph import import_graph
+from archkeep.extract.readable import Unread
 
 
 def write(root: Path, name: str, text: str | bytes = "") -> Path:
@@ -47,7 +47,7 @@ def test_a_compiled_package_is_read_from_its_sources(tmp_path):
 
 
 def test_a_folder_named_like_an_installed_package_is_not_mistaken_for_it(tmp_path):
-    """`click` is installed beside archview, and Python prefers it to a folder with no
+    """`click` is installed beside archkeep, and Python prefers it to a folder with no
     `__init__.py`: the viewer used to draw the installed one."""
     write(tmp_path, "click/main.py", "from click import other\n")
     write(tmp_path, "click/other.py")

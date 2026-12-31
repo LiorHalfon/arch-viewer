@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { answerFrom, bakedPlace, snapshotKey } from "../../src/archview/ui/snapshot.js";
+import { answerFrom, bakedPlace, snapshotKey } from "../../src/archkeep/ui/snapshot.js";
 
 test("a key is the endpoint and its parameters sorted by name, unencoded", () => {
   assert.equal(snapshotKey("/api/view?root=shop&hide_tests=true"), "view?hide_tests=true&root=shop");

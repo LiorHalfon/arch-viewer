@@ -11,13 +11,13 @@ from urllib.parse import unquote
 import httpx2
 import pytest
 
-from archview_hosted import draw as draw_module
-from archview_hosted.draw import Drawer
-from archview_hosted.github import GitHub
-from archview_hosted.names import Ask, Repo
-from archview_hosted.outcomes import NoMap
-from archview_hosted.pages import Pages
-from archview_hosted.store import Store
+from archkeep_hosted import draw as draw_module
+from archkeep_hosted.draw import Drawer
+from archkeep_hosted.github import GitHub
+from archkeep_hosted.names import Ask, Repo
+from archkeep_hosted.outcomes import NoMap
+from archkeep_hosted.pages import Pages
+from archkeep_hosted.store import Store
 
 REPO = Repo("o", "r")
 SHA = "a" * 40
@@ -144,7 +144,7 @@ def test_a_new_repo_is_drawn_saved_and_said_in_order(site, store, scratch, monke
     assert (saved.repo, saved.package, saved.commit) == (REPO, "r", SHA)
     assert (saved.boxes, saved.dependencies, saved.packages) == (2, 1, ("r",))
     assert saved.format == 1
-    assert saved.archview == draw_module.archview_version()
+    assert saved.archkeep == draw_module.archkeep_version()
     assert saved.made == saved.checked > 0
     assert store.find(Ask(REPO, None)) == saved
     data = json.loads(gzip.decompress(store.path(saved).read_bytes()))
@@ -182,12 +182,12 @@ def test_a_new_commit_makes_a_new_map(site, store):
     assert store.find(Ask(REPO, None)).commit == SHA2 == saved.commit
 
 
-def test_another_archview_version_makes_a_new_map(site, store, monkeypatch):
+def test_another_archkeep_version_makes_a_new_map(site, store, monkeypatch):
     run(make(site, store))
-    monkeypatch.setattr(draw_module, "archview_version", lambda: "99.0")
+    monkeypatch.setattr(draw_module, "archkeep_version", lambda: "99.0")
     saved, _ = run(make(site, store))
     assert site.downloads == 2
-    assert saved.archview == "99.0"
+    assert saved.archkeep == "99.0"
 
 
 def test_a_repo_that_became_private_loses_its_maps_and_its_name_is_not_logged(
@@ -200,7 +200,7 @@ def test_a_repo_that_became_private_loses_its_maps_and_its_name_is_not_logged(
     calls = spy(store, monkeypatch)
     site.repo_status = 404
     with (
-        caplog.at_level(logging.INFO, logger="archview_hosted.draw"),
+        caplog.at_level(logging.INFO, logger="archkeep_hosted.draw"),
         pytest.raises(NoMap) as raised,
     ):
         run(drawer, secret)
@@ -266,7 +266,7 @@ def test_a_blocked_name_in_any_letter_case_gets_nothing_downloaded(
 ):
     calls = spy(store, monkeypatch)
     with (
-        caplog.at_level(logging.INFO, logger="archview_hosted.draw"),
+        caplog.at_level(logging.INFO, logger="archkeep_hosted.draw"),
         pytest.raises(NoMap) as raised,
     ):
         run(make(site, store, blocked=frozenset({"o/r"})), asked)
@@ -320,7 +320,7 @@ def test_a_renamed_repo_with_no_map_is_not_remembered(site, store):
 def test_a_go_repo_is_language(site, store, caplog):
     site.files, site.language = {"main.go": "package main"}, "Go"
     with (
-        caplog.at_level(logging.INFO, logger="archview_hosted.draw"),
+        caplog.at_level(logging.INFO, logger="archkeep_hosted.draw"),
         pytest.raises(NoMap) as raised,
     ):
         run(make(site, store))

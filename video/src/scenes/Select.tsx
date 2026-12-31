@@ -2,7 +2,7 @@ import { AbsoluteFill, interpolate, useCurrentFrame, useVideoConfig } from "remo
 import { frame as place, Graph } from "../components/Graph";
 import { Caption } from "../components/Caption";
 import { Pointer, Ripple } from "../components/Pointer";
-import { views } from "../generated/archview";
+import { views } from "../generated/archkeep";
 import { ramp } from "../motion";
 import { appLayout, colour, mono, type Rect, sans } from "../theme";
 import { FADE, lengthOf } from "../timeline";

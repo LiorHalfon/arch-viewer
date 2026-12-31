@@ -6,10 +6,10 @@ from contextlib import closing
 import httpx2
 import pytest
 
-import archview_hosted.github as github_module
-from archview_hosted.github import Facts, GitHub
-from archview_hosted.names import Repo
-from archview_hosted.outcomes import NoMap
+import archkeep_hosted.github as github_module
+from archkeep_hosted.github import Facts, GitHub
+from archkeep_hosted.names import Repo
+from archkeep_hosted.outcomes import NoMap
 
 API = "https://api.github.com"
 ARCHIVES = "https://codeload.github.com"
@@ -76,8 +76,8 @@ def test_facts_of_a_normal_repo():
     assert first.url == f"{API}/repos/encode/uvicorn"
     assert second.url == f"{API}/repos/encode/uvicorn/commits/master"
     assert second.headers["accept"] == "application/vnd.github.sha"
-    assert first.headers["user-agent"] == "archview-hosted"
-    assert second.headers["user-agent"] == "archview-hosted"
+    assert first.headers["user-agent"] == "archkeep-hosted"
+    assert second.headers["user-agent"] == "archkeep-hosted"
 
 
 def test_a_renamed_repo_gives_the_new_name():
@@ -283,7 +283,7 @@ def test_the_archive_request_carries_no_token():
     (request,) = site.requests
     assert request.url == f"{ARCHIVES}/encode/uvicorn/tar.gz/{SHA}"
     assert "authorization" not in request.headers
-    assert request.headers["user-agent"] == "archview-hosted"
+    assert request.headers["user-agent"] == "archkeep-hosted"
 
 
 def test_a_redirect_from_api_to_archives_drops_the_token():

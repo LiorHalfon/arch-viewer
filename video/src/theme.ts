@@ -6,7 +6,7 @@ export const FPS = 30;
 export const sans = loadInter("normal", { weights: ["400", "600", "700"], subsets: ["latin"] }).fontFamily;
 export const mono = loadMono("normal", { weights: ["400", "700"], subsets: ["latin"] }).fontFamily;
 
-// The viewer's own light palette (src/archview/ui/app.css), so the frames match the tool.
+// The viewer's own light palette (src/archkeep/ui/app.css), so the frames match the tool.
 export const colour = {
   page: "#f6f7f9",
   ink: "#1d232b",

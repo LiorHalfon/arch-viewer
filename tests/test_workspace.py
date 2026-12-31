@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 
-from archview.model.graph import Model
-from archview.project import Project, open_project
-from archview.render.dot import to_dot
-from archview.render.mermaid import to_mermaid
-from archview.rules.baseline import baseline_of
-from archview.rules.config import Config, ConfigError, WorkspaceRules
-from archview.workspace import (
+from archkeep.model.graph import Model
+from archkeep.project import Project, open_project
+from archkeep.render.dot import to_dot
+from archkeep.render.mermaid import to_mermaid
+from archkeep.rules.baseline import baseline_of
+from archkeep.rules.config import Config, ConfigError, WorkspaceRules
+from archkeep.workspace import (
     Package,
     _owner,
     aliases,
@@ -42,32 +42,32 @@ def _toml_scalar(value: object) -> str:
 
 
 def _workspace_toml(table: dict) -> str:
-    """A `[archview.workspace]` table, hand-rolled, from the same table shape parse_config reads."""
-    lines = ["[archview.workspace]"]
+    """A `[archkeep.workspace]` table, hand-rolled, from the same table shape parse_config reads."""
+    lines = ["[archkeep.workspace]"]
     for key in ("packages", "fail_on_violations", "fail_on_cycles", "baseline"):
         if key in table:
             lines.append(f"{key} = {_toml_scalar(table[key])}")
     if "allowed" in table:
-        lines.append("[archview.workspace.allowed]")
+        lines.append("[archkeep.workspace.allowed]")
         lines += [f"{name} = {_toml_scalar(targets)}" for name, targets in table["allowed"].items()]
     for forbidden in table.get("forbidden", ()):
-        lines.append("[[archview.workspace.forbidden]]")
+        lines.append("[[archkeep.workspace.forbidden]]")
         lines.append(f"from = {_toml_scalar(forbidden['from'])}")
         lines.append(f"to = {_toml_scalar(forbidden['to'])}")
     for exception in table.get("exceptions", ()):
-        lines.append("[[archview.workspace.exceptions]]")
+        lines.append("[[archkeep.workspace.exceptions]]")
         keys = ("importer", "imported", "reason") + (("kind",) if "kind" in exception else ())
         lines += [f"{k} = {_toml_scalar(exception[k])}" for k in keys]
     return "\n".join(lines) + "\n"
 
 
 def _prepare_workspace(tmp_path: Path, **workspace_table) -> Path:
-    """A copy of FIXTURE at tmp_path with its root [archview.workspace] table replaced,
+    """A copy of FIXTURE at tmp_path with its root [archkeep.workspace] table replaced,
     so each test varies exactly one thing. Not yet opened, so a test can still edit a
-    package's own files (a source file, its own archview.toml) before extraction runs."""
+    package's own files (a source file, its own archkeep.toml) before extraction runs."""
     shutil.copytree(FIXTURE, tmp_path, dirs_exist_ok=True)
     table = {"packages": ["core", "plugin"], **workspace_table}
-    (tmp_path / "archview.toml").write_text(_workspace_toml(table))
+    (tmp_path / "archkeep.toml").write_text(_workspace_toml(table))
     return tmp_path
 
 
@@ -189,29 +189,29 @@ def test_the_typescript_workspace_passes_its_own_rules():
 
 
 def test_open_workspace_requires_a_workspace_table(tmp_path):
-    (tmp_path / "archview.toml").write_text('[archview]\npackage = "root"\n')
-    with pytest.raises(ConfigError, match=r"no \[archview\.workspace\] table"):
+    (tmp_path / "archkeep.toml").write_text('[archkeep]\npackage = "root"\n')
+    with pytest.raises(ConfigError, match=r"no \[archkeep\.workspace\] table"):
         open_workspace(tmp_path)
 
 
 def test_open_workspace_error_uses_the_pyproject_table_name(tmp_path):
     """Every other rule name derives from `Config.table`; this one was hardcoded to
-    "archview.workspace" (a review fix)."""
-    (tmp_path / "pyproject.toml").write_text('[tool.archview]\npackage = "root"\n')
-    with pytest.raises(ConfigError, match=r"no \[tool\.archview\.workspace\] table"):
+    "archkeep.workspace" (a review fix)."""
+    (tmp_path / "pyproject.toml").write_text('[tool.archkeep]\npackage = "root"\n')
+    with pytest.raises(ConfigError, match=r"no \[tool\.archkeep\.workspace\] table"):
         open_workspace(tmp_path)
 
 
 def test_between_rules_use_the_pyproject_table_name(tmp_path):
-    """`_between_config` hardcoded `table="archview.workspace"`; a workspace root whose
-    rules live under `[tool.archview.workspace]` (a `pyproject.toml`) reported problems
+    """`_between_config` hardcoded `table="archkeep.workspace"`; a workspace root whose
+    rules live under `[tool.archkeep.workspace]` (a `pyproject.toml`) reported problems
     against an identifier that does not exist in that file (a review fix)."""
     shutil.copytree(FIXTURE, tmp_path, dirs_exist_ok=True)
-    (tmp_path / "archview.toml").unlink()
+    (tmp_path / "archkeep.toml").unlink()
     (tmp_path / "pyproject.toml").write_text(
-        "[tool.archview.workspace]\n"
+        "[tool.archkeep.workspace]\n"
         'packages = ["core", "plugin"]\n\n'
-        "[tool.archview.workspace.allowed]\n"
+        "[tool.archkeep.workspace.allowed]\n"
         "core = []\n"
         "plugin = []\n"
     )
@@ -219,7 +219,7 @@ def test_between_rules_use_the_pyproject_table_name(tmp_path):
     report = check_workspace(open_workspace(tmp_path))
 
     assert not_allowed(report.between) == [("plugin", "core")]
-    assert report.between.problems[0].rule == "tool.archview.workspace.allowed.plugin"
+    assert report.between.problems[0].rule == "tool.archkeep.workspace.allowed.plugin"
 
 
 def test_open_workspace_rejects_two_packages_with_the_same_name(tmp_path):
@@ -227,7 +227,7 @@ def test_open_workspace_rejects_two_packages_with_the_same_name(tmp_path):
     (tmp_path / "a" / "shared" / "__init__.py").write_text("")
     (tmp_path / "b" / "shared").mkdir(parents=True)
     (tmp_path / "b" / "shared" / "__init__.py").write_text("")
-    (tmp_path / "archview.toml").write_text('[archview.workspace]\npackages = ["a", "b"]\n')
+    (tmp_path / "archkeep.toml").write_text('[archkeep.workspace]\npackages = ["a", "b"]\n')
 
     with pytest.raises(ConfigError, match="both named 'shared'") as excinfo:
         open_workspace(tmp_path)
@@ -271,14 +271,14 @@ def test_a_workspace_exception_exempts_a_cross_package_import(tmp_path):
 
 
 def test_a_packages_own_exception_does_not_exempt_a_cross_package_import(tmp_path):
-    """Only [[archview.workspace.exceptions]] may exempt a cross-package edge; a
-    package's own [[archview.exceptions]] must not silently cancel a workspace rule
+    """Only [[archkeep.workspace.exceptions]] may exempt a cross-package edge; a
+    package's own [[archkeep.exceptions]] must not silently cancel a workspace rule
     (ADR 0011 widened exceptions to cover outside edges, and a package's own rules file is
     not the authority for what crosses a package line)."""
     root = _prepare_workspace(tmp_path, allowed={"core": (), "plugin": ()})
-    (root / "plugin" / "archview.toml").write_text(
-        '[archview]\npackage = "plugin"\nsource_roots = ["src"]\n\n'
-        "[[archview.exceptions]]\n"
+    (root / "plugin" / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "plugin"\nsource_roots = ["src"]\n\n'
+        "[[archkeep.exceptions]]\n"
         'importer = "plugin.adapter"\n'
         'imported = "core"\n'
         'reason = "must not exempt a workspace rule"\n'
@@ -303,9 +303,9 @@ def test_a_workspace_baseline_makes_a_known_problem_not_fail(tmp_path):
 
     ws_root = tmp_path / "ws"
     ws = workspace_with(
-        ws_root, allowed={"core": (), "plugin": ()}, baseline="archview-baseline.json"
+        ws_root, allowed={"core": (), "plugin": ()}, baseline="archkeep-baseline.json"
     )
-    (ws_root / "archview-baseline.json").write_text(baseline_of(raw.between).to_json())
+    (ws_root / "archkeep-baseline.json").write_text(baseline_of(raw.between).to_json())
 
     report = check_workspace(ws)
     assert not report.between.failed
@@ -314,9 +314,9 @@ def test_a_workspace_baseline_makes_a_known_problem_not_fail(tmp_path):
 
 def test_a_missing_workspace_baseline_raises_a_config_error(tmp_path):
     ws = workspace_with(
-        tmp_path, allowed={"core": (), "plugin": ()}, baseline="archview-baseline.json"
+        tmp_path, allowed={"core": (), "plugin": ()}, baseline="archkeep-baseline.json"
     )
-    with pytest.raises(ConfigError, match=r"archview-baseline\.json"):
+    with pytest.raises(ConfigError, match=r"archkeep-baseline\.json"):
         check_workspace(ws)
 
 
@@ -350,8 +350,8 @@ def test_a_type_checking_only_cross_package_import_is_included_by_default(tmp_pa
 def test_a_type_checking_only_cross_package_import_counts_when_included(tmp_path):
     root = _prepare_workspace(tmp_path, allowed={"core": (), "plugin": ()})
     (root / "plugin" / "src" / "plugin" / "adapter.py").write_text(TYPE_CHECKING_ADAPTER)
-    (root / "plugin" / "archview.toml").write_text(
-        '[archview]\npackage = "plugin"\nsource_roots = ["src"]\n'
+    (root / "plugin" / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "plugin"\nsource_roots = ["src"]\n'
         'type_checking_imports = "include"\n'
     )
 
@@ -419,8 +419,8 @@ def test_an_inert_key_at_a_workspace_root_is_an_error(tmp_path, key, value):
     either at a workspace root used to read as applied when it was not (issue #8;
     `externals_undeclared`, review)."""
     root = _prepare_workspace(tmp_path, allowed={"core": (), "plugin": ("core",)})
-    text = (root / "archview.toml").read_text()
-    (root / "archview.toml").write_text(f"[archview]\n{key} = {value}\n" + text)
+    text = (root / "archkeep.toml").read_text()
+    (root / "archkeep.toml").write_text(f"[archkeep]\n{key} = {value}\n" + text)
     with pytest.raises(ConfigError, match=key):
         open_workspace(root)
 
@@ -494,10 +494,10 @@ def test_workspace_cycles_reports_a_cross_package_cycle_with_a_path(tmp_path, pu
 def core_rules(root: Path, public: str | None) -> None:
     """Rewrite core's own rules file, optionally declaring a public surface."""
     line = f"public = {public}\n" if public is not None else ""
-    (root / "core" / "archview.toml").write_text(
-        '[archview]\npackage = "core"\nsource_roots = ["src"]\n'
+    (root / "core" / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "core"\nsource_roots = ["src"]\n'
         + line
-        + '[archview.allowed]\nmodel = []\nports = ["model"]\n'
+        + '[archkeep.allowed]\nmodel = []\nports = ["model"]\n'
     )
 
 
@@ -594,7 +594,7 @@ def test_a_qualified_forbidden_target_fires_on_the_component_it_names(tmp_path):
     report = check_workspace(open_workspace(root))
 
     assert kinds(report.between) == [("forbidden", ("plugin", "core.model"))]
-    assert report.between.problems[0].rule == "archview.workspace.forbidden"
+    assert report.between.problems[0].rule == "archkeep.workspace.forbidden"
     assert report.failed
 
 
@@ -671,7 +671,7 @@ def test_a_qualified_grant_that_places_nowhere_is_a_config_error(tmp_path):
 
     with pytest.raises(
         ConfigError,
-        match=r"\[archview\.workspace\.allowed\.plugin\] names 'core\.modle', but core has "
+        match=r"\[archkeep\.workspace\.allowed\.plugin\] names 'core\.modle', but core has "
         r"no component 'modle'; it has: model, ports",
     ):
         check_workspace(open_workspace(root))
@@ -698,7 +698,7 @@ def test_a_forbidden_rule_inside_one_package_is_a_config_error(tmp_path, source,
         check_workspace(open_workspace(root))
 
     message = str(error.value)
-    assert message.startswith("archview.toml: [[archview.workspace.forbidden]] ")
+    assert message.startswith("archkeep.toml: [[archkeep.workspace.forbidden]] ")
     assert f"from = {source!r}, to = {target!r}" in message
     assert "both ends are in core" in message
     assert "core's own rules file" in message
@@ -708,7 +708,7 @@ def test_a_package_granted_a_part_of_itself_is_a_config_error(tmp_path):
     root = _prepare_workspace(tmp_path, allowed={"core": ("core.ports",), "plugin": ("core",)})
 
     with pytest.raises(
-        ConfigError, match=r"\[archview\.workspace\.allowed\.core\] .*'core\.ports'"
+        ConfigError, match=r"\[archkeep\.workspace\.allowed\.core\] .*'core\.ports'"
     ):
         check_workspace(open_workspace(root))
 
@@ -725,7 +725,7 @@ def test_a_forbidden_rule_naming_no_package_says_it_cannot_fire(tmp_path):
     assert [(w.kind, w.message) for w in report.between.warnings] == [
         (
             "unknown_component",
-            "[[archview.workspace.forbidden]] to names 'requests', which is not a package of "
+            "[[archkeep.workspace.forbidden]] to names 'requests', which is not a package of "
             "the workspace; the rules between packages see only imports between them",
         )
     ]
@@ -868,8 +868,8 @@ def _ts_copy(tmp_path: Path, index: str, public: str | None = None) -> Path:
     link.symlink_to((TS_FIXTURE / "node_modules").resolve())
     (root / "web" / "src" / "index.ts").write_text(index)
     if public is not None:
-        (root / "core" / "archview.toml").write_text(
-            '[archview]\nlanguage = "typescript"\npublic = ' + public + "\n"
+        (root / "core" / "archkeep.toml").write_text(
+            '[archkeep]\nlanguage = "typescript"\npublic = ' + public + "\n"
         )
     return root
 
@@ -887,7 +887,7 @@ def test_a_typescript_relative_import_is_attributed_to_a_component(tmp_path):
 @requires_typescript
 def test_a_bare_npm_name_is_placed_when_tsconfig_maps_it(tmp_path):
     """A real monorepo maps its siblings with tsconfig `paths`, so tsc resolves the
-    npm name to a real file and archview can say which component it reached."""
+    npm name to a real file and archkeep can say which component it reached."""
     root = _ts_copy(tmp_path, 'import { helper } from "@fixture/core";\nexport const a = helper;\n')
     edges = cross_edges(open_workspace(root))
     assert [t for _, t in edges.by_component] == ["core.index.ts"]
@@ -981,10 +981,10 @@ def test_a_cycle_through_a_published_typescript_file_has_a_path(tmp_path):
 @requires_typescript
 def test_a_typescript_qualified_forbidden_target_fires(tmp_path):
     root = _ts_with_other(tmp_path, None)
-    rules = root / "archview.toml"
+    rules = root / "archkeep.toml"
     rules.write_text(
         rules.read_text()
-        + '\n[[archview.workspace.forbidden]]\nfrom = "web"\nto = "core.other.ts"\n'
+        + '\n[[archkeep.workspace.forbidden]]\nfrom = "web"\nto = "core.other.ts"\n'
     )
 
     report = check_workspace(open_workspace(root))
@@ -994,7 +994,7 @@ def test_a_typescript_qualified_forbidden_target_fires(tmp_path):
 
 def test_a_config_with_no_file_behind_it_opens_its_packages_from_the_root(tmp_path):
     shutil.copytree(FIXTURE, tmp_path, dirs_exist_ok=True)
-    (tmp_path / "archview.toml").unlink()
+    (tmp_path / "archkeep.toml").unlink()
 
     ws = open_workspace(
         tmp_path, config=Config(workspace=WorkspaceRules(packages=("plugin", "core")))

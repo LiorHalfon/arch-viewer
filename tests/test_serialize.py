@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from jsonschema import Draft202012Validator
 
-from archview.extract.python import build_model
-from archview.model.serialize import SCHEMA, dumps, model_from_dict, model_to_dict
+from archkeep.extract.python import build_model
+from archkeep.model.serialize import SCHEMA, dumps, model_from_dict, model_to_dict
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

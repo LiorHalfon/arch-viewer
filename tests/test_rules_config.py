@@ -5,8 +5,8 @@ import textwrap
 
 import pytest
 
-from archview.rules.config import ALL, Config, ConfigError, Exemption, Forbidden
-from archview.rules.rules_file import (
+from archkeep.rules.config import ALL, Config, ConfigError, Exemption, Forbidden
+from archkeep.rules.rules_file import (
     ROOT_ONLY_KEYS,
     find_config,
     load_config,
@@ -17,40 +17,40 @@ from archview.rules.rules_file import (
 
 
 def written(tmp_path, text):
-    path = tmp_path / "archview.toml"
+    path = tmp_path / "archkeep.toml"
     path.write_text(textwrap.dedent(text))
     return load_config(path)
 
 
 FULL = """
-[archview]
+[archkeep]
 package = "shop"
 exclude = ["**/tests/**"]
 fail_on_cycles = false
 
-[archview.allowed]
+[archkeep.allowed]
 api = ["services", "domain"]
 domain = []
 tests = "all"
 
-[[archview.forbidden]]
+[[archkeep.forbidden]]
 from = "domain"
 to = "infra"
 
-[[archview.exceptions]]
+[[archkeep.exceptions]]
 importer = "shop.services.legacy"
 imported = "shop.api.schemas"
 reason = "to be removed in TT-123"
 
-[archview.components]
+[archkeep.components]
 adapters = ["shop.db", "shop.http_*"]
 """
 
 
-def test_reads_every_table_of_archview_toml(tmp_path):
-    (tmp_path / "archview.toml").write_text(FULL)
+def test_reads_every_table_of_archkeep_toml(tmp_path):
+    (tmp_path / "archkeep.toml").write_text(FULL)
 
-    config = load_config(tmp_path / "archview.toml")
+    config = load_config(tmp_path / "archkeep.toml")
 
     assert config.package == "shop"
     assert config.exclude == ("**/tests/**",)
@@ -65,7 +65,7 @@ def test_reads_every_table_of_archview_toml(tmp_path):
 
 def test_reads_the_tool_table_of_pyproject(tmp_path):
     (tmp_path / "pyproject.toml").write_text(
-        '[project]\nname = "shop"\n\n[tool.archview.allowed]\napi = ["domain"]\n'
+        '[project]\nname = "shop"\n\n[tool.archkeep.allowed]\napi = ["domain"]\n'
     )
 
     path = find_config(tmp_path)
@@ -74,11 +74,11 @@ def test_reads_the_tool_table_of_pyproject(tmp_path):
     assert load_config(path).allowed == {"api": ("domain",)}
 
 
-def test_prefers_archview_toml_over_pyproject(tmp_path):
-    (tmp_path / "pyproject.toml").write_text("[tool.archview]\n")
-    (tmp_path / "archview.toml").write_text("[archview]\n")
+def test_prefers_archkeep_toml_over_pyproject(tmp_path):
+    (tmp_path / "pyproject.toml").write_text("[tool.archkeep]\n")
+    (tmp_path / "archkeep.toml").write_text("[archkeep]\n")
 
-    assert find_config(tmp_path) == tmp_path / "archview.toml"
+    assert find_config(tmp_path) == tmp_path / "archkeep.toml"
 
 
 def test_finds_nothing_when_there_are_no_rules(tmp_path):
@@ -93,29 +93,29 @@ def test_defaults_fail_on_everything_and_declare_no_rules():
 
 def test_names_the_key_it_does_not_know_and_suggests_the_right_one():
     with pytest.raises(
-        ConfigError, match=r"\[archview\] unknown key 'alowed'; did you mean 'allowed'"
+        ConfigError, match=r"\[archkeep\] unknown key 'alowed'; did you mean 'allowed'"
     ):
         parse_config({"alowed": {}})
 
 
 def test_rejects_an_allowed_entry_that_is_not_a_list():
-    with pytest.raises(ConfigError, match=r"archview.allowed.api\] must be a list of strings"):
+    with pytest.raises(ConfigError, match=r"archkeep.allowed.api\] must be a list of strings"):
         parse_config({"allowed": {"api": "domain"}})
 
 
 @pytest.mark.parametrize(
     ("table", "message"),
     [
-        ({"package": 3}, "[archview] package must be a string"),
-        ({"fail_on_cycles": "no"}, "[archview] fail_on_cycles must be true or false"),
-        ({"layers": "api"}, "[archview.layers] must be a list"),
-        ({"metrics": []}, "[archview.metrics] must be a table"),
-        ({"allowed": []}, "[archview.allowed] must be a table: component = [components it may"),
-        ({"externals": []}, "[archview.externals] must be a table: component = [packages outside"),
-        ({"components": []}, "[archview.components] must be a table: component = [module patterns"),
-        ({"forbidden": {"from": "a"}}, "[[archview.forbidden]] must be an array of tables"),
-        ({"forbidden": ["a"]}, "[[archview.forbidden]] must be an array of tables"),
-        ({"workspace": []}, "[archview.workspace] must be a table"),
+        ({"package": 3}, "[archkeep] package must be a string"),
+        ({"fail_on_cycles": "no"}, "[archkeep] fail_on_cycles must be true or false"),
+        ({"layers": "api"}, "[archkeep.layers] must be a list"),
+        ({"metrics": []}, "[archkeep.metrics] must be a table"),
+        ({"allowed": []}, "[archkeep.allowed] must be a table: component = [components it may"),
+        ({"externals": []}, "[archkeep.externals] must be a table: component = [packages outside"),
+        ({"components": []}, "[archkeep.components] must be a table: component = [module patterns"),
+        ({"forbidden": {"from": "a"}}, "[[archkeep.forbidden]] must be an array of tables"),
+        ({"forbidden": ["a"]}, "[[archkeep.forbidden]] must be an array of tables"),
+        ({"workspace": []}, "[archkeep.workspace] must be a table"),
     ],
 )
 def test_says_what_shape_a_key_must_have(table, message):
@@ -125,7 +125,7 @@ def test_says_what_shape_a_key_must_have(table, message):
 
 def test_a_bad_externals_undeclared_value_is_an_error(tmp_path):
     with pytest.raises(ConfigError, match="externals_undeclared"):
-        written(tmp_path, '[archview]\npackage = "shop"\nexternals_undeclared = "warn"\n')
+        written(tmp_path, '[archkeep]\npackage = "shop"\nexternals_undeclared = "warn"\n')
 
 
 def test_requires_a_reason_for_every_exception():
@@ -138,9 +138,9 @@ def test_an_unknown_exception_kind_is_an_error(tmp_path):
         written(
             tmp_path,
             """
-            [archview]
+            [archkeep]
             package = "web"
-            [[archview.exceptions]]
+            [[archkeep.exceptions]]
             importer = "web.screens"
             imported = "web.api"
             reason = "why"
@@ -153,9 +153,9 @@ def test_kind_is_parsed(tmp_path):
     config = written(
         tmp_path,
         """
-        [archview]
+        [archkeep]
         package = "web"
-        [[archview.exceptions]]
+        [[archkeep.exceptions]]
         importer = "web.screens"
         imported = "web.api"
         reason = "prop shapes only"
@@ -166,22 +166,22 @@ def test_kind_is_parsed(tmp_path):
 
 
 def test_rejects_invalid_toml_with_the_file_name(tmp_path):
-    (tmp_path / "archview.toml").write_text("[archview\n")
+    (tmp_path / "archkeep.toml").write_text("[archkeep\n")
 
-    with pytest.raises(ConfigError, match=r"archview\.toml: not valid TOML"):
-        load_config(tmp_path / "archview.toml")
+    with pytest.raises(ConfigError, match=r"archkeep\.toml: not valid TOML"):
+        load_config(tmp_path / "archkeep.toml")
 
 
-def test_rejects_a_file_without_the_archview_table(tmp_path):
-    (tmp_path / "archview.toml").write_text("[other]\n")
+def test_rejects_a_file_without_the_archkeep_table(tmp_path):
+    (tmp_path / "archkeep.toml").write_text("[other]\n")
 
-    with pytest.raises(ConfigError, match=r"no \[archview\] table"):
-        load_config(tmp_path / "archview.toml")
+    with pytest.raises(ConfigError, match=r"no \[archkeep\] table"):
+        load_config(tmp_path / "archkeep.toml")
 
 
 def test_reports_a_rules_file_that_does_not_exist(tmp_path):
     with pytest.raises(ConfigError, match="cannot read"):
-        load_config(tmp_path / "archview.toml")
+        load_config(tmp_path / "archkeep.toml")
 
 
 def test_reads_the_language_and_tsconfig():
@@ -199,9 +199,9 @@ def test_externals_table_is_parsed(tmp_path):
     config = written(
         tmp_path,
         """
-        [archview]
+        [archkeep]
         package = "shop"
-        [archview.externals]
+        [archkeep.externals]
         ports = []
         llm = ["openai"]
         tools = "all"
@@ -211,7 +211,7 @@ def test_externals_table_is_parsed(tmp_path):
 
 
 def test_no_externals_table_means_none(tmp_path):
-    config = written(tmp_path, '[archview]\npackage = "shop"\n')
+    config = written(tmp_path, '[archkeep]\npackage = "shop"\n')
     assert config.externals is None
 
 
@@ -220,9 +220,9 @@ def test_a_stdlib_target_is_rejected(tmp_path):
         written(
             tmp_path,
             """
-            [archview]
+            [archkeep]
             package = "shop"
-            [archview.externals]
+            [archkeep.externals]
             llm = ["subprocess"]
         """,
         )
@@ -234,9 +234,9 @@ def test_a_forbidden_target_may_be_a_component_with_a_stdlib_name(tmp_path):
     config = written(
         tmp_path,
         """
-        [archview]
+        [archkeep]
         package = "shop"
-        [[archview.forbidden]]
+        [[archkeep.forbidden]]
         from = "domain"
         to = "queue"
     """,
@@ -248,10 +248,10 @@ def test_typescript_by_language_skips_stdlib_rejection(tmp_path):
     config = written(
         tmp_path,
         """
-        [archview]
+        [archkeep]
         package = "shop"
         language = "typescript"
-        [archview.externals]
+        [archkeep.externals]
         deps = ["queue"]
     """,
     )
@@ -262,10 +262,10 @@ def test_typescript_by_tsconfig_skips_stdlib_rejection(tmp_path):
     config = written(
         tmp_path,
         """
-        [archview]
+        [archkeep]
         package = "shop"
         tsconfig = "tsconfig.json"
-        [archview.externals]
+        [archkeep.externals]
         deps = ["queue"]
     """,
     )
@@ -276,9 +276,9 @@ def test_workspace_table_is_parsed(tmp_path):
     config = written(
         tmp_path,
         """
-        [archview.workspace]
+        [archkeep.workspace]
         packages = ["core", "plugin"]
-        [archview.workspace.allowed]
+        [archkeep.workspace.allowed]
         core = []
         plugin = ["core"]
     """,
@@ -290,25 +290,25 @@ def test_workspace_table_is_parsed(tmp_path):
 
 
 def test_no_workspace_table_means_none(tmp_path):
-    assert written(tmp_path, '[archview]\npackage = "shop"\n').workspace is None
+    assert written(tmp_path, '[archkeep]\npackage = "shop"\n').workspace is None
 
 
 def test_an_unknown_workspace_key_is_rejected(tmp_path):
     with pytest.raises(ConfigError, match="packagess"):
-        written(tmp_path, "[archview.workspace]\npackagess = []\n")
+        written(tmp_path, "[archkeep.workspace]\npackagess = []\n")
 
 
 def test_workspace_forbidden_exceptions_and_baseline_are_parsed(tmp_path):
     config = written(
         tmp_path,
         """
-        [archview.workspace]
+        [archkeep.workspace]
         packages = ["core", "plugin"]
         baseline = "workspace-baseline.json"
-        [[archview.workspace.forbidden]]
+        [[archkeep.workspace.forbidden]]
         from = "plugin"
         to = "core"
-        [[archview.workspace.exceptions]]
+        [[archkeep.workspace.exceptions]]
         importer = "plugin.adapter"
         imported = "core"
         reason = "temporary, TT-1"
@@ -323,7 +323,7 @@ def test_public_is_parsed(tmp_path):
     config = written(
         tmp_path,
         """
-        [archview]
+        [archkeep]
         package = "core"
         public = ["ports", "types"]
         """,
@@ -332,16 +332,16 @@ def test_public_is_parsed(tmp_path):
 
 
 def test_no_public_key_means_none(tmp_path):
-    assert written(tmp_path, '[archview]\npackage = "core"\n').public is None
+    assert written(tmp_path, '[archkeep]\npackage = "core"\n').public is None
 
 
 def test_an_empty_public_list_is_not_none(tmp_path):
     """`public = []` publishes nothing; an absent key publishes everything."""
-    assert written(tmp_path, '[archview]\npackage = "core"\npublic = []\n').public == ()
+    assert written(tmp_path, '[archkeep]\npackage = "core"\npublic = []\n').public == ()
 
 
 NESTED_ROOT = Config(type_checking_imports="ignore", exclude=("**/gen/**",))
-NESTED_FILE = "shop/services/archview.toml"
+NESTED_FILE = "shop/services/archkeep.toml"
 ROOT_ONLY_VALUES = {
     "package": "shop",
     "language": "python",
@@ -396,7 +396,7 @@ def test_every_root_only_key_has_a_test_value():
 @pytest.mark.parametrize("key", sorted(ROOT_ONLY_KEYS))
 def test_a_nested_file_rejects_every_root_only_key(key):
     message = (
-        rf"^{NESTED_FILE.replace('.', r'\.')}: \[archview\] {key} belongs in the root rules file"
+        rf"^{NESTED_FILE.replace('.', r'\.')}: \[archkeep\] {key} belongs in the root rules file"
     )
     with pytest.raises(ConfigError, match=message):
         parse_nested_config({key: ROOT_ONLY_VALUES[key]}, NESTED_ROOT, NESTED_FILE, "shop.services")
@@ -404,29 +404,29 @@ def test_a_nested_file_rejects_every_root_only_key(key):
 
 def test_a_nested_typo_still_gets_a_suggestion():
     with pytest.raises(
-        ConfigError, match=r"^shop/services/archview\.toml: .*did you mean 'allowed'"
+        ConfigError, match=r"^shop/services/archkeep\.toml: .*did you mean 'allowed'"
     ):
         parse_nested_config({"alowed": {}}, NESTED_ROOT, NESTED_FILE, "shop.services")
 
 
 def test_load_nested_config_reads_a_file_holding_only_allowed(tmp_path):
-    path = tmp_path / "archview.toml"
-    path.write_text('[archview.allowed]\nprint = ["pricing"]\n')
+    path = tmp_path / "archkeep.toml"
+    path.write_text('[archkeep.allowed]\nprint = ["pricing"]\n')
     c = load_nested_config(path, NESTED_ROOT, NESTED_FILE, "shop.services")
     assert c.allowed == {"print": ("pricing",)}
 
 
 def test_load_nested_config_names_the_file_by_its_shown_path(tmp_path):
-    path = tmp_path / "archview.toml"
-    path.write_text("[archview\n")
-    with pytest.raises(ConfigError, match=r"^shop/services/archview\.toml: not valid TOML"):
+    path = tmp_path / "archkeep.toml"
+    path.write_text("[archkeep\n")
+    with pytest.raises(ConfigError, match=r"^shop/services/archkeep\.toml: not valid TOML"):
         load_nested_config(path, NESTED_ROOT, NESTED_FILE, "shop.services")
 
 
 def test_load_nested_config_names_a_missing_table_by_its_shown_path(tmp_path):
-    path = tmp_path / "archview.toml"
+    path = tmp_path / "archkeep.toml"
     path.write_text("[other]\n")
-    with pytest.raises(ConfigError, match=r"^shop/services/archview\.toml: no \[archview\] table"):
+    with pytest.raises(ConfigError, match=r"^shop/services/archkeep\.toml: no \[archkeep\] table"):
         load_nested_config(path, NESTED_ROOT, NESTED_FILE, "shop.services")
 
 
@@ -447,5 +447,5 @@ def test_a_nested_file_under_a_tsconfig_root_does_not_check_python_stdlib():
 
 
 def test_the_same_nested_table_under_a_python_root_hits_the_stdlib_error():
-    with pytest.raises(ConfigError, match=r"^shop/services/archview\.toml: .*stdlib module"):
+    with pytest.raises(ConfigError, match=r"^shop/services/archkeep\.toml: .*stdlib module"):
         parse_nested_config(QUEUE_OUTSIDE, Config(), NESTED_FILE, "shop.services")

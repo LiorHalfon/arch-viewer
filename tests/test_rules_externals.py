@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from archview.model.graph import Import, Model, Node
-from archview.rules.check import check
-from archview.rules.components import ComponentMap
-from archview.rules.config import Config, ConfigError, Exemption, Forbidden
-from archview.rules.edges import component_edges
+from archkeep.model.graph import Import, Model, Node
+from archkeep.rules.check import check
+from archkeep.rules.components import ComponentMap
+from archkeep.rules.config import Config, ConfigError, Exemption, Forbidden
+from archkeep.rules.edges import component_edges
 from tests.builders import model_with_external
 
 
@@ -132,7 +132,7 @@ def test_an_externals_key_that_is_not_a_component_warns():
 
 
 def test_an_allowed_target_naming_an_outside_package_warns():
-    """`[archview.allowed]` is only ever consulted for `edges.internal` pairs, where
+    """`[archkeep.allowed]` is only ever consulted for `edges.internal` pairs, where
     both sides are components (`rule_problems`); naming an outside package there is a
     rule that can never fire, and used to be silent because the `known` set the
     `allowed` loop checked against was widened (for `forbidden`/`*`) to include
@@ -140,17 +140,17 @@ def test_an_allowed_target_naming_an_outside_package_warns():
     config = Config(allowed={"api": ["llm"], "llm": ["openai"]})
     report = check(model_with_external(), config)
     assert [w.message for w in report.warnings if w.kind == "unknown_component"] == [
-        "[archview.allowed.llm] names 'openai', which has no modules"
+        "[archkeep.allowed.llm] names 'openai', which has no modules"
     ]
 
 
 def test_an_allowed_target_naming_the_star_wildcard_warns():
-    """Unlike `forbidden.from`, `[archview.allowed]` targets never expand `"*"` - so
+    """Unlike `forbidden.from`, `[archkeep.allowed]` targets never expand `"*"` - so
     naming it there is a dead entry that must warn."""
     config = Config(allowed={"api": ["llm"], "llm": ["*"]})
     report = check(model_with_external(), config)
     assert [w.message for w in report.warnings if w.kind == "unknown_component"] == [
-        "[archview.allowed.llm] names '*', which has no modules"
+        "[archkeep.allowed.llm] names '*', which has no modules"
     ]
 
 
@@ -239,9 +239,9 @@ def test_partial_externals_reads_as_one_family_with_the_other_notices():
     report = check(three_reach_openai(), config)
     [note] = [w for w in report.warnings if w.kind == "partial_externals"]
     assert note.message == (
-        "[archview.externals] allows openai for checkout and wiring, but book also "
+        "[archkeep.externals] allows openai for checkout and wiring, but book also "
         "imports it and is unconstrained; only components named in "
-        "[archview.externals] are checked"
+        "[archkeep.externals] are checked"
     )
 
 

@@ -2,8 +2,8 @@
 
 import pytest
 
-from archview.model.graph import Model, Node
-from archview.model.names import (
+from archkeep.model.graph import Model, Node
+from archkeep.model.names import (
     ancestors,
     last,
     meeting_point,

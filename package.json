@@ -1,7 +1,7 @@
 {
-  "name": "arch-viewer-dev",
+  "name": "archkeep-dev",
   "private": true,
-  "description": "Tools for working on archview's JavaScript. archview itself is a Python package: see pyproject.toml.",
+  "description": "Tools for working on archkeep's JavaScript. archkeep itself is a Python package: see pyproject.toml.",
   "type": "module",
   "scripts": {
     "lint:js": "eslint --max-warnings 0 .",

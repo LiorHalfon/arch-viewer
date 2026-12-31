@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { keyAction, modifier, shortcuts } from "../../src/archview/ui/keys.js";
+import { keyAction, modifier, shortcuts } from "../../src/archkeep/ui/keys.js";
 
 const key = (k, mods = {}) => ({ key: k, metaKey: false, ctrlKey: false, altKey: false, ...mods });
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ago, needsCheck, next, stepsText } from "../../src/archview_hosted/site/text.js";
+import { ago, needsCheck, next, stepsText } from "../../src/archkeep_hosted/site/text.js";
 
 test("ago says how long, in the biggest whole unit", () => {
   assert.equal(ago(30), "just now");

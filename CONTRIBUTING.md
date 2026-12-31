@@ -1,13 +1,13 @@
-# Contributing to archview
+# Contributing to archkeep
 
-Thanks for trying archview. Issues and pull requests are welcome.
+Thanks for trying archkeep. Issues and pull requests are welcome.
 
 ## Reporting a problem or an idea
 
-Open an [issue](https://github.com/LiorHalfon/arch-viewer/issues/new/choose). The most
+Open an [issue](https://github.com/LiorHalfon/archkeep/issues/new/choose). The most
 useful reports say which language and repo size you ran it on, the command, what you
 expected and what you got. For a wrong dependency or a missing one, the output of
-`archview why A B` helps most.
+`archkeep why A B` helps most.
 
 ## Setting up
 
@@ -15,7 +15,7 @@ You need [uv](https://docs.astral.sh/uv/), and Node for the viewer's tests and f
 TypeScript: 22.22+, 24.15+ or 26+.
 
 ```bash
-git clone https://github.com/LiorHalfon/arch-viewer && cd arch-viewer
+git clone https://github.com/LiorHalfon/archkeep && cd archkeep
 uv sync
 npm ci --prefix tests/fixtures/ts-sample   # once, for the TypeScript tests
 npm ci                                     # once, for ESLint, tsc and the viewer's tests
@@ -32,7 +32,7 @@ npm run typecheck:js                              # tsc on the viewer's JavaScri
 uv run mypy                                       # types
 uv run pytest --cov                               # tests, coverage at least 95%
 uv run scripts/crap.py                            # after the tests: no function over 8 CRAP
-uv run archview check                             # archview's own architecture rules
+uv run archkeep check                             # archkeep's own architecture rules
 ```
 
 CRAP is complexity and missing coverage in one number per function, in Python
@@ -50,15 +50,15 @@ its description, not in git.
 
 ## How the code is organised
 
-[AGENTS.md](AGENTS.md) is the short map: the layout under `src/archview/`, the decisions
+[AGENTS.md](AGENTS.md) is the short map: the layout under `src/archkeep/`, the decisions
 already made and the conventions. Each decision that shaped the code has an ADR in
 [docs/decisions](docs/decisions/). A change that alters one of them, or adds a
 requirement in [docs/02-requirements.md](docs/02-requirements.md), records it there.
 
 A few rules hold everywhere:
 
-- archview never imports or runs the analysed code, and never uses the network.
+- archkeep never imports or runs the analysed code, and never uses the network.
 - Output is deterministic: sort by name wherever there is a tie.
-- Never edit `archview.toml` to make `archview check` pass. Fix the code, or explain in
+- Never edit `archkeep.toml` to make `archkeep check` pass. Fix the code, or explain in
   the pull request why the rule should change.
 - Golden files change only on purpose: `UPDATE_GOLDEN=1 uv run pytest`, then read the diff.

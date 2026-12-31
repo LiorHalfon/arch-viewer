@@ -4,11 +4,11 @@ from dataclasses import replace
 
 import pytest
 
-from archview.model.graph import Import, Model, Node
-from archview.rules.baseline import apply_baseline, baseline_of, load_baseline
-from archview.rules.check import check
-from archview.rules.config import Config, ConfigError, Exemption, MetricRules
-from archview.rules.rules_file import parse_config
+from archkeep.model.graph import Import, Model, Node
+from archkeep.rules.baseline import apply_baseline, baseline_of, load_baseline
+from archkeep.rules.check import check
+from archkeep.rules.config import Config, ConfigError, Exemption, MetricRules
+from archkeep.rules.rules_file import parse_config
 from tests.builders import defining, model
 
 
@@ -116,7 +116,7 @@ def test_a_new_exception_kind_is_driven_by_one_shared_predicate(monkeypatch):
     at the single source of truth, must be honoured by `exemption` without any
     change of its own - the failure mode this guards against is a kind that parses
     and validates but the checker silently never exempts anything with it."""
-    from archview.rules import config as config_module
+    from archkeep.rules import config as config_module
 
     monkeypatch.setitem(config_module.EXCEPTION_KINDS, "always", lambda imp: True)
     m = model(("web.screens", "web.api"))
@@ -138,8 +138,8 @@ def test_layers_forbid_importing_upwards_and_between_peers():
     report = check(m, config)
 
     assert [(p.kind, p.components, p.rule) for p in report.problems] == [
-        ("forbidden", ("cli", "api"), "archview.layers"),
-        ("forbidden", ("domain", "services"), "archview.layers"),
+        ("forbidden", ("cli", "api"), "archkeep.layers"),
+        ("forbidden", ("domain", "services"), "archkeep.layers"),
     ]
 
 
@@ -150,7 +150,7 @@ def test_independent_components_may_not_import_each_other():
     report = check(m, config)
 
     assert [(p.components, p.rule) for p in report.problems] == [
-        (("billing", "shipping"), "archview.independent")
+        (("billing", "shipping"), "archkeep.independent")
     ]
 
 
@@ -211,7 +211,7 @@ def test_lists_allowed_dependencies_that_nothing_uses():
 
 
 def test_dynamic_imports_are_reported_as_warnings():
-    from archview.model.graph import ExtractionWarning
+    from archkeep.model.graph import ExtractionWarning
 
     m = model(("app.api.a", "app.domain.x"))
     m = replace(
@@ -226,7 +226,7 @@ def test_dynamic_imports_are_reported_as_warnings():
 
 def test_an_extraction_warning_is_named_by_its_own_kind():
     """An unresolved import must not be reported as a dynamic one (TypeScript, ADR 0010)."""
-    from archview.model.graph import ExtractionWarning
+    from archkeep.model.graph import ExtractionWarning
 
     m = model(("app.api.a", "app.domain.x"))
     m = replace(
@@ -254,7 +254,7 @@ RULES = {"domain": (), "infra": (), "api": ()}
 
 def test_a_baseline_lets_known_violations_pass_and_new_ones_fail(tmp_path):
     before = model(("app.domain.order", "app.infra.db"))
-    baseline_file = tmp_path / "archview-baseline.json"
+    baseline_file = tmp_path / "archkeep-baseline.json"
     baseline_file.write_text(baseline_of(check(before, Config(allowed=RULES))).to_json())
     baseline = load_baseline(baseline_file)
 

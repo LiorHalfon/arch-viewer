@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { useVideoConfig } from "remotion";
-import { rules } from "../generated/archview";
+import { rules } from "../generated/archkeep";
 import { appLayout, colour, mono, type Rect } from "../theme";
 import { Window } from "./Window";
 
@@ -8,7 +8,7 @@ import { Window } from "./Window";
 // video says in its caption what the file is for.
 // Its reasons to change are left out too: the Check scene shows them under the broken
 // rule, where they matter.
-const LINES = rules.text.split("[archview.change_reason]")[0].split("\n").filter((l) => !l.trim().startsWith("#"))
+const LINES = rules.text.split("[archkeep.change_reason]")[0].split("\n").filter((l) => !l.trim().startsWith("#"))
   .filter((l, i, all) => l.trim() || (i > 0 && all[i - 1].trim()))
   .join("\n").trim().split("\n");
 

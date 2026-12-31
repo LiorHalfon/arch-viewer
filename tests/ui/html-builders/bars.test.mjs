@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { notesHtml, rulesLabel, statsHtml } from "../../../src/archview/ui/html-builders/bars.js";
+import { notesHtml, rulesLabel, statsHtml } from "../../../src/archkeep/ui/html-builders/bars.js";
 import { sampleView } from "../support.mjs";
 
 const short = (id) => id.split(".").pop();
@@ -19,12 +19,12 @@ test("the stats count what is on screen, and what is wrong with it", () => {
 });
 
 test("the Rules button says how many fail, that all pass, or that the file is wrong", () => {
-  const project = { rules: "archview.toml", rules_error: null, failing: 0 };
+  const project = { rules: "archkeep.toml", rules_error: null, failing: 0 };
   const said = (fields, scoped = false) => { const { html, title, bad } = rulesLabel({ ...project, ...fields }, scoped); return [words(html), title, bad]; };
-  assert.deepEqual(said({}), ["Rules ✓", "archview check against archview.toml", false]);
-  assert.deepEqual(said({ failing: 2 }), ["Rules: 2 failing", "archview check against archview.toml", true]);
+  assert.deepEqual(said({}), ["Rules ✓", "archkeep check against archkeep.toml", false]);
+  assert.deepEqual(said({ failing: 2 }), ["Rules: 2 failing", "archkeep check against archkeep.toml", true]);
   assert.deepEqual(said({ rules_error: "line 3", failing: 2 }), ["Rules ⚠", "line 3", true]);
-  assert.deepEqual(said({ failing: 2 }, true), ["Workspace rules: 2 failing", "archview check against archview.toml - counts every package in the workspace, not just this one", true]);
+  assert.deepEqual(said({ failing: 2 }, true), ["Workspace rules: 2 failing", "archkeep check against archkeep.toml - counts every package in the workspace, not just this one", true]);
 });
 
 test("the notes have a section for the focus, one for the hidden lines and one for the cycles", () => {

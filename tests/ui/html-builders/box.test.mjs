@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { boxHtml, boxTitle, metricsTable, tableTitle } from "../../../src/archview/ui/html-builders/box.js";
+import { boxHtml, boxTitle, metricsTable, tableTitle } from "../../../src/archkeep/ui/html-builders/box.js";
 import { sampleView } from "../support.mjs";
 
 const short = (id) => id.split(".").pop();

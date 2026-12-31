@@ -1,4 +1,4 @@
-"""`archview check` at a workspace root (ADR 0012): one run, one exit code."""
+"""`archkeep check` at a workspace root (ADR 0012): one run, one exit code."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from archview.cli import main
-from archview.render.workspace import workspace_to_text
-from archview.rules.report import Report, WorkspaceReport
+from archkeep.cli import main
+from archkeep.render.workspace import workspace_to_text
+from archkeep.rules.report import Report, WorkspaceReport
 from tests.test_golden import check as golden
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -31,18 +31,18 @@ def run(capsys, *argv: str) -> tuple[int, str]:
 
 
 def workspace_dir(tmp_path: Path, **workspace_table) -> Path:
-    """A writable copy of FIXTURE with its root `[archview.workspace]` table replaced
+    """A writable copy of FIXTURE with its root `[archkeep.workspace]` table replaced
     by `workspace_table` (packages default to core/plugin), so a test can vary one rule
     without touching the others."""
     shutil.copytree(FIXTURE, tmp_path, dirs_exist_ok=True)
     table = {"packages": ["core", "plugin"], **workspace_table}
-    lines = ["[archview.workspace]", f"packages = {json.dumps(table['packages'])}"]
+    lines = ["[archkeep.workspace]", f"packages = {json.dumps(table['packages'])}"]
     if "allowed" in table:
-        lines.append("[archview.workspace.allowed]")
+        lines.append("[archkeep.workspace.allowed]")
         lines += [
             f"{name} = {json.dumps(list(targets))}" for name, targets in table["allowed"].items()
         ]
-    (tmp_path / "archview.toml").write_text("\n".join(lines) + "\n")
+    (tmp_path / "archkeep.toml").write_text("\n".join(lines) + "\n")
     return tmp_path
 
 
@@ -87,7 +87,7 @@ def test_a_repo_without_a_workspace_table_is_unchanged(repo, capsys):
     against the golden file pinned before workspace mode existed, not just the
     presence or absence of the new keys."""
     run(capsys, "init", str(repo))
-    rules = repo / "archview.toml"
+    rules = repo / "archkeep.toml"
     rules.write_text(rules.read_text().replace("fail_on_cycles = false", "fail_on_cycles = true"))
 
     code, out = run(capsys, "check", str(repo), "--format", "json")
@@ -114,7 +114,7 @@ def test_check_with_a_package_checks_that_package_alone(capsys):
 
 def test_check_with_a_package_that_has_no_rules_fails_clearly(capsys):
     assert main(["check", str(FIXTURE), "--package", "plugin"]) == 2
-    assert "no archview.toml" in capsys.readouterr().err
+    assert "no archkeep.toml" in capsys.readouterr().err
 
 
 def test_check_with_an_unknown_package_fails_clearly(capsys):
@@ -183,7 +183,7 @@ def test_cycles_at_a_workspace_root_follows_a_line_to_a_published_component(tmp_
     """plugin's import lands on `core.ports`, the component core publishes: the cycle is
     still core and plugin, with both steps and their imports."""
     root = workspace_dir(tmp_path, allowed={"core": ("plugin",), "plugin": ("core",)})
-    rules = root / "core" / "archview.toml"
+    rules = root / "core" / "archkeep.toml"
     roots = 'source_roots = ["src"]'
     rules.write_text(rules.read_text().replace(roots, roots + '\npublic = ["ports"]'))
     (root / "core" / "src" / "core" / "uses_plugin.py").write_text("from plugin import Adapter\n")
@@ -299,14 +299,14 @@ def add_ab_scope(scope: Path, package: str) -> None:
     (scope / "a/x.py").write_text(f"from {package}.b import y\n")
     (scope / "b/__init__.py").write_text("")
     (scope / "b/y.py").write_text("")
-    (scope / "archview.toml").write_text("[archview.allowed]\na = []\nb = []\n")
+    (scope / "archkeep.toml").write_text("[archkeep.allowed]\na = []\nb = []\n")
 
 
 def add_engine_scope(root: Path) -> None:
     """Give workspace member `core` a nested scope, `core.engine`, whose rules `a` and
     `b` may not import each other, and one violation: `a.x` imports `b.y`."""
     add_ab_scope(root / "core/src/core/engine", "core.engine")
-    rules = root / "core/archview.toml"
+    rules = root / "core/archkeep.toml"
     rules.write_text(rules.read_text() + "engine = []\n")
 
 
@@ -316,7 +316,7 @@ def test_a_nested_rules_file_in_a_member_without_rules_is_named(tmp_path, capsys
     root = workspace_dir(tmp_path)
     add_ab_scope(root / "plugin/src/plugin/eng", "plugin.eng")
     message = (
-        "plugin/src/plugin/eng/archview.toml is not checked: plugin has no rules file of its own"
+        "plugin/src/plugin/eng/archkeep.toml is not checked: plugin has no rules file of its own"
     )
 
     code, out = run(capsys, "check", str(root))
@@ -347,7 +347,7 @@ def test_a_nested_scope_inside_a_member_fails_the_workspace(tmp_path, capsys):
 
     code, out = run(capsys, "check", str(root))
     assert code == 1
-    assert "  core.engine (src/core/engine/archview.toml)  1 problem" in out
+    assert "  core.engine (src/core/engine/archkeep.toml)  1 problem" in out
 
 
 def test_update_baseline_writes_a_baseline_per_member_scope(tmp_path, capsys):
@@ -357,25 +357,25 @@ def test_update_baseline_writes_a_baseline_per_member_scope(tmp_path, capsys):
     code, out = run(capsys, "check", str(root), "--update-baseline")
 
     assert code == 0
-    assert "core/src/core/engine/archview-baseline.json (1 known problems)" in out
-    assert (root / "core/src/core/engine/archview-baseline.json").is_file()
+    assert "core/src/core/engine/archkeep-baseline.json (1 known problems)" in out
+    assert (root / "core/src/core/engine/archkeep-baseline.json").is_file()
 
 
 def test_update_baseline_writes_nothing_when_a_later_member_is_broken(tmp_path, capsys):
     """Every baseline is worked out before any is written, so a broken nested file in
     `plugin` cannot leave `core`'s baseline written without its `wrote` line."""
     root = workspace_dir(tmp_path)
-    (root / "plugin/archview.toml").write_text(
-        '[archview]\npackage = "plugin"\nsource_roots = ["src"]\n'
+    (root / "plugin/archkeep.toml").write_text(
+        '[archkeep]\npackage = "plugin"\nsource_roots = ["src"]\n'
     )
     add_ab_scope(root / "plugin/src/plugin/eng", "plugin.eng")
-    (root / "plugin/src/plugin/eng/archview.toml").write_text("[archview.allowed\n")
+    (root / "plugin/src/plugin/eng/archkeep.toml").write_text("[archkeep.allowed\n")
 
     code, out = run(capsys, "check", str(root), "--update-baseline")
 
     assert code == 2
     assert out == ""
-    assert not (root / "core/archview-baseline.json").exists()
+    assert not (root / "core/archkeep-baseline.json").exists()
 
 
 def test_update_baseline_writes_member_and_workspace_baselines_then_the_check_passes(
@@ -384,13 +384,13 @@ def test_update_baseline_writes_member_and_workspace_baselines_then_the_check_pa
     """A member's configured baseline need not exist yet: the workspace baseline is
     worked out from the rules between packages alone."""
     root = workspace_dir(tmp_path)
-    (root / "archview.toml").write_text(
-        '[archview.workspace]\npackages = ["core", "plugin"]\nbaseline = "ws-baseline.json"\n'
-        "[archview.workspace.allowed]\ncore = []\nplugin = []\n"
+    (root / "archkeep.toml").write_text(
+        '[archkeep.workspace]\npackages = ["core", "plugin"]\nbaseline = "ws-baseline.json"\n'
+        "[archkeep.workspace.allowed]\ncore = []\nplugin = []\n"
     )
-    rules = root / "core/archview.toml"
+    rules = root / "core/archkeep.toml"
     rules.write_text(
-        rules.read_text().replace("[archview]\n", '[archview]\nbaseline = "known.json"\n')
+        rules.read_text().replace("[archkeep]\n", '[archkeep]\nbaseline = "known.json"\n')
     )
 
     code, out = run(capsys, "check", str(root), "--update-baseline")

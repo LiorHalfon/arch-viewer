@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { boxesOnScreen, clampZoom, enablePan, fitZoom, grabs, homeAt, KEEP, keepOneBox, panRoom, wheelFactor, wheelZooms, zoomAround } from "../../src/archview/ui/zoom.js";
+import { boxesOnScreen, clampZoom, enablePan, fitZoom, grabs, homeAt, KEEP, keepOneBox, panRoom, wheelFactor, wheelZooms, zoomAround } from "../../src/archkeep/ui/zoom.js";
 
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-3, `${actual} is not ${expected}`);
 

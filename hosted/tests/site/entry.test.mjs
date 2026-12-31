@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 import { JSDOM } from "jsdom";
 
-const SITE = "../../src/archview_hosted/site/";
+const SITE = "../../src/archkeep_hosted/site/";
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 async function until(what) {
@@ -33,7 +33,7 @@ const facts = (extra) => JSON.stringify({
   repo: "encode/uvicorn", package: "uvicorn", commit: "0123456789abcdef",
   made: NOW - 100, checked: NOW - 7200, packages: ["uvicorn"], ...extra,
 });
-const VIEWER = (content) => `<head><meta name="archview-hosted" content='${content}'></head>
+const VIEWER = (content) => `<head><meta name="archkeep-hosted" content='${content}'></head>
   <body><header class="bar"><div class="place"></div><div class="tools"></div></header></body>`;
 
 test("site.js adds the header and checks, and a panel that cannot load costs only its button", async () => {

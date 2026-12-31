@@ -2,7 +2,7 @@ name: Release
 
 # Push a tag like v0.2.0 after bumping `version` in pyproject.toml. The release is
 # created only if the tag matches that version and the CI checks pass. The same tag then
-# goes to PyPI as arch-viewer (ADR 0029). Last, the floating tag v0.2 moves to it, so
+# goes to PyPI as archkeep (ADR 0029). Last, the floating tag v0.2 moves to it, so
 # `@v0.2` always means the latest 0.2.x, and the tag `latest` too, so `@latest` is the
 # newest release for a git install and for the GitHub Action (ADR 0036).
 on:
@@ -43,7 +43,7 @@ jobs:
             gh release upload "${GITHUB_REF_NAME}" dist/* --clobber
           else
             gh release create "${GITHUB_REF_NAME}" dist/* --verify-tag --generate-notes \
-              --title "archview ${GITHUB_REF_NAME#v}"
+              --title "archkeep ${GITHUB_REF_NAME#v}"
           fi
 
   # Trusted publishing: PyPI trusts this workflow, run in the `pypi` environment, so
@@ -53,7 +53,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/arch-viewer/
+      url: https://pypi.org/project/archkeep/
     permissions:
       contents: read
       id-token: write

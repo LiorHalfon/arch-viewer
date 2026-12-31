@@ -6,9 +6,9 @@ import { beforeEach, test } from "node:test";
 import { CHECKOUT, openViewer, shopAnswers, until } from "./page.mjs";
 
 const page = await openViewer({ options: { zones: true, legend: true } });
-const { rulesButton, stats } = await import("../../src/archview/ui/toolbar.js");
+const { rulesButton, stats } = await import("../../src/archkeep/ui/toolbar.js");
 const { state } = page;
-const saved = () => JSON.parse(page.window.localStorage.getItem("archview.options"));
+const saved = () => JSON.parse(page.window.localStorage.getItem("archkeep.options"));
 const scheme = (name) => page.click(`#legend [data-scheme="${name}"]`);
 
 test("options saved by an older version open their colour scheme", () => {
@@ -49,12 +49,12 @@ test("the rest", async (t) => {
   await t.test("the Rules button says how many fail, that all pass, or that the file is wrong", () => {
     const button = page.$("rules");
     const shows = (project) => { Object.assign(state.project, project); rulesButton(); return [page.text(button), button.className, button.title]; };
-    assert.deepEqual(shows({ failing: 2 }), ["Rules: 2 failing", "bad", "archview check against archview.toml"]);
-    assert.deepEqual(shows({ failing: 0 }), ["Rules ✓", "", "archview check against archview.toml"]);
+    assert.deepEqual(shows({ failing: 2 }), ["Rules: 2 failing", "bad", "archkeep check against archkeep.toml"]);
+    assert.deepEqual(shows({ failing: 0 }), ["Rules ✓", "", "archkeep check against archkeep.toml"]);
     assert.deepEqual(shows({ rules_error: "no such component" }), ["Rules ⚠", "bad", "no such component"]);
     Object.assign(state, { isWorkspace: true, package: "shop" });
     assert.deepEqual(shows({ rules_error: null, failing: 1 }), ["Workspace rules: 1 failing", "bad",
-      "archview check against archview.toml - counts every package in the workspace, not just this one"]);
+      "archkeep check against archkeep.toml - counts every package in the workspace, not just this one"]);
     shows({ rules: null });
     assert.equal(button.hidden, true);
   });
@@ -163,7 +163,7 @@ test("the rest", async (t) => {
     await until(() => page.toast() === "Mermaid copied to the clipboard");
     exportAs("dot");
     await until(() => page.toast() === "DOT copied to the clipboard");
-    assert.ok(copied[0].startsWith("%% archview") && copied[1].startsWith("digraph"));
+    assert.ok(copied[0].startsWith("%% archkeep") && copied[1].startsWith("digraph"));
   });
 
   await t.test("without a clipboard they are saved as files", async () => {

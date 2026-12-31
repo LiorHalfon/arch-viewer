@@ -1,7 +1,7 @@
 import pytest
 
-from archview_hosted.names import Repo, is_package_path, parse_repo, repo_from_text
-from archview_hosted.outcomes import NoMap
+from archkeep_hosted.names import Repo, is_package_path, parse_repo, repo_from_text
+from archkeep_hosted.outcomes import NoMap
 
 UVICORN = Repo("encode", "uvicorn")
 

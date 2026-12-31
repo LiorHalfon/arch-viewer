@@ -2,10 +2,10 @@
 
     npm run assets        # from video/
 
-Analyses examples/shop with archview itself, gets the three views the video walks
-through, the real `archview check` output and the rules file it checks, and has
+Analyses examples/shop with archkeep itself, gets the three views the video walks
+through, the real `archkeep check` output and the rules file it checks, and has
 scripts/draw.mjs draw each view with the viewer's own drawing code into
-src/generated/archview.ts. CI runs this and fails if the committed file is out of date.
+src/generated/archkeep.ts. CI runs this and fails if the committed file is out of date.
 
 Then it builds the shop's static demo (ADR 0022) and has scripts/capture.mjs drive the
 real viewer through it in a headless browser, for the scene that shows the viewer itself.
@@ -19,14 +19,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-from archview.server.snapshot import write_site
-from archview.server.state import ViewerState
+from archkeep.server.snapshot import write_site
+from archkeep.server.state import ViewerState
 
 VIDEO = Path(__file__).resolve().parent.parent
 DEMO = VIDEO.parent / "examples" / "shop"
 ROOTS = ["shop", "shop.orders", "shop.orders.checkout"]
-RULES = "shop/orders/checkout/archview.toml"  # the rules file whose break the video shows
-CHECK = "import sys; from archview.cli import main; sys.exit(main())"
+RULES = "shop/orders/checkout/archkeep.toml"  # the rules file whose break the video shows
+CHECK = "import sys; from archkeep.cli import main; sys.exit(main())"
 
 
 def main() -> None:
@@ -40,7 +40,7 @@ def main() -> None:
         rules = {"path": RULES, "text": (DEMO / RULES).read_text()}
         data.write_text(json.dumps({"views": views, "check": check.stdout, "rules": rules}))
         subprocess.run(["node", "scripts/draw.mjs", str(data)], check=True, cwd=VIDEO)
-        print("wrote src/generated/archview.ts")
+        print("wrote src/generated/archkeep.ts")
         site = Path(tmp) / "site"
         write_site(state, site)
         subprocess.run(["node", "scripts/capture.mjs", str(site)], check=True, cwd=VIDEO)

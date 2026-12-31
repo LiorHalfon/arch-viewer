@@ -1,9 +1,9 @@
-# archview-hosted
+# archkeep-hosted
 
 A service that draws the architecture map of any public Python repo on GitHub. Swap
 `github.com` for the service's address in a repo's link and the viewer opens on it.
 
-It downloads the repo's archive, keeps the `.py` files, reads their imports with archview
+It downloads the repo's archive, keeps the `.py` files, reads their imports with archkeep
 and saves the map on disk. It never runs the repo's code.
 
 ## Run it
@@ -11,8 +11,8 @@ and saves the map on disk. It never runs the repo's code.
 ```
 cd hosted
 uv sync
-uv run archview-hosted            # same as: uv run archview-hosted serve
-uv run archview-hosted stats      # the counts, as JSON
+uv run archkeep-hosted            # same as: uv run archkeep-hosted serve
+uv run archkeep-hosted stats      # the counts, as JSON
 ```
 
 At the start it queues a map for each repo on the home page that has none.
@@ -54,7 +54,7 @@ To install Chromium: `uv run playwright install chromium`.
 ## The image
 
 `hosted/Dockerfile` builds the service. Build from the repo's top, since it installs
-archview from the folder above `hosted/`:
+archkeep from the folder above `hosted/`:
 
 ```
 docker build -f hosted/Dockerfile .

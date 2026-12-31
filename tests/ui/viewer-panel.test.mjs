@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
-import { edgeKey } from "../../src/archview/ui/layout.js";
+import { edgeKey } from "../../src/archkeep/ui/layout.js";
 import { CHECKOUT, openViewer, shopAnswers, until } from "./page.mjs";
 
 const coloured = [];
@@ -32,7 +32,7 @@ test("a click on a line lists its imports and the rule it breaks", async () => {
   page.click(page.line(receipt, cart));
   assert.equal(page.text("#panel-title h2"), "receipt → cart breaks a rule");
   assert.equal(page.text("#panel-title .sub"), "1 import");
-  assert.match(page.text("#panel .line-rule"), /^\[archview.allowed.receipt\]Why: receipt changes when/);
+  assert.match(page.text("#panel .line-rule"), /^\[archkeep.allowed.receipt\]Why: receipt changes when/);
   assert.equal(page.text("#panel .imports .text"), "from shop.orders.checkout.cart import Cart");
   assert.ok(page.line(receipt, cart).classList.contains("selected"));
 
@@ -176,8 +176,8 @@ test("the handle resizes the panel, keeps the width, and a double click puts it 
   page.$("panel").getBoundingClientRect = () => ({ width: 400 });
   page.fire("#panel-resize", "keydown", { key: "ArrowLeft" });
   assert.equal(width(), "416px");
-  assert.equal(JSON.parse(page.window.localStorage.getItem("archview.options")).panel, 416);
+  assert.equal(JSON.parse(page.window.localStorage.getItem("archkeep.options")).panel, 416);
   page.fire("#panel-resize", "dblclick");
   assert.equal(width(), "360px");
-  assert.equal(JSON.parse(page.window.localStorage.getItem("archview.options")).panel, 360);
+  assert.equal(JSON.parse(page.window.localStorage.getItem("archkeep.options")).panel, 360);
 });

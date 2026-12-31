@@ -2,8 +2,8 @@
 
 from dataclasses import replace
 
-from archview.model.graph import Import, Model, Node
-from archview.model.names import ancestors, parent
+from archkeep.model.graph import Import, Model, Node
+from archkeep.model.names import ancestors, parent
 
 
 def model(*imports: tuple[str, str], sep: str = ".") -> Model:

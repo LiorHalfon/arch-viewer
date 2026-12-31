@@ -1,7 +1,7 @@
-# archview
+# archkeep
 
-[![CI](https://github.com/LiorHalfon/arch-viewer/actions/workflows/ci.yml/badge.svg)](https://github.com/LiorHalfon/arch-viewer/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/arch-viewer)](https://pypi.org/project/arch-viewer/)
+[![CI](https://github.com/LiorHalfon/archkeep/actions/workflows/ci.yml/badge.svg)](https://github.com/LiorHalfon/archkeep/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/archkeep)](https://pypi.org/project/archkeep/)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](pyproject.toml)
 [![Typed with mypy](https://img.shields.io/badge/typed-mypy-blue)](pyproject.toml)
 [![Coverage 95%+](https://img.shields.io/badge/coverage-95%25%2B-brightgreen)](.github/workflows/ci.yml)
@@ -9,18 +9,18 @@
 
 AI agents can't quietly break your architecture.
 
-You write down which parts of your code may import which. `archview check` reads the
+You write down which parts of your code may import which. `archkeep check` reads the
 real imports and fails, with the file and the line, as soon as a change crosses that
 line. It holds an agent on its fortieth edit to the same rules as you on your first.
 
-![The demo on examples/shop: the viewer goes from the components into the business rules and their checkout, finds a module, opens its source, shows a box's metrics, colours the graph by zone and lists every component's metrics; then the rules file, archview check failing on the rule that breaks, and the sentence the agent gets for the selected line](https://raw.githubusercontent.com/LiorHalfon/arch-viewer/media/demo.gif)
+![The demo on examples/shop: the viewer goes from the components into the business rules and their checkout, finds a module, opens its source, shows a box's metrics, colours the graph by zone and lists every component's metrics; then the rules file, archkeep check failing on the rule that breaks, and the sentence the agent gets for the selected line](https://raw.githubusercontent.com/LiorHalfon/archkeep/media/demo.gif)
 
-[Try it in your browser](https://liorhalfon.github.io/arch-viewer/): the same demo, live,
+[Try it in your browser](https://liorhalfon.github.io/archkeep/): the same demo, live,
 with nothing to install.
 
 ## Why
 
-I built archview because my own pull requests got too hard to review. I would add a
+I built archkeep because my own pull requests got too hard to review. I would add a
 feature that belonged in one part of my repo, and the PR would change files all over it.
 That is a design smell. When a change to one module spreads across many files, the
 components are split in the wrong places.
@@ -41,83 +41,83 @@ I liked the idea, so I looked at his two tools for Clojure,
 [arch-view](https://github.com/unclebob/arch-view) and
 [dependency-checker](https://github.com/unclebob/dependency-checker), and built my own.
 I also mapped out the components in my repo and refactored it to follow the component
-principles in Bob's book Clean Architecture. archview's checks and metrics come from the
+principles in Bob's book Clean Architecture. archkeep's checks and metrics come from the
 same principles: no cycles between components, dependencies that point toward the stable
 parts, and stable parts that are abstract.
 
 ## Quick start
 
 ```bash
-uv tool install arch-viewer
-cd your-repo && archview .
+uv tool install archkeep
+cd your-repo && archkeep .
 ```
 
-`archview .` opens the viewer in your browser. To run it once without installing:
-`uvx arch-viewer .`
+`archkeep .` opens the viewer in your browser. To run it once without installing:
+`uvx archkeep .`
 
-The package is `arch-viewer` on PyPI; the command is `archview` (or `arch-viewer`). For
+The package is `archkeep` on PyPI; the command is `archkeep` (or `archkeep`). For
 the latest from main, before it is released:
-`uv tool install git+https://github.com/LiorHalfon/arch-viewer`
+`uv tool install git+https://github.com/LiorHalfon/archkeep`
 
 Python needs nothing else. TypeScript needs Node and the repo's own `npm install`,
-because archview resolves imports with the repo's `typescript`, exactly as `tsc` does.
+because archkeep resolves imports with the repo's `typescript`, exactly as `tsc` does.
 
 The demo from the video is in this repo:
 
 ```bash
-git clone https://github.com/LiorHalfon/arch-viewer && cd arch-viewer
-archview examples/shop
+git clone https://github.com/LiorHalfon/archkeep && cd archkeep
+archkeep examples/shop
 ```
 
-Or open it [in the browser](https://liorhalfon.github.io/arch-viewer/#/shop.orders.checkout)
+Or open it [in the browser](https://liorhalfon.github.io/archkeep/#/shop.orders.checkout)
 at the checkout, where the cycle and the broken rule are.
 
 ## Hold agents to it
 
-In Claude Code, install the plugin and ask the agent to "set up archview in this repo":
+In Claude Code, install the plugin and ask the agent to "set up archkeep in this repo":
 
 ```
-/plugin install archview --marketplace LiorHalfon/arch-viewer
+/plugin install archkeep --marketplace LiorHalfon/archkeep
 ```
 
 It opens the viewer, lists the dependencies it doubts and asks which ones to forbid. Then it
 writes your answers into the rules and adds the check to your CI. By hand, it is three steps:
 
-1. `archview init` writes `archview.toml` from the imports as they are today, so the
+1. `archkeep init` writes `archkeep.toml` from the imports as they are today, so the
    check passes straight away.
-2. Delete the dependencies that should not exist. From then on `archview check` fails
+2. Delete the dependencies that should not exist. From then on `archkeep check` fails
    until the code matches.
 3. Run the check where an agent can't skip it. Each of these takes one step:
 
    **GitHub Actions**, after the checkout:
 
    ```yaml
-   - uses: LiorHalfon/arch-viewer@latest
+   - uses: LiorHalfon/archkeep@latest
    ```
 
    **pre-commit**, in `.pre-commit-config.yaml`:
 
    ```yaml
-   - repo: https://github.com/LiorHalfon/arch-viewer
+   - repo: https://github.com/LiorHalfon/archkeep
      rev: v0.11.0
      hooks:
-       - id: archview
+       - id: archkeep
    ```
 
    **Claude Code**, with the plugin above, which hands a failure back to the agent before
    it can finish.
 
    TypeScript needs Node and an `npm ci` first, and each has a few options:
-   [docs/06](docs/06-using-archview-in-a-repo.md#run-the-check-in-one-step).
+   [docs/06](docs/06-using-archkeep-in-a-repo.md#run-the-check-in-one-step).
 
 In the demo, the rules for the checkout say the `receipt` takes the order from
 `payment` only, and each step says what makes it change. The code disagrees, and
 `discounts` and `shipping` import each other:
 
 ```
-$ archview check examples/shop
-shop.orders.checkout (shop/orders/checkout/archview.toml)  2 problems
-  VIOLATION receipt -> cart (1 import) not allowed by [archview.allowed.receipt]
+$ archkeep check examples/shop
+shop.orders.checkout (shop/orders/checkout/archkeep.toml)  2 problems
+  VIOLATION receipt -> cart (1 import) not allowed by [archkeep.allowed.receipt]
     shop/orders/checkout/receipt.py:3  from shop.orders.checkout.cart import Cart
     why: receipt changes when what we show after payment changes.
          cart changes when how customers pick items changes.
@@ -136,10 +136,10 @@ Each problem names the file, the line and a way out, and the hint is written for
 agent: fix the code, or ask a human to change the rule. Give each component its one
 reason to change, and `check` tells the agent what a broken rule would tie together.
 A short paragraph in your `CLAUDE.md` or `AGENTS.md` says the same, and points the agent
-at questions it can ask instead of guessing: `archview why A B`, `archview deps X`,
-`archview rdeps X`, `archview cycles`. The plugin brings that paragraph as a skill. The
+at questions it can ask instead of guessing: `archkeep why A B`, `archkeep deps X`,
+`archkeep rdeps X`, `archkeep cycles`. The plugin brings that paragraph as a skill. The
 paragraph and the full rules reference are in
-[docs/06-using-archview-in-a-repo.md](docs/06-using-archview-in-a-repo.md).
+[docs/06-using-archkeep-in-a-repo.md](docs/06-using-archkeep-in-a-repo.md).
 
 ## What the viewer shows
 
@@ -158,17 +158,17 @@ paragraph and the full rules reference are in
   Drag boxes around, find any module with `/`, export SVG, PNG, Mermaid or DOT.
 - Scroll to pan and Cmd or Ctrl with the wheel (or a pinch) to zoom, as in Figma and
   Miro; Space and drag pans too. `?` lists the shortcuts.
-- `archview serve --watch` redraws as the code changes.
+- `archkeep serve --watch` redraws as the code changes.
 - Every box and line describes itself in a sentence, such as `receipt imports cart: 1 import,
   breaks a rule (shop.orders.checkout.receipt → shop.orders.checkout.cart)`. Select
   one in an agent's browser, say what is wrong with it, and the agent knows exactly what you
   mean.
-- A plan before the code: `archview . --plan /tmp/plan-<feature>.toml` draws the
+- A plan before the code: `archkeep . --plan /tmp/plan-<feature>.toml` draws the
   components and imports an agent means to add in purple, and the imports it will remove
   faded, on the real graph, with the rules applied. Review it, then let the agent build it
-  ([planning with an agent](docs/06-using-archview-in-a-repo.md#planning-with-an-agent)).
+  ([planning with an agent](docs/06-using-archkeep-in-a-repo.md#planning-with-an-agent)).
 
-archview works at the code level: its boxes are your packages and modules, and its
+archkeep works at the code level: its boxes are your packages and modules, and its
 arrows are their imports. If you want to understand the high-level architecture instead,
 such as the services, the databases and how a request moves between them, use something
 like [Archify](https://github.com/tt-a1i/archify), where an agent draws that diagram for
@@ -178,25 +178,25 @@ you.
 
 | Command | What it does |
 |---|---|
-| `archview .` | Open the viewer (short for `archview serve .`) |
-| `archview init` | Write `archview.toml` from today's imports |
-| `archview check` | Exit 0 when the code follows the rules, 1 when it doesn't, 2 when it can't run. `--format json` for scripts, `--plan PATH` to check a plan before it is built |
-| `archview graph` | The current level as text, `--json`, `--dot` or `--mermaid` |
-| `archview metrics` | Ca, Ce, instability, abstractness, distance and zone per component |
-| `archview why A B` | The imports behind A -> B, or the shortest chain |
-| `archview deps X`, `archview rdeps X` | What X imports, what imports X |
-| `archview cycles` | Every cycle at every level, with its imports |
+| `archkeep .` | Open the viewer (short for `archkeep serve .`) |
+| `archkeep init` | Write `archkeep.toml` from today's imports |
+| `archkeep check` | Exit 0 when the code follows the rules, 1 when it doesn't, 2 when it can't run. `--format json` for scripts, `--plan PATH` to check a plan before it is built |
+| `archkeep graph` | The current level as text, `--json`, `--dot` or `--mermaid` |
+| `archkeep metrics` | Ca, Ce, instability, abstractness, distance and zone per component |
+| `archkeep why A B` | The imports behind A -> B, or the shortest chain |
+| `archkeep deps X`, `archkeep rdeps X` | What X imports, what imports X |
+| `archkeep cycles` | Every cycle at every level, with its imports |
 
 ## Python, TypeScript and monorepos
 
-archview reads Python and TypeScript today: Python with
+archkeep reads Python and TypeScript today: Python with
 [grimp](https://github.com/seddonym/grimp) and an `ast` pass, TypeScript with the repo's
 own compiler. Both land in the same language-agnostic model, so the viewer and the rules
 work the same way for each, and another language needs a new extractor, not a new tool. A monorepo can check several packages
 as one architecture, each with its own rules file and a declared public surface
-([workspace mode](docs/06-using-archview-in-a-repo.md#workspace-mode)).
+([workspace mode](docs/06-using-archkeep-in-a-repo.md#workspace-mode)).
 
-archview never runs your code and never touches the network. The one exception is
+archkeep never runs your code and never touches the network. The one exception is
 TypeScript, where it runs the repo's installed `typescript` package to resolve imports.
 
 ## What's next
@@ -208,17 +208,17 @@ an MCP server.
 ## Feedback and contributing
 
 Tried it on your code? Tell me what it got right and wrong in an
-[issue](https://github.com/LiorHalfon/arch-viewer/issues/new/choose): a bug, a missing
+[issue](https://github.com/LiorHalfon/archkeep/issues/new/choose): a bug, a missing
 language, a view that did not make sense. Questions, and maps of your own code, go in
-[Discussions](https://github.com/LiorHalfon/arch-viewer/discussions).
+[Discussions](https://github.com/LiorHalfon/archkeep/discussions).
 [CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the checks a pull request has to pass.
 
 ## Docs
 
-- [Using archview in a repo](docs/06-using-archview-in-a-repo.md): adoption, the rules reference, a baseline for legacy code, hooks
+- [Using archkeep in a repo](docs/06-using-archkeep-in-a-repo.md): adoption, the rules reference, a baseline for legacy code, hooks
 - [Metrics](docs/metrics.md): instability, abstractness, distance and the zones
 - [Comparison](docs/comparison.md): tach, import-linter, Ruff and Grimp, and when to use which
-- [Architecture](docs/05-architecture.md) and [decisions](docs/decisions/): how archview itself is built
+- [Architecture](docs/05-architecture.md) and [decisions](docs/decisions/): how archkeep itself is built
 - [Requirements](docs/02-requirements.md)
 
 ## Credits
@@ -227,7 +227,7 @@ The idea comes from Uncle Bob's [arch-view](https://github.com/unclebob/arch-vie
 [dependency-checker](https://github.com/unclebob/dependency-checker), and the rules and
 metrics from the component principles in his book Clean Architecture. Imports come from
 [grimp](https://github.com/seddonym/grimp), and Graphviz lays out every view through
-[viz-js](https://github.com/mdaines/viz-js). archview checks its own architecture in
-CI, with its own `archview.toml`.
+[viz-js](https://github.com/mdaines/viz-js). archkeep checks its own architecture in
+CI, with its own `archkeep.toml`.
 
 MIT licence.

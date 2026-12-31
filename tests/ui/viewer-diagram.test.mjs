@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
 import { CHECKOUT, openViewer, shopAnswers } from "./page.mjs";
-import { STORE_KEY } from "../../src/archview/ui/drag.js";
+import { STORE_KEY } from "../../src/archkeep/ui/drag.js";
 
 const page = await openViewer();
-const { redraw } = await import("../../src/archview/ui/diagram.js");  // reads the page as it loads
+const { redraw } = await import("../../src/archkeep/ui/diagram.js");  // reads the page as it loads
 const { state } = page;
 const svg = () => page.find("#graph svg");
 const card = () => page.find(".hovercard");

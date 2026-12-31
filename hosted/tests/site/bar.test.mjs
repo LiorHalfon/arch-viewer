@@ -3,9 +3,9 @@ import { test } from "node:test";
 
 import { JSDOM } from "jsdom";
 
-import { start } from "../../src/archview_hosted/site/bar.js";
+import { start } from "../../src/archkeep_hosted/site/bar.js";
 
-const PAGE = `<body><header class="bar"><div class="place"><a class="brand" id="home">archview</a></div>
+const PAGE = `<body><header class="bar"><div class="place"><a class="brand" id="home">archkeep</a></div>
   <div class="tools"><button id="about">About</button></div></header></body>`;
 const NOW = 1_000_000;
 const FACTS = {
@@ -66,13 +66,13 @@ test("Run it on your code opens the panel with the words", async () => {
   button.click();
   assert.equal(panels[0].title, "Run it on your code");
   const body = new JSDOM(`<div>${panels[0].body}</div>`).window.document;
-  assert.equal(body.querySelectorAll("code")[0].textContent, "uvx arch-viewer .");
-  assert.equal(body.querySelectorAll("code")[1].textContent, "archview check");
+  assert.equal(body.querySelectorAll("code")[0].textContent, "uvx archkeep .");
+  assert.equal(body.querySelectorAll("code")[1].textContent, "archkeep check");
   assert.match(body.body.textContent, /The same view for private code\. Nothing leaves your machine\./);
   assert.match(body.body.textContent, /also holds the code to rules you write: what each part may import\. It fails when a change, yours or an agent's, breaks one\./);
   const link = body.querySelector("a");
   assert.equal(link.textContent, "See a demo with rules");
-  assert.equal(link.getAttribute("href"), "https://liorhalfon.github.io/arch-viewer/");
+  assert.equal(link.getAttribute("href"), "https://liorhalfon.github.io/archkeep/");
   assert.ok(!/\u2014|Claude/.test(panels[0].body));
 });
 

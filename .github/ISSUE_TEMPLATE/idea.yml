@@ -1,5 +1,5 @@
 name: Idea or feature request
-description: Something archview should show, check or do
+description: Something archkeep should show, check or do
 labels: [enhancement]
 body:
   - type: textarea
@@ -16,5 +16,5 @@ body:
   - type: dropdown
     id: agent
     attributes:
-      label: Do you use archview with a coding agent?
+      label: Do you use archkeep with a coding agent?
       options: [Claude Code, Cursor, Copilot, Another agent, No agent]

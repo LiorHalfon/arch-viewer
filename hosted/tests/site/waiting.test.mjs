@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { JSDOM } from "jsdom";
 
-import { run } from "../../src/archview_hosted/site/waiting.js";
+import { run } from "../../src/archkeep_hosted/site/waiting.js";
 
 const PAGE = `<title>Reading encode/uvicorn</title>
 <div id="waiting" data-repo="encode/uvicorn" data-package="">

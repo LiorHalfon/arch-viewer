@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from archview.extract.discover import find_named, find_packages, top_package
+from archkeep.extract.discover import find_named, find_packages, top_package
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

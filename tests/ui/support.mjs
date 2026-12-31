@@ -2,7 +2,7 @@
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const Viz = require("../../src/archview/ui/vendor/viz-global.js");
+const Viz = require("../../src/archkeep/ui/vendor/viz-global.js");
 
 let instance = null;
 export async function loadViz() {

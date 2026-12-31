@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cycleNote, cycleText, esc, grammarName, inProject, num, parentName, plural, shortName, WARNING_LABELS, warningSummary } from "../../src/archview/ui/text.js";
+import { cycleNote, cycleText, esc, grammarName, inProject, num, parentName, plural, shortName, WARNING_LABELS, warningSummary } from "../../src/archkeep/ui/text.js";
 
 test("escaping covers the five HTML characters", () => {
   assert.equal(esc(`<a href="x">'&'</a>`), "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");

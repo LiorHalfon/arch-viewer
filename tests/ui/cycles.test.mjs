@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { loopSteps, loopsIn, tangleLines } from "../../src/archview/ui/cycles.js";
+import { loopSteps, loopsIn, tangleLines } from "../../src/archkeep/ui/cycles.js";
 
 const edges = (...pairs) => pairs.map((p) => { const [source, target] = p.split(">"); return { source, target }; });
 

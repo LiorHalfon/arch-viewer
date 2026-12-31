@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { describeEdge, describeNode, edgeStatus } from "../../src/archview/ui/describe.js";
+import { describeEdge, describeNode, edgeStatus } from "../../src/archkeep/ui/describe.js";
 import { sampleView } from "./support.mjs";
 
 const node = (id, fields = {}) => ({ ...sampleView().nodes[2], id, name: id.split(".").pop(), ...fields });
@@ -77,11 +77,11 @@ test("a planned line will be added, keeping its problems; a removed one will be 
 test("a line that breaks a rule ends with why the rule matters, when the rules say (ADR 0031)", () => {
   const short = (id) => id.split(".").pop();
   const why = "Boxing gets the pizza from the oven, never from the dough.";
-  const broken = edge({ source: "shop.boxing", target: "shop.dough", violation: true, rules: [{ rule: "archview.allowed.boxing", reason: why }] });
+  const broken = edge({ source: "shop.boxing", target: "shop.dough", violation: true, rules: [{ rule: "archkeep.allowed.boxing", reason: why }] });
   assert.equal(describeEdge(broken, short), `boxing imports dough: 1 import, breaks a rule (shop.boxing → shop.dough). Why: ${why}`);
   const two = edge({ violation: true, rules: [{ rule: "a", reason: "one" }, { rule: "b", reason: "two." }, { rule: "c", reason: null }] });
   assert.equal(describeEdge(two, short), "oven imports toppings: 1 import, breaks a rule (shop.oven → shop.toppings). Why: one. two.");
-  const silent = edge({ violation: true, rules: [{ rule: "archview.allowed.oven", reason: null }] });
+  const silent = edge({ violation: true, rules: [{ rule: "archkeep.allowed.oven", reason: null }] });
   assert.equal(describeEdge(silent, short), "oven imports toppings: 1 import, breaks a rule (shop.oven → shop.toppings)");
 });
 
@@ -100,7 +100,7 @@ test("a why of several lines reads as one sentence after Why:", () => {
 });
 
 test("a line that starts a chain to a forbidden place says where it leads (ADR 0035)", () => {
-  const rules = [{ rule: "archview.forbidden", reason: "db changes when the storage changes.", from: "oven", to: "db", chain: ["shop.oven.heat", "shop.toppings.list", "shop.db.session"] }];
+  const rules = [{ rule: "archkeep.forbidden", reason: "db changes when the storage changes.", from: "oven", to: "db", chain: ["shop.oven.heat", "shop.toppings.list", "shop.db.session"] }];
   assert.equal(
     describeEdge(edge({ violation: true, rules }), (id) => id.split(".").pop()),
     "oven imports toppings: 1 import, breaks a rule (shop.oven → shop.toppings). oven leads to db: heat → list → session. Why: db changes when the storage changes.",

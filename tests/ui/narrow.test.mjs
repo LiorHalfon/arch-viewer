@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { enableFold, NARROW, narrowStart } from "../../src/archview/ui/narrow.js";
+import { enableFold, NARROW, narrowStart } from "../../src/archkeep/ui/narrow.js";
 
 // Just enough of the DOM for enableFold: children in order, moved by append and insertBefore.
 function el(name) {

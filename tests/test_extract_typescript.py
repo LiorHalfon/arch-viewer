@@ -4,10 +4,10 @@ import json
 
 import pytest
 
-from archview.extract import typescript
-from archview.extract.errors import ExtractionError
-from archview.extract.extractor import Source
-from archview.extract.typescript import (
+from archkeep.extract import typescript
+from archkeep.extract.errors import ExtractionError
+from archkeep.extract.extractor import Source
+from archkeep.extract.typescript import (
     Target,
     build_model,
     classify,

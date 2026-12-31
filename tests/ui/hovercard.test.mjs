@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cardLeft } from "../../src/archview/ui/widgets.js";
+import { cardLeft } from "../../src/archkeep/ui/widgets.js";
 
 // A host 560 px wide starting at x 260, as the shop's checkout has it with a file open.
 const host = { left: 260, width: 560 };

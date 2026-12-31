@@ -14,7 +14,7 @@ import { CHECKPOINTS } from "../src/timeline.ts";
 
 const video = fileURLToPath(new URL("..", import.meta.url));
 const out = `${video}out/`;
-const FORMATS = { Wide: "archview-1920x1080.mp4", Feed: "archview-1080x1350.mp4", Story: "archview-1080x1920.mp4" };
+const FORMATS = { Wide: "archkeep-1920x1080.mp4", Feed: "archkeep-1080x1350.mp4", Story: "archkeep-1080x1920.mp4" };
 const GIF = { width: 1280, fps: 12 };
 
 const run = (cmd, args) => execFileSync(cmd, args, { cwd: video, stdio: "inherit" });

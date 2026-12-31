@@ -1,4 +1,4 @@
-"""The three one-step ways to run `archview check` in another repo (ADR 0036): the
+"""The three one-step ways to run `archkeep check` in another repo (ADR 0036): the
 pre-commit hook, the GitHub Action and the Claude Code plugin. CI also runs the first two
 for real (`one-step` in .github/workflows/ci.yml)."""
 
@@ -14,13 +14,13 @@ from pathlib import Path
 import pytest
 import yaml
 
-from archview.cli import build_parser, main
+from archkeep.cli import build_parser, main
 
 ROOT = Path(__file__).parents[1]
-PLUGIN = ROOT / "plugins" / "archview"
+PLUGIN = ROOT / "plugins" / "archkeep"
 PROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
 SYSTEM = "/usr/bin:/bin"
-INSTALLED = f"{Path(sys.executable).parent}:{SYSTEM}"  # the environment's own arch-viewer
+INSTALLED = f"{Path(sys.executable).parent}:{SYSTEM}"  # the environment's own archkeep
 
 
 # The pre-commit hook
@@ -35,7 +35,7 @@ def hook() -> dict:
 def test_the_pre_commit_hook_runs_an_installed_command_once_for_the_whole_repo(hook):
     command, subcommand = hook["entry"].split()
 
-    assert hook["id"] == "archview"
+    assert hook["id"] == "archkeep"
     assert (hook["language"], hook["pass_filenames"]) == ("python", False)
     assert command in PROJECT["scripts"]
     assert subcommand == "check"
@@ -51,9 +51,9 @@ def test_the_pre_commit_hook_runs_an_installed_command_once_for_the_whole_repo(h
         "web/node.mts",
         "web/node.cts",
         "web/old.js",
-        "archview.toml",
-        "shop/orders/checkout/archview.toml",
-        "archview-baseline.json",
+        "archkeep.toml",
+        "shop/orders/checkout/archkeep.toml",
+        "archkeep-baseline.json",
         "pyproject.toml",
         "tsconfig.json",
         "packages/core/tsconfig.build.json",
@@ -100,9 +100,9 @@ def fake(directory: Path, command: str, script: str) -> str:
 @pytest.mark.parametrize(
     ("inputs", "package", "checked"),
     [
-        ({}, f"arch-viewer@{PROJECT['version']}", "."),
-        ({"version": "latest"}, "arch-viewer@latest", "."),
-        ({"path": "$(touch pwned) x"}, f"arch-viewer@{PROJECT['version']}", "$(touch pwned) x"),
+        ({}, f"archkeep@{PROJECT['version']}", "."),
+        ({"version": "latest"}, "archkeep@latest", "."),
+        ({"path": "$(touch pwned) x"}, f"archkeep@{PROJECT['version']}", "$(touch pwned) x"),
     ],
 )
 def test_the_action_checks_the_path_with_the_release_it_comes_from(
@@ -110,7 +110,7 @@ def test_the_action_checks_the_path_with_the_release_it_comes_from(
 ):
     path = fake(tmp_path / "bin", "uvx", 'printf "%s\\n" "$@" > args; exit 7')
 
-    code, _ = run_step("archview check", tmp_path, path, **inputs)
+    code, _ = run_step("archkeep check", tmp_path, path, **inputs)
 
     args = (tmp_path / "args").read_text().splitlines()
     assert args == ["--python", PROJECT["requires-python"], package, "check", checked]
@@ -136,7 +136,7 @@ def test_the_marketplace_lists_the_plugin_under_its_own_name():
     manifest = json.loads((ROOT / entry["source"] / ".claude-plugin" / "plugin.json").read_text())
 
     assert (ROOT / entry["source"]).resolve() == PLUGIN
-    assert entry["name"] == manifest["name"] == "archview"
+    assert entry["name"] == manifest["name"] == "archkeep"
     # A version would hold users on their copy until someone remembered to bump it.
     assert "version" not in entry and "version" not in manifest
 
@@ -185,15 +185,15 @@ def test_the_agent_may_stop_the_second_time_in_a_row(shop):
 
 
 def test_a_passing_check_is_silent(shop):
-    (shop / "shop" / "orders" / "checkout" / "archview.toml").unlink()
+    (shop / "shop" / "orders" / "checkout" / "archkeep.toml").unlink()
 
     assert stop(shop) == (0, "")
 
 
 def test_rules_in_pyproject_count(shop):
-    rules = (shop / "archview.toml").read_text()
-    (shop / "archview.toml").unlink()
-    (shop / "pyproject.toml").write_text(re.sub(r"(?m)^(\[+)archview", r"\1tool.archview", rules))
+    rules = (shop / "archkeep.toml").read_text()
+    (shop / "archkeep.toml").unlink()
+    (shop / "pyproject.toml").write_text(re.sub(r"(?m)^(\[+)archkeep", r"\1tool.archkeep", rules))
 
     assert stop(shop)[0] == 2
 
@@ -207,7 +207,7 @@ def test_a_package_with_its_own_rules_is_checked_from_inside_it(shop):
 
 
 def test_a_check_that_cannot_run_does_not_block(shop):
-    (shop / "archview.toml").write_text("[archview]\npakage = 'shop'\n")
+    (shop / "archkeep.toml").write_text("[archkeep]\npakage = 'shop'\n")
 
     code, err = stop(shop)
 
@@ -215,18 +215,18 @@ def test_a_check_that_cannot_run_does_not_block(shop):
     assert "not blocking the stop" in err
 
 
-def test_nothing_runs_without_archview(shop):
+def test_nothing_runs_without_archkeep(shop):
     assert stop(shop, path=SYSTEM) == (0, "")
 
 
-def test_another_projects_archview_command_is_left_alone(shop, tmp_path):
-    path = fake(tmp_path / "bin", "archview", "echo 'No such command: check' >&2; exit 2")
+def test_another_projects_archkeep_command_is_left_alone(shop, tmp_path):
+    path = fake(tmp_path / "bin", "archkeep", "echo 'No such command: check' >&2; exit 2")
 
     assert stop(shop, path=path) == (0, "")
 
 
 def test_a_repo_without_rules_is_never_read(tmp_path):
-    path = fake(tmp_path / "bin", "arch-viewer", "exit 2")
+    path = fake(tmp_path / "bin", "archkeep", "exit 2")
     (tmp_path / "pyproject.toml").write_text("[project]\nname = 'x'\n")
 
     assert stop(tmp_path, path=path) == (0, "")
@@ -249,8 +249,8 @@ def test_an_agent_can_find_the_skill(name):
 
 @pytest.mark.parametrize("name", SKILLS)
 def test_the_skill_names_only_commands_that_exist(name):
-    """Each command in backticks. `archview .` is short for `archview serve .`."""
-    commands = re.findall(r"`archview\s+([^`]+)`", SKILLS[name])
+    """Each command in backticks. `archkeep .` is short for `archkeep serve .`."""
+    commands = re.findall(r"`archkeep\s+([^`]+)`", SKILLS[name])
 
     assert commands
     for command in commands:
@@ -259,15 +259,15 @@ def test_the_skill_names_only_commands_that_exist(name):
 
 
 def test_the_rules_skill_says_what_the_documented_paragraph_says():
-    docs = (ROOT / "docs" / "06-using-archview-in-a-repo.md").read_text()
+    docs = (ROOT / "docs" / "06-using-archkeep-in-a-repo.md").read_text()
     paragraph = re.search(r"```markdown\n## Architecture rules\n\n(.*?)```", docs, re.DOTALL)
 
     assert paragraph and paragraph[1] in SKILLS["architecture-rules"]
 
 
 def test_the_setup_skill_adds_the_check_the_way_the_docs_do():
-    docs = (ROOT / "docs" / "06-using-archview-in-a-repo.md").read_text()
-    action, pre_commit = re.findall(r"```yaml\n(.*?)```", SKILLS["set-up-archview"], re.DOTALL)
+    docs = (ROOT / "docs" / "06-using-archkeep-in-a-repo.md").read_text()
+    action, pre_commit = re.findall(r"```yaml\n(.*?)```", SKILLS["set-up-archkeep"], re.DOTALL)
 
     assert action in docs
     assert pre_commit in docs
@@ -278,16 +278,16 @@ def test_the_setup_skill_ends_with_rules_that_hold(tmp_path):
     nobody allowed still fails."""
     repo = tmp_path / "shop"
     shutil.copytree(ROOT / "examples" / "shop" / "shop", repo / "shop")
-    (repo / "shop" / "orders" / "checkout" / "archview.toml").unlink()
+    (repo / "shop" / "orders" / "checkout" / "archkeep.toml").unlink()
     with (repo / "shop" / "orders" / "store.py").open("a") as store:
         store.write("\nimport shop.db.memory\n")
     assert main(["init", str(repo)]) == 0
-    frozen = (repo / "archview.toml").read_text()
+    frozen = (repo / "archkeep.toml").read_text()
     comment = r"(?m)^# .*cycle.*\n(#.*\n)*fail_on_cycles = false$"  # "the comment above it"
     rules, switched = re.subn(comment, "fail_on_cycles = true", frozen)
     assert switched == 1
-    (example,) = re.findall(r"```toml\n(.*?)```", SKILLS["set-up-archview"], re.DOTALL)
-    (repo / "archview.toml").write_text(f"{rules}\n{textwrap.dedent(example)}")
+    (example,) = re.findall(r"```toml\n(.*?)```", SKILLS["set-up-archkeep"], re.DOTALL)
+    (repo / "archkeep.toml").write_text(f"{rules}\n{textwrap.dedent(example)}")
 
     assert main(["check", str(repo)]) == 1
     assert main(["check", str(repo), "--update-baseline"]) == 0

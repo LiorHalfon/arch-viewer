@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from archview.extract.python import build_model
+from archkeep.extract.python import build_model
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

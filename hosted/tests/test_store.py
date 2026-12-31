@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from archview_hosted.names import Ask, Repo
-from archview_hosted.store import FORMAT, Saved, Store
+from archkeep_hosted.names import Ask, Repo
+from archkeep_hosted.store import FORMAT, Saved, Store
 
 REPO = Repo("Encode", "Uvicorn")
 
@@ -16,7 +16,7 @@ def saved(package: str = "uvicorn", repo: Repo = REPO, **changes: object) -> Sav
         "repo": repo,
         "package": package,
         "commit": "a" * 40,
-        "archview": "0.1",
+        "archkeep": "0.1",
         "format": FORMAT,
         "made": 1.0,
         "checked": 1.0,
@@ -230,7 +230,7 @@ def test_an_old_name_is_not_counted_as_a_repo(store: Store):
 
 
 def test_a_move_that_cannot_be_written_is_only_forgotten(store: Store, monkeypatch):
-    monkeypatch.setattr("archview_hosted.store._write", _full)
+    monkeypatch.setattr("archkeep_hosted.store._write", _full)
     store.point(OLD, NEW)
     assert store.moved(OLD) is None
 
@@ -255,7 +255,7 @@ def test_a_rename_that_stops_halfway_leaves_each_folder_its_own_name(
     store = Store(tmp_path)
     store.put(saved(repo=OLD), b"x", default=True)
     with monkeypatch.context() as patch:
-        patch.setattr(f"archview_hosted.store.{step}", broken)
+        patch.setattr(f"archkeep_hosted.store.{step}", broken)
         with pytest.raises(OSError):
             store.rename(OLD, NEW)
 
@@ -420,7 +420,7 @@ def test_a_failed_write_leaves_no_temp_file(tmp_path: Path, store: Store, monkey
     def broken(source: object, target: object) -> None:
         raise OSError("disk full")
 
-    monkeypatch.setattr("archview_hosted.store.os.replace", broken)
+    monkeypatch.setattr("archkeep_hosted.store.os.replace", broken)
     with pytest.raises(OSError):
         store.put(saved(boxes=9), b"yy", default=True)
 
@@ -429,7 +429,7 @@ def test_a_failed_write_leaves_no_temp_file(tmp_path: Path, store: Store, monkey
 
 
 def test_a_failed_write_of_the_bytes_leaves_no_temp_file(tmp_path: Path, monkeypatch):
-    from archview_hosted import store as store_module
+    from archkeep_hosted import store as store_module
 
     class Full:
         def __enter__(self) -> "Full":

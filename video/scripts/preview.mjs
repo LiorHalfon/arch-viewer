@@ -45,7 +45,7 @@ await card.setContent(`<!doctype html><style>
   img { position: absolute; right: 40px; top: 48px; width: ${WINDOW.width * SCALE}px;
     border-radius: 14px; box-shadow: 0 0 0 1px #c3cfdc, 0 16px 48px #1d232b38; }
 </style>
-<div class="brand">archview</div>
+<div class="brand">archkeep</div>
 <h1>See how<br>your code<br>fits together,<br><span>and what<br>breaks the rules</span></h1>
 <img src="data:image/png;base64,${shot}">`);
 await card.waitForFunction("document.images[0].complete");

@@ -32,15 +32,15 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-import archview_hosted.bake as bake_module
-from archview.server.app import UI
-from archview.server.snapshot import page
-from archview_hosted.bake import bake
-from archview_hosted.github import GitHub
-from archview_hosted.names import Repo, parse_repo
-from archview_hosted.outcomes import NoMap
-from archview_hosted.packages import Found, choose, find
-from archview_hosted.unpack import unpack
+import archkeep_hosted.bake as bake_module
+from archkeep.server.app import UI
+from archkeep.server.snapshot import page
+from archkeep_hosted.bake import bake
+from archkeep_hosted.github import GitHub
+from archkeep_hosted.names import Repo, parse_repo
+from archkeep_hosted.outcomes import NoMap
+from archkeep_hosted.packages import Found, choose, find
+from archkeep_hosted.unpack import unpack
 
 TIMEOUT = 600  # seconds one repo may take, all of it
 LISTED = 30  # paths of packages found that results.json keeps
@@ -87,7 +87,7 @@ WRAPPER = """
 import json, runpy, signal
 signal.alarm({alarm})
 try:
-    runpy.run_module("archview_hosted.worker", run_name="__main__")
+    runpy.run_module("archkeep_hosted.worker", run_name="__main__")
 finally:
     try:
         kb = {{}}
@@ -165,7 +165,7 @@ def make_map(repo: Repo, root: Path, out: Path, row: Row, github: GitHub) -> Non
     row["boxes"], row["dependencies"] = made.boxes, made.dependencies
     row["cycles"], row["warnings"] = counts(snapshot)
     row["map_bytes"] = len(made.data)
-    title = f"<title>{html.escape(str(facts.repo))} - archview trial</title>"
+    title = f"<title>{html.escape(str(facts.repo))} - archkeep trial</title>"
     site = out / "maps" / folder(repo)
     site.mkdir(parents=True)
     (site / "index.html").write_text(page(head=title, ui="../../ui/"))

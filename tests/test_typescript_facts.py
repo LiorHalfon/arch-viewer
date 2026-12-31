@@ -5,8 +5,8 @@ import subprocess
 
 import pytest
 
-from archview.extract import typescript
-from archview.extract.typescript import ExtractionError, build_model, read_facts
+from archkeep.extract import typescript
+from archkeep.extract.typescript import ExtractionError, build_model, read_facts
 from tests.typescript_support import TS_SAMPLE, requires_node, requires_typescript
 
 

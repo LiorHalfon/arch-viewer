@@ -4,11 +4,11 @@ import json
 
 import pytest
 
-from archview.cli import main
-from archview.model.filter import without_tests
-from archview.model.serialize import SCHEMA, model_to_dict
-from archview.model.view import build_view
-from archview.project import ProjectError, open_project, project_report
+from archkeep.cli import main
+from archkeep.model.filter import without_tests
+from archkeep.model.serialize import SCHEMA, model_to_dict
+from archkeep.model.view import build_view
+from archkeep.project import ProjectError, open_project, project_report
 from tests.typescript_support import TS_SAMPLE, requires_typescript
 
 
@@ -108,14 +108,14 @@ def test_a_nested_rules_file_in_a_src_layout_project(tmp_path):
         'import { y } from "../b/y";\nexport const x = y;\n'
     )
     (tmp_path / "src" / "feat" / "b" / "y.ts").write_text("export const y = 1;\n")
-    (tmp_path / "archview.toml").write_text(
-        '[archview]\npackage = "proj"\n[archview.allowed]\nfeat = []\n'
+    (tmp_path / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "proj"\n[archkeep.allowed]\nfeat = []\n'
     )
-    (tmp_path / "src" / "feat" / "archview.toml").write_text("[archview.allowed]\na = []\nb = []\n")
+    (tmp_path / "src" / "feat" / "archkeep.toml").write_text("[archkeep.allowed]\na = []\nb = []\n")
 
     report = project_report(open_project(tmp_path))
 
-    assert [shown for shown, _ in report.scopes] == ["src/feat/archview.toml"]
+    assert [shown for shown, _ in report.scopes] == ["src/feat/archkeep.toml"]
     scope = report.scopes[0][1]
     assert scope.project == "proj/feat"
     assert [(p.kind, p.components) for p in scope.problems] == [("not_allowed", ("a", "b"))]
@@ -128,9 +128,9 @@ def test_a_repo_level_source_root_skips_its_own_rules_and_hidden_directories(tmp
     directories are never searched (Review Focus 5)."""
     (tmp_path / "node_modules" / "x").mkdir(parents=True)
     (tmp_path / "node_modules" / "typescript").symlink_to(TS_SAMPLE / "node_modules" / "typescript")
-    (tmp_path / "node_modules" / "x" / "archview.toml").write_text("[archview.allowed]\n")
+    (tmp_path / "node_modules" / "x" / "archkeep.toml").write_text("[archkeep.allowed]\n")
     (tmp_path / ".cache").mkdir()
-    (tmp_path / ".cache" / "archview.toml").write_text("[archview.allowed]\n")
+    (tmp_path / ".cache" / "archkeep.toml").write_text("[archkeep.allowed]\n")
     (tmp_path / "api").mkdir()
     (tmp_path / "core" / "b").mkdir(parents=True)
     (tmp_path / "core" / "c").mkdir()
@@ -141,15 +141,15 @@ def test_a_repo_level_source_root_skips_its_own_rules_and_hidden_directories(tmp
     )
     (tmp_path / "core" / "b" / "y.ts").write_text("export const y = 1;\n")
     (tmp_path / "core" / "c" / "z.ts").write_text("export const z = 1;\n")
-    (tmp_path / "archview.toml").write_text(
-        '[archview]\npackage = "proj"\n[archview.allowed]\napi = ["core"]\ncore = []\n'
+    (tmp_path / "archkeep.toml").write_text(
+        '[archkeep]\npackage = "proj"\n[archkeep.allowed]\napi = ["core"]\ncore = []\n'
     )
-    (tmp_path / "core" / "archview.toml").write_text("[archview.allowed]\nb = []\nc = []\n")
+    (tmp_path / "core" / "archkeep.toml").write_text("[archkeep.allowed]\nb = []\nc = []\n")
 
     report = project_report(open_project(tmp_path))
 
     assert [w for w in report.warnings if w.kind == "unchecked_rules_file"] == []
-    assert [shown for shown, _ in report.scopes] == ["core/archview.toml"]
+    assert [shown for shown, _ in report.scopes] == ["core/archkeep.toml"]
     assert not report.failed
 
 

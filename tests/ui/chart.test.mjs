@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { AREA, chartSvg } from "../../src/archview/ui/chart.js";
+import { AREA, chartSvg } from "../../src/archkeep/ui/chart.js";
 import { sampleView } from "./support.mjs";
 
 const box = (name, I, A, fields = {}) => ({ ...sampleView().nodes[0], id: `p.${name}`, name, instability: I, abstractness: A, ...fields });

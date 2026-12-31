@@ -7,9 +7,9 @@ import pytest
 from fake_github import FakeGitHub
 from fastapi.testclient import TestClient
 
-from archview_hosted import main as main_module
-from archview_hosted.github import GitHub
-from archview_hosted.main import (
+from archkeep_hosted import main as main_module
+from archkeep_hosted.github import GitHub
+from archkeep_hosted.main import (
     Settings,
     build,
     configure_logging,
@@ -19,9 +19,9 @@ from archview_hosted.main import (
     read_settings,
     server_config,
 )
-from archview_hosted.names import Ask, Repo
-from archview_hosted.pages import HomeRepo
-from archview_hosted.store import Saved, Store
+from archkeep_hosted.names import Ask, Repo
+from archkeep_hosted.pages import HomeRepo
+from archkeep_hosted.store import Saved, Store
 
 TOKEN = "ghp_NotARealTokenJustATestValue123"
 

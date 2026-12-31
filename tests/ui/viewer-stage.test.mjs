@@ -6,7 +6,7 @@ import { beforeEach, test } from "node:test";
 import { openViewer, shopAnswers, until } from "./page.mjs";
 
 const page = await openViewer();
-const { fitZoom, rememberPlace, setZoom } = await import("../../src/archview/ui/stage.js");
+const { fitZoom, rememberPlace, setZoom } = await import("../../src/archkeep/ui/stage.js");
 const { state } = page;
 const stage = page.$("stage");
 const drawn = () => Number.parseFloat(page.find("#graph svg").style.width) / state.natural.w;

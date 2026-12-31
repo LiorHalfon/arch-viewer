@@ -1,7 +1,7 @@
 {
   // tsc checks the viewer's JavaScript from its JSDoc, and builds nothing (ADR 0043), in
   // strict mode (ADR 0044): `npm run typecheck:js`. A jsconfig.json and not a tsconfig.json,
-  // because archview reads a repo with a tsconfig.json at its root as TypeScript, and this
+  // because archkeep reads a repo with a tsconfig.json at its root as TypeScript, and this
   // one is Python.
   "compilerOptions": {
     "target": "es2023",
@@ -13,6 +13,6 @@
     "noEmit": true,
     "strict": true
   },
-  "include": ["src/archview/ui/**/*.js", "src/archview/ui/types.d.ts", "tests/ui/payloads.check.js"],
-  "exclude": ["src/archview/ui/vendor"]
+  "include": ["src/archkeep/ui/**/*.js", "src/archkeep/ui/types.d.ts", "tests/ui/payloads.check.js"],
+  "exclude": ["src/archkeep/ui/vendor"]
 }

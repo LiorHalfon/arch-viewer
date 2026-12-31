@@ -4,12 +4,12 @@ from dataclasses import replace
 
 import pytest
 
-from archview.model.graph import Node
-from archview.rules.baseline import apply_baseline, baseline_of
-from archview.rules.check import check
-from archview.rules.config import Config, ConfigError, Exemption, Forbidden
-from archview.rules.rules_file import parse_config
-from archview.rules.scopes import check_scope
+from archkeep.model.graph import Node
+from archkeep.rules.baseline import apply_baseline, baseline_of
+from archkeep.rules.check import check
+from archkeep.rules.config import Config, ConfigError, Exemption, Forbidden
+from archkeep.rules.rules_file import parse_config
+from archkeep.rules.scopes import check_scope
 from tests.builders import model
 
 CHAINED = model(
@@ -51,7 +51,7 @@ def test_indirect_is_read_and_is_off_by_default():
 
 
 def test_indirect_must_be_true_or_false():
-    with pytest.raises(ConfigError, match=r"\[\[archview\.forbidden\]\] indirect must be true or"):
+    with pytest.raises(ConfigError, match=r"\[\[archkeep\.forbidden\]\] indirect must be true or"):
         parse_config({"forbidden": [{"from": "api", "to": "db", "indirect": "yes"}]})
 
 
@@ -63,7 +63,7 @@ def test_a_typo_in_indirect_is_caught():
 def test_indirect_between_the_packages_of_a_workspace_is_refused():
     rule = {"from": "plugin", "to": "core", "indirect": True}
 
-    with pytest.raises(ConfigError, match=r"\[\[archview\.workspace\.forbidden\]\].*only direct"):
+    with pytest.raises(ConfigError, match=r"\[\[archkeep\.workspace\.forbidden\]\].*only direct"):
         parse_config({"workspace": {"packages": ["a"], "forbidden": [rule]}})
 
 
@@ -88,7 +88,7 @@ def test_an_import_that_leads_to_the_target_breaks_the_rule():
     [problem] = report.problems
     assert (problem.kind, problem.rule, problem.components) == (
         "forbidden",
-        "archview.forbidden",
+        "archkeep.forbidden",
         ("api", "db"),
     )
     assert [steps(c) for c in problem.chains] == [

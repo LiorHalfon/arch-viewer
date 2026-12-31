@@ -4,10 +4,10 @@ import random
 
 import networkx as nx
 
-import archview.model.flow as flow_module
-from archview.model.cycles import digraph
-from archview.model.flow import find_flow, lines_against
-from archview.model.graph import Import
+import archkeep.model.flow as flow_module
+from archkeep.model.cycles import digraph
+from archkeep.model.flow import find_flow, lines_against
+from archkeep.model.graph import Import
 
 
 def named(*spec):
@@ -97,7 +97,7 @@ def test_a_view_without_a_loop_never_searches_for_lines_against(monkeypatch):
     def refuse(*args):
         raise AssertionError("searched a view with no loop")
 
-    monkeypatch.setattr("archview.model.flow._against", refuse)
+    monkeypatch.setattr("archkeep.model.flow._against", refuse)
     nodes, lines, planned = named("a>b", "b>c:typing*2", "a>c:planned", "c>d*3")
 
     assert find_flow(nodes, lines, planned).against == frozenset()

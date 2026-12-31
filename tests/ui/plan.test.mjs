@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { childId, emptyPlan, planFromParam, planParam, planSize, showsPlan, withComponent, withImport, without } from "../../src/archview/ui/plan.js";
+import { childId, emptyPlan, planFromParam, planParam, planSize, showsPlan, withComponent, withImport, without } from "../../src/archkeep/ui/plan.js";
 
 test("an empty plan is no plan in the URL", () => {
   assert.equal(planParam(null), "");
@@ -62,7 +62,7 @@ test("a view shows a plan when a box, a line or one import in a line is planned"
 // and the viewer's options touch localStorage, and the layout is not kept while a
 // plan is on screen.
 test("only the layout and the options touch localStorage, and plan modules never do", () => {
-  const dir = new URL("../../src/archview/ui/", import.meta.url);
+  const dir = new URL("../../src/archkeep/ui/", import.meta.url);
   const code = (f) => readFileSync(new URL(f, dir), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "");
   const touching = readdirSync(dir).filter((f) => f.endsWith(".js"))
     .filter((f) => /localStorage|sessionStorage|indexedDB/.test(code(f)));

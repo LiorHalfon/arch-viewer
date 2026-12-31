@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { legendHtml, metricsText } from "../../src/archview/ui/widgets.js";
+import { legendHtml, metricsText } from "../../src/archkeep/ui/widgets.js";
 import { sampleView } from "./support.mjs";
 
 const pressed = (html, attr) => {
