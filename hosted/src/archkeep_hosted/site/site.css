@@ -1,30 +1,35 @@
-:root {
-  --bg: #f6f7f9;
+/* The site's own pages are black, white and grey: colour is left to the maps. Scoped to
+   body.site, so a map's page keeps the viewer's colours (app.css). */
+body.site {
+  color-scheme: light dark;
+  --bg: #f5f5f5;
   --surface: #ffffff;
-  --border: #d9dee5;
-  --text: #1d232b;
-  --muted: #5f6b7a;
-  --accent: #2f6fb3;
-  --on-accent: #ffffff; /* on the accent: 5.2 to 1 */
-  --pkg-fill: #e3ecf6;
+  --border: #dcdcdc;
+  --text: #111111;
+  --muted: #5c5c5c;
+  --accent: #111111;
+  --on-accent: #ffffff;
+  --code-fill: #ebebeb;
   --danger: #c62828;
   --violation: #b83c0a;
-  --shade: 0 1px 2px rgb(29 35 43 / .08), 0 12px 32px rgb(29 35 43 / .12);
+  --added: #1a7f37;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --shade: 0 1px 2px rgb(0 0 0 / .08), 0 12px 32px rgb(0 0 0 / .12);
 }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #14171b;
-    --surface: #1b1f24;
-    --border: #2e353d;
-    --text: #e3e7ec;
-    --muted: #97a2af;
-    --accent: #6ea8e8;
-    --on-accent: #14171b; /* on the accent: 7.2 to 1; white would be 2.5 to 1 */
-    --pkg-fill: #22303f;
+  body.site {
+    --bg: #000000;
+    --surface: #0b0b0b;
+    --border: #2a2a2a;
+    --text: #ededed;
+    --muted: #a1a1a1;
+    --accent: #f2f2f2;
+    --on-accent: #000000;
+    --code-fill: #1f1f1f;
     --danger: #ff6b6b;
     --violation: #ff8c42;
-    --shade: 0 12px 32px rgb(0 0 0 / .4);
+    --added: #4ac26b;
+    --shade: none;
   }
 }
 body.site, body.site * { box-sizing: border-box; }
@@ -39,9 +44,9 @@ body.site p { margin: 8px 0; }
 body.site .muted, body.site .foot { color: var(--muted); }
 .foot { font-size: 13px; margin-top: 32px; }
 .site-footer { font-size: 13px; margin-top: 40px; padding-top: 12px; border-top: 1px solid var(--border); }
-body.site a { color: var(--accent); }
+body.site a { color: var(--accent); text-underline-offset: 3px; }
 body.site code, body.site pre { font-family: var(--mono); font-size: 13px; }
-body.site code { background: var(--pkg-fill); padding: 1px 5px; border-radius: 4px; }
+body.site code { background: var(--code-fill); padding: 1px 5px; border-radius: 4px; }
 body.site pre {
   background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
   padding: 10px 12px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere;
@@ -106,13 +111,13 @@ body.home p { text-wrap: pretty; }
 .shot img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shade); }
 a.shot { text-decoration: none; }
 a.shot:hover img { border-color: var(--accent); }
-.caption { display: block; margin-top: 14px; font-size: 14px; }
+.caption { display: block; margin-top: 14px; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; }
 .story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 48px); align-items: center; }
 .home figure { margin: 0 0 20px; }
 .home figure:last-child { margin-bottom: 0; }
 .home figcaption { margin-bottom: 8px; font-weight: 600; font-size: 15px; }
 .home pre { margin: 0; background: var(--bg); line-height: 1.6; }
-.home pre ins { color: var(--accent); text-decoration: none; }
+.home pre ins { color: var(--added); text-decoration: none; }
 .home pre b { color: var(--violation); }
 .home .plan { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: center; }
 .home .repos { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; margin: 0; }
