@@ -85,8 +85,14 @@ in the workspace offline. Set it only where nothing else runs.
 
 Then set these variables:
 
-- `HOSTED_ADDRESS`: the public address. It goes into every saved map's About badge.
+- `HOSTED_ADDRESS=https://archkeep.dev`. It goes into every saved map's About badge, so a new
+  address needs a higher `FORMAT` in `store.py` too, which redraws each map when it is next
+  opened.
 - `HOSTED_VISITOR_HEADER=X-Real-IP`: without it every visitor looks like one visitor.
 - `GITHUB_TOKEN`: a token that can read public data only.
 - `HOSTED_DATA=/data`.
 - `HOSTED_MAPS_GB`: the default of `4` suits Railway's Hobby volume, which is capped at 5 GB.
+
+The domain's DNS is at Cloudflare. Keep its record for the site on "DNS only": behind
+Cloudflare's proxy, `X-Real-IP` may hold Cloudflare's address instead of the visitor's, and
+many visitors would then share one hourly limit.

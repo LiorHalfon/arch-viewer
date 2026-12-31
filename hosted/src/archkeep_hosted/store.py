@@ -17,7 +17,8 @@ from archkeep_hosted.names import Ask, Repo, parse_repo
 
 log = logging.getLogger(__name__)
 
-FORMAT = 2  # 2: `archkeep` in place of `archview`, the field for the version
+# 2: `archkeep` in place of `archview`, the field for the version. 3: badges say archkeep.dev.
+FORMAT = 3
 _COUNTS = "counts.json"
 _MOVED = "moved.json"  # in the folder of a repo's old name: the new one, and when GitHub said so
 _DAY = 86_400.0
