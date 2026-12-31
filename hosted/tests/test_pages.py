@@ -1,6 +1,7 @@
 import html
 import json
 import re
+import subprocess
 import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
@@ -22,6 +23,7 @@ ADDRESS = "https://maps.example"
 REPO = Repo("encode", "uvicorn")
 SITE = Path(pages.__file__).parent / "site"
 ISSUES = "https://github.com/LiorHalfon/archkeep/issues/new"
+PICTURES = [f"home-{n}-{t}.png" for n in ("map", "rule", "plan") for t in ("light", "dark")]
 
 
 def make() -> Pages:
@@ -47,7 +49,7 @@ def saved(**changes: object) -> Saved:
 class Tags(HTMLParser):
     """Every tag of a page, to see that it is well formed and what its meta tags say."""
 
-    VOID: ClassVar[set[str]] = {"meta", "link", "input", "br", "img", "hr"}
+    VOID: ClassVar[set[str]] = {"meta", "link", "input", "br", "img", "hr", "source"}
 
     def __init__(self) -> None:
         super().__init__()
@@ -120,6 +122,30 @@ def test_the_sites_pages_show_the_viewers_icon() -> None:
     text = make().home()
     assert "/-/ui/icon.svg" in hrefs(text)
     assert '<img src="/-/ui/icon.svg" alt=""' in text
+
+
+def test_home_shows_every_picture_in_both_themes() -> None:
+    text = make().home()
+    for name in PICTURES:
+        assert f'"/-/site/{name}"' in text
+        assert (SITE / name).is_file()
+
+
+def test_home_has_the_tags_a_shared_link_shows() -> None:
+    text = make().home()
+    assert f'<meta property="og:title" content="{html.escape(pages.HOME_TITLE)}">' in text
+    assert '<meta property="og:url" content="https://maps.example/">' in text
+    assert "/-/site/preview.png" in text
+
+
+def test_home_quotes_what_the_check_really_says() -> None:
+    said = re.search(r'<pre id="check-output">(.*?)</pre>', make().home(), re.S)
+    assert said
+    quoted = html.unescape(re.sub(r"</?b>", "", said[1])).splitlines()
+    shop = Path(__file__).parents[2] / "examples" / "shop"
+    ran = subprocess.run(["archkeep", "check", str(shop)], capture_output=True, text=True)
+    real = [line.strip() for line in ran.stdout.splitlines()]
+    assert len(quoted) == 3 and set(quoted) <= set(real)
 
 
 # --- the waiting page ---
@@ -394,7 +420,7 @@ def test_no_file_written_here_has_an_em_dash_or_names_claude() -> None:
     files = [
         Path(pages.__file__),
         Path(__file__),
-        *(SITE / n for n in ("site.css", "home.json", "badge.svg")),
+        *(SITE / n for n in ("site.css", "home.json", "home.html", "badge.svg")),
     ]
     for path in files:
         text = path.read_text()
@@ -404,13 +430,11 @@ def test_no_file_written_here_has_an_em_dash_or_names_claude() -> None:
 
 
 def test_every_site_file_ships_in_the_wheel(tmp_path: Path) -> None:
-    import subprocess
-
     root = Path(__file__).parents[1]
     subprocess.run(["uv", "build", "--wheel", "--out-dir", str(tmp_path)], cwd=root, check=True)
     wheel = next(tmp_path.glob("*.whl"))
     names = zipfile.ZipFile(wheel).namelist()
-    for name in ("site.css", "badge.svg", "preview.png", "home.json"):
+    for name in ("site.css", "badge.svg", "preview.png", "home.json", "home.html", *PICTURES):
         assert f"archkeep_hosted/site/{name}" in names
 
 

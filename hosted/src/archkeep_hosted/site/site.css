@@ -8,6 +8,8 @@
   --on-accent: #ffffff; /* on the accent: 5.2 to 1 */
   --pkg-fill: #e3ecf6;
   --danger: #c62828;
+  --violation: #b83c0a;
+  --shade: 0 1px 2px rgb(29 35 43 / .08), 0 12px 32px rgb(29 35 43 / .12);
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) {
@@ -21,6 +23,8 @@
     --on-accent: #14171b; /* on the accent: 7.2 to 1; white would be 2.5 to 1 */
     --pkg-fill: #22303f;
     --danger: #ff6b6b;
+    --violation: #ff8c42;
+    --shade: 0 12px 32px rgb(0 0 0 / .4);
   }
 }
 body.site, body.site * { box-sizing: border-box; }
@@ -71,3 +75,58 @@ body.site :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px
   background: var(--surface); border-bottom: 1px solid var(--border); color: var(--muted);
 }
 .site-bar a, .site-bar button { color: var(--accent); background: none; padding: 2px 6px; }
+
+/* The home page: full-width bands, each with one column of content inside. */
+.home { font-size: 16px; }
+.home .wrap { max-width: 1200px; margin: 0 auto; }
+.home .wrap > *, .home .wrap > * > * { min-width: 0; }
+.band { padding: clamp(48px, 7vw, 88px) max(20px, 4vw); }
+.band.plain, .band.top { background: var(--surface); }
+.band.top { padding-block: 12px; border-bottom: 1px solid var(--border); }
+.top .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 24px; }
+.home .site-brand { font-size: 18px; font-weight: 700; color: var(--text); }
+.top nav { display: flex; gap: 4px; margin-inline: -10px; }
+.top nav a { padding: 10px; color: var(--text); text-decoration: none; font-size: 15px; }
+.top nav a:hover { color: var(--accent); text-decoration: underline; }
+body.home h1 { font-size: clamp(34px, 4.4vw, 52px); line-height: 1.08; letter-spacing: -.025em; margin: 0 0 20px; text-wrap: balance; overflow-wrap: normal; }
+.home h2 { font-size: clamp(25px, 2.8vw, 34px); line-height: 1.15; letter-spacing: -.02em; margin: 0 0 12px; text-wrap: balance; }
+.home h3 { font-size: 18px; margin: 0 0 12px; }
+body.home .lede { font-size: 18px; margin: 0; }
+body.home .intro { max-width: 68ch; margin: 0 0 32px; }
+body.home p { text-wrap: pretty; }
+.hero.band { padding-block: clamp(40px, 5vw, 72px); }
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 4vw, 56px); align-items: center; }
+.try { margin-top: 28px; }
+.try h2 { font-size: 16px; letter-spacing: 0; margin: 0; }
+.home .search { margin: 10px 0; }
+.home .search input, .home .search button { min-height: 46px; font-size: 16px; }
+.home .search button { padding-inline: 22px; font-weight: 600; }
+.home .try .muted { font-size: 14px; }
+.shot { display: block; }
+.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shade); }
+a.shot { text-decoration: none; }
+a.shot:hover img { border-color: var(--accent); }
+.caption { display: block; margin-top: 14px; font-size: 14px; }
+.story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 48px); align-items: center; }
+.home figure { margin: 0 0 20px; }
+.home figure:last-child { margin-bottom: 0; }
+.home figcaption { margin-bottom: 8px; font-weight: 600; font-size: 15px; }
+.home pre { margin: 0; background: var(--bg); line-height: 1.6; }
+.home pre ins { color: var(--accent); text-decoration: none; }
+.home pre b { color: var(--violation); }
+.home .plan { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: center; }
+.home .repos { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 12px; margin: 0; }
+.home .repos li { background: var(--bg); }
+.home .repos li:hover { border-color: var(--accent); }
+.home .repos a { flex-direction: column; gap: 2px; padding: 14px 16px; }
+.home .repos .name { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.home .repos .muted { font-size: 14px; }
+.setup { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 32px; }
+.home .setup pre { background: var(--surface); }
+body.home .setup p { margin: 12px 0 0; }
+.home .end { padding-block: 32px; border-top: 1px solid var(--border); }
+.home .end .foot { margin: 0; }
+.home .end .site-footer { margin-top: 16px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; }
+@media (max-width: 860px) {
+  .hero .wrap, .story, .home .plan { grid-template-columns: minmax(0, 1fr); }
+}

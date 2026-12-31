@@ -1,0 +1,107 @@
+<header class="top band"><div class="wrap">
+  <a class="site-brand" href="/"><img src="/-/ui/icon.svg" alt="" width="26" height="26">archkeep</a>
+  <nav aria-label="Main">
+    <a href="#maps">Maps</a>
+    <a href="https://liorhalfon.github.io/archkeep/">Demo</a>
+    <a href="https://github.com/LiorHalfon/archkeep/blob/main/docs/06-using-archkeep-in-a-repo.md">Docs</a>
+    <a href="https://github.com/LiorHalfon/archkeep">GitHub</a>
+  </nav>
+</div></header>
+<main>
+<section class="hero band"><div class="wrap">
+  <div class="pitch">
+    <h1>AI agents can't quietly break your architecture</h1>
+    <p class="lede">archkeep draws your code as a map of its parts and their imports. You write
+    down which part may import which. When a change breaks a rule, <code>archkeep check</code>
+    fails and names the file and the line.</p>
+    <div class="try">
+      <h2>See the map of any public Python repo</h2>
+      $message
+      $search
+      <p class="muted">Or swap <code>github.com</code> for <code>$host</code> in a repo's address.</p>
+    </div>
+  </div>
+  <a class="shot" href="https://liorhalfon.github.io/archkeep/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="/-/site/home-map-dark.png">
+      <img src="/-/site/home-map-light.png" width="1000" height="640" alt="The archkeep viewer on a small online shop: seven boxes joined by arrows, from main at the top to orders at the bottom, and a red button that says two rules are failing">
+    </picture>
+    <span class="caption">The demo, a small online shop. Open it and click around.</span>
+  </a>
+</div></section>
+
+<section class="band plain"><div class="wrap">
+  <h2>The shortcut that works, and still fails the check</h2>
+  <p class="intro">In the demo shop, an agent needed product names on the receipt, so it took them
+  from the cart. The code runs. It also ties the receipt to how customers pick items, which is
+  easy to miss in a big pull request.</p>
+  <div class="story">
+    <div class="steps-of-it">
+      <figure><figcaption>Your rule, in <code>archkeep.toml</code></figcaption>
+<pre>[archkeep.allowed]
+receipt = ["payment"]</pre></figure>
+      <figure><figcaption>The agent's change, in <code>receipt.py</code></figcaption>
+<pre><ins>+ from shop.orders.checkout.cart import Cart</ins>
+  from shop.orders.checkout.payment import Paid</pre></figure>
+      <figure><figcaption>What the agent gets back from <code>archkeep check</code></figcaption>
+<pre id="check-output"><b>VIOLATION receipt -&gt; cart (1 import) not allowed by [archkeep.allowed.receipt]</b>
+shop/orders/checkout/receipt.py:3  from shop.orders.checkout.cart import Cart
+hint: receipt may import only: payment. Move the code that needs cart, go through an allowed component, or ask a human to change the rule.</pre></figure>
+    </div>
+    <a class="shot" href="https://liorhalfon.github.io/archkeep/#/shop.orders.checkout">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="/-/site/home-rule-dark.png">
+        <img src="/-/site/home-rule-light.png" width="1000" height="640" loading="lazy" alt="The shop's checkout in the viewer: a dashed orange line from receipt to cart, and a panel that shows the rule it breaks, why the rule is there and the import at receipt.py line 3">
+      </picture>
+      <span class="caption">You see the same problem on the map, as a dashed line.</span>
+    </a>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap plan">
+  <div>
+    <h2>Review the plan before there is code</h2>
+    <p>Ask your agent to plan a feature as boxes and imports. archkeep draws the new parts in
+    purple on your real map and checks the plan against your rules.</p>
+    <p>Here the agent wants to add <code>loyalty</code> to the checkout. No rule allows its two
+    imports, so you decide about them now, while a change of mind costs nothing.</p>
+    <p><a href="https://github.com/LiorHalfon/archkeep/blob/main/docs/06-using-archkeep-in-a-repo.md#planning-with-an-agent">How to plan with an agent</a></p>
+  </div>
+  <div class="shot">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="/-/site/home-plan-dark.png">
+      <img src="/-/site/home-plan-light.png" width="560" height="504" loading="lazy" alt="The checkout with a planned box, loyalty, in dashed purple, and its two imports as dashed orange lines, because no rule allows them">
+    </picture>
+  </div>
+</div></section>
+
+<section class="band plain" id="maps"><div class="wrap">
+  <h2>Look inside a project you use</h2>
+  <p class="intro">These maps come from each project's real imports. Click a box to go inside it,
+  or a line to read the imports behind it.</p>
+  $repos
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>Set it up on your own code</h2>
+  <ol class="setup">
+    <li><h3>Draw the map</h3>
+      <pre>$install</pre>
+      <p>The viewer opens in your browser. It reads Python and TypeScript, and your code stays on
+      your machine.</p></li>
+    <li><h3>Write the rules</h3>
+      <pre>uvx archkeep init</pre>
+      <p>This writes <code>archkeep.toml</code> from today's imports, so the check passes straight
+      away. Then delete the imports that should not exist.</p></li>
+    <li><h3>Check every change</h3>
+      <pre>- uses: LiorHalfon/archkeep@latest</pre>
+      <p>That is the GitHub Actions step. There is also a pre-commit hook, and a plugin that
+      <a href="https://github.com/LiorHalfon/archkeep#hold-agents-to-it">hands a failure back to
+      the agent</a> before it can finish.</p></li>
+  </ol>
+</div></section>
+</main>
+<div class="band plain end"><div class="wrap">
+  <p class="foot">archkeep reads the code. It never runs it. It is free and open source, under the MIT licence.</p>
+  $footer
+</div></div>
