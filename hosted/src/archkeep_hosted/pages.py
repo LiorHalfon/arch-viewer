@@ -319,7 +319,7 @@ def _tags(pairs: Sequence[tuple[str, str, str]]) -> str:
 
 def _footer() -> str:
     """The two next steps every page gives: run archkeep on your own code, and send feedback."""
-    feedback = _issue("idea.yml", title="Feedback on the hosted viewer")
+    feedback = _issue("idea.yml", title="Feedback on archkeep")
     return (
         '<footer class="site-footer">'
         f'<div class="install"><p>Run archkeep on your own code: <code>{_e(INSTALL)}</code></p>'
