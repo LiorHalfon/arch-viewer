@@ -1,4 +1,9 @@
-# archkeep
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/LiorHalfon/archkeep/main/docs/images/logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/LiorHalfon/archkeep/main/docs/images/logo-light.svg" alt="archkeep" width="320">
+  </picture>
+</h1>
 
 [![CI](https://github.com/LiorHalfon/archkeep/actions/workflows/ci.yml/badge.svg)](https://github.com/LiorHalfon/archkeep/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/archkeep)](https://pypi.org/project/archkeep/)

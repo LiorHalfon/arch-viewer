@@ -6,13 +6,14 @@
 //   node video/scripts/preview.mjs _site       # after npm ci in video/
 //
 // The text is the system's font, as in the viewer, so make it on macOS to keep its look.
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const site = resolve(process.argv[2] ?? "");
 const out = fileURLToPath(new URL("../../scripts/pages/preview.png", import.meta.url));
+const logo = readFileSync(new URL("../../docs/images/logo-light.svg", import.meta.url), "base64");
 const CARD = { width: 1200, height: 630 };  // what og:image:width and height say
 const SCALE = 1.4;  // the viewer drawn larger, since a feed shows the card at a third
 // A narrow window, for its one-row header. It runs off the card's bottom edge, which
@@ -38,17 +39,17 @@ const card = await browser.newPage({ viewport: CARD, ...look });
 await card.setContent(`<!doctype html><style>
   body { margin: 0; height: 100vh; overflow: hidden; position: relative; background: #e3ecf6;
     color: #1d232b; font-family: -apple-system, system-ui, sans-serif; }
-  .brand { position: absolute; left: 56px; top: 52px; font-size: 34px; font-weight: 700; color: #2f6fb3; }
+  .brand { position: absolute; left: 56px; top: 48px; height: 46px; }
   h1 { position: absolute; left: 56px; top: 128px; margin: 0; font-size: 60px; line-height: 1.14;
     font-weight: 700; letter-spacing: -.025em; }
   h1 span { color: #c62828; }
-  img { position: absolute; right: 40px; top: 48px; width: ${WINDOW.width * SCALE}px;
+  .shot { position: absolute; right: 40px; top: 48px; width: ${WINDOW.width * SCALE}px;
     border-radius: 14px; box-shadow: 0 0 0 1px #c3cfdc, 0 16px 48px #1d232b38; }
 </style>
-<div class="brand">archkeep</div>
+<img class="brand" alt="" src="data:image/svg+xml;base64,${logo}">
 <h1>See how<br>your code<br>fits together,<br><span>and what<br>breaks the rules</span></h1>
-<img src="data:image/png;base64,${shot}">`);
-await card.waitForFunction("document.images[0].complete");
+<img class="shot" src="data:image/png;base64,${shot}">`);
+await card.waitForFunction("[...document.images].every((i) => i.complete)");
 writeFileSync(out, await card.screenshot());
 await browser.close();
 console.log(out);

@@ -29,7 +29,7 @@ body.site {
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 .site-main { max-width: 640px; margin: 0 auto; padding: 48px 20px 64px; }
-.site-brand { font-weight: 600; font-size: 14px; color: var(--accent); text-decoration: none; }
+.site-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; color: var(--accent); text-decoration: none; }
 body.site h1 { font-size: 24px; line-height: 1.25; margin: 20px 0 8px; overflow-wrap: anywhere; }
 body.site p { margin: 8px 0; }
 body.site .muted, body.site .foot { color: var(--muted); }

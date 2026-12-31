@@ -116,6 +116,12 @@ def test_home_uses_both_themes_and_the_shared_stylesheet() -> None:
     assert "prefers-color-scheme: dark" in css and "--bg" in css
 
 
+def test_the_sites_pages_show_the_viewers_icon() -> None:
+    text = make().home()
+    assert "/-/ui/icon.svg" in hrefs(text)
+    assert '<img src="/-/ui/icon.svg" alt=""' in text
+
+
 # --- the waiting page ---
 
 

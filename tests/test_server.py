@@ -46,6 +46,8 @@ def test_serves_the_page_and_its_vendored_scripts(client):
     assert page.status_code == 200
     assert '<script type="module" src="ui/app.js"></script>' in page.text
     assert client.get("/ui/vendor/viz-global.js").status_code == 200
+    assert '<link rel="icon" href="ui/icon.svg"' in page.text
+    assert client.get("/ui/icon.svg").headers["content-type"].startswith("image/svg+xml")
     assert client.get("/ui/vendor/highlight.min.js").status_code == 200
     for module in ("layout.js", "draw.js"):
         served = client.get(f"/ui/{module}")
