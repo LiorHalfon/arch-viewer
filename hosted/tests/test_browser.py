@@ -222,6 +222,14 @@ def test_at_375_px_the_header_is_reachable_and_nothing_overflows(page: Page, ser
     assert _overflowing(page) == []
 
 
+def test_the_home_pages_video_plays(page: Page, service: str):
+    page.goto(f"{service}/")
+
+    page.evaluate("() => { const v = document.querySelector('video'); v.muted = true; v.play(); }")
+
+    page.wait_for_function("document.querySelector('video').currentTime > 0", timeout=15_000)
+
+
 def test_the_policy_watch_reports_a_violation(context: BrowserContext, service: str):
     """The watch itself works, so a quiet run means something."""
     own = context.new_page()
