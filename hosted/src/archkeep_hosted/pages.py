@@ -14,6 +14,9 @@ from archkeep_hosted.store import Saved
 
 INSTALL = "uvx archkeep ."
 ISSUES = "https://github.com/LiorHalfon/archkeep/issues/new"
+# The viewer's own icon. Its page already links it, so only the site's pages add ICON.
+ICON = '<link rel="icon" href="/-/ui/icon.svg" type="image/svg+xml">'
+MARK = '<img src="/-/ui/icon.svg" alt="" width="22" height="22">'
 RETRY = '<button type="button" class="retry">Retry</button>'
 # Each limit, in words. A test ties every number here to the constant that enforces it.
 LIMIT_WORDS: dict[Limit, str] = {
@@ -273,9 +276,10 @@ class Pages:
         return (
             '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n'
             '  <meta name="viewport" content="width=device-width, initial-scale=1">\n'
-            f"  {_head(title)}{extra}\n</head>\n"
+            f"  {_head(title)}\n  {ICON}{extra}\n</head>\n"
             f'<body class="site"><main class="site-main">'
-            f'<a class="site-brand" href="/">archkeep</a>{body}{_footer()}</main></body>\n</html>\n'
+            f'<a class="site-brand" href="/">{MARK}archkeep</a>'
+            f"{body}{_footer()}</main></body>\n</html>\n"
         )
 
 
