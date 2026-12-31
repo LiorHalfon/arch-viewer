@@ -12,7 +12,7 @@ const LINES = rules.text.split("[archkeep.change_reason]")[0].split("\n").filter
   .filter((l, i, all) => l.trim() || (i > 0 && all[i - 1].trim()))
   .join("\n").trim().split("\n");
 
-const INK = { section: "#8250df", key: "#0550ae", string: "#0a3069", literal: "#cf222e" };
+export const INK = { section: "#8250df", key: "#0550ae", string: "#0a3069", literal: "#cf222e" };
 
 function Toml({ line }: { line: string }) {
   if (/^\s*\[.*\]\s*$/.test(line)) return <span style={{ color: INK.section, fontWeight: 700 }}>{line}</span>;
