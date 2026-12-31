@@ -45,6 +45,7 @@ nav = [
 ]
 
 [project.theme]
+custom_dir = "docs-theme"
 language = "en"
 logo = "images/mark.svg"
 favicon = "images/mark.svg"
